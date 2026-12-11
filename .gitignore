@@ -4,3 +4,4 @@ __pycache__/
 obj_dir/ 
 .bsp/ 
 .scala-build/
+person_cnn_accelarator/golden_output_mem
