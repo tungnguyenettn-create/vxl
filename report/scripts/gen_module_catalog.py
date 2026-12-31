@@ -271,7 +271,7 @@ def gen_catalog():
             out.append("\\midrule\\endhead")
             out.append("\\bottomrule\\endlastfoot")
             for nm, dr, kd, wd, cmt in ports:
-                cmt_t = tex_esc(cmt) if cmt else default_port_desc(nm)
+                cmt_t = tex_esc(cmt) if cmt else default_port_desc(mod, nm)
                 out.append(f"\\texttt{{{tex_esc(nm)}}} & {dr} & \\texttt{{{tex_esc(wd)}}} {kd} & {cmt_t} \\\\")
             out.append("\\end{longtable}")
         out.append("")
@@ -281,7 +281,32 @@ def gen_catalog():
     print(f"Wrote ch08_rtl_module_catalog.tex ({len(MODULES)} modules)")
 
 
-def default_port_desc(nm):
+def default_port_desc(mod, nm):
+    # Module-specific overrides to eliminate cross-module name collisions
+    mod_d = {
+        ("pool_unit", "a"): "Đầu vào 0 (6-bit không dấu) của cửa sổ Max Pooling $2\\times 2$.",
+        ("pool_unit", "b"): "Đầu vào 1 (6-bit không dấu) của cửa sổ Max Pooling $2\\times 2$.",
+        ("pool_unit", "c"): "Đầu vào 2 (6-bit không dấu) của cửa sổ Max Pooling $2\\times 2$.",
+        ("pool_unit", "d"): "Đầu vào 3 (6-bit không dấu) của cửa sổ Max Pooling $2\\times 2$.",
+        ("pool_unit", "y"): "Kết quả cực đại $2\\times 2$ (6-bit không dấu).",
+        ("bn_rom", "c"): "Chỉ số kênh đầu ra cần tra cặp tham số $(M, B_q)$ (0..31).",
+        ("weight_rom", "addr"): "Địa chỉ đọc ROM trọng số (12-bit; hợp lệ 0..2528 ở v1, 0..2492 ở v2).",
+        ("mem_bank6", "addr"): "Địa chỉ ghi đồng bộ (10-bit; tách riêng với địa chỉ đọc \\texttt{rd\\_addr}).",
+        ("mem_t1", "addr"): "Địa chỉ ghi đồng bộ (12-bit; tách riêng với địa chỉ đọc \\texttt{rd\\_addr}).",
+        ("addr_gen", "y"): "Tọa độ hàng (row) của điểm ảnh đầu ra (0..63).",
+        ("addr_gen", "x"): "Tọa độ cột (column) của điểm ảnh đầu ra (0..63).",
+        ("addr_gen", "hw"): "Kích thước không gian vuông $H=W$ của feature map nguồn.",
+        ("addr_gen", "ky"): "Chỉ số hàng tương đối trong cửa sổ kernel $3\\times 3$ (0..2).",
+        ("addr_gen", "kx"): "Chỉ số cột tương đối trong cửa sổ kernel $3\\times 3$ (0..2).",
+        ("addr_gen", "cin"): "Chỉ số kênh đầu vào (0..31).",
+        ("addr_gen", "src_img"): "Cờ chọn nguồn ảnh gốc $64\\times 64$ ở tầng L0.",
+        ("addr_gen", "in_bounds"): "Cờ hợp lệ (1 nếu $(i_y, i_x)$ nằm trong biên feature map; 0 nếu đệm biên 0).",
+        ("addr_gen", "addr"): "Địa chỉ đọc nguồn tuyến tính 12-bit (không dùng để ghi).",
+        ("pe_lane", "x"): "Giá trị pixel/activation đầu vào (6-bit không dấu).",
+        ("pe_array", "x"): "Giá trị pixel/activation đầu vào broadcast cho 8 lane (6-bit không dấu).",
+    }
+    if (mod, nm) in mod_d:
+        return mod_d[(mod, nm)]
     d = {
         "clk": "Xung nhịp hệ thống (50 MHz trên board).",
         "rst_n": "Reset đồng bộ tích cực mức thấp (mức 0).",
@@ -445,4 +470,3 @@ def gen_appendices():
 
 if __name__ == "__main__":
     gen_catalog()
-    gen_appendices()

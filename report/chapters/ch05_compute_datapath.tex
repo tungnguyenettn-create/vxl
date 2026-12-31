@@ -183,17 +183,19 @@ L4 & 256 & 279 & 71,424 & 3,328 & 74,752 & 10.91\% \\
   \centering
   \begin{tikzpicture}
   \begin{axis}[
-    xbar, width=0.88\textwidth, height=5.1cm,
+    xbar, width=0.86\textwidth, height=5.8cm,
     bar width=14pt,
     symbolic y coords={fsmd8, base4m, one_unpad, one_pad},
+    ytick={fsmd8, base4m, one_unpad, one_pad},
     yticklabels={FSMD 8-lane (Thực tế), Mốc $\sim$4M (Ban đầu), 1-lane Unpadded, 1-lane Padded (8x)},
-    ytick=data,
-    xmin=0, xmax=5400,
+    enlarge y limits=0.22,
+    xmin=0, xmax=5600,
     xlabel={Số chu kỳ / ảnh (đơn vị: nghìn)},
     nodes near coords, nodes near coords align={horizontal},
     every node near coord/.append style={font=\sffamily\scriptsize\bfseries, color=navy},
     grid=major, grid style={dashed, rulegray!70},
-    title={Đối chiếu số chu kỳ suy luận mỗi ảnh giữa các phương án}
+    title={Đối chiếu số chu kỳ suy luận mỗi ảnh giữa các phương án},
+    title style={yshift=4pt}
   ]
     \addplot[fill=teal!80, draw=teal!90!black] coordinates {(685.304,fsmd8)};
     \addplot[fill=amber!75, draw=amber!90!black] coordinates {(4000,base4m)};

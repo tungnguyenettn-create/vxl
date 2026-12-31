@@ -32,17 +32,16 @@ L4 & 23 & 4,194,304 & 16,805.3 & 20,184 & -342,061,936 & 211,522,399 \\
   bar width=16pt,
   symbolic x coords={L0,L1,L2,L3,L4},
   xtick=data,
-  ymin=0, ymax=35000,
+  ymin=0, ymax=39500,
   ylabel={Giá trị hệ số nhân $M$ (16-bit có dấu)},
-  legend pos=north west,
-  legend style={font=\sffamily\footnotesize, draw=rulegray, fill=white},
-  grid=major, grid style={dashed, rulegray!70},
-  title={Khoảng biến thiên $\min / \text{mean} / \max$ của hệ số $M$ qua 5 tầng}
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=-1, font=\sffamily\footnotesize, draw=rulegray, fill=white},
+  grid=major, grid style={dashed, rulegray!70}
 ]
   \addplot[fill=navy!55, draw=navy] coordinates {(L0,8899) (L1,10129) (L2,8387) (L3,13949) (L4,13506)}; \addlegendentry{Min $M$}
   \addplot[fill=teal!75, draw=teal!90!black] coordinates {(L0,17288) (L1,17884) (L2,12034) (L3,21078) (L4,16805)}; \addlegendentry{Mean $M$}
   \addplot[fill=amber!75, draw=amber!90!black] coordinates {(L0,26307) (L1,26847) (L2,16901) (L3,30203) (L4,20184)}; \addlegendentry{Max $M$}
-  \draw[crimson, dashed, line width=0.9pt] (axis cs:L0,32767) -- (axis cs:L4,32767) node[above left, font=\sffamily\tiny\bfseries, color=crimson] {Giới hạn 16-bit signed: 32,767};
+  \draw[crimson, dashed, line width=0.9pt] (axis cs:L0,32767) -- (axis cs:L4,32767);
+  \node[above, font=\sffamily\tiny\bfseries, color=crimson, fill=white, inner sep=1pt] at (axis cs:L2,33200) {Giới hạn 16-bit signed: 32,767};
 \end{axis}
 \end{tikzpicture}
 \caption{Hệ số $M$ tận dụng tối ưu dải 16-bit có dấu (đỉnh ở L3 là 30,203 = 92.2\% trần 32,767), nhờ thuật toán tự động chọn $SH_i$ lớn nhất cho từng tầng.}

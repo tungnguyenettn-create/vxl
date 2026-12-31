@@ -1,21 +1,21 @@
 \chapter[Hồ sơ giao thức và ràng buộc 18 khối RTL]{Hồ sơ Giao thức, Reset, Định thời và Ràng buộc Sử dụng 18 Khối RTL}
 \label{ch:rtl_protocols}
 
-Chương này tổng hợp có cấu trúc toàn bộ thông số giao thức giao tiếp (\textit{Interface Protocol}), hành vi reset (\textit{Reset Behavior}), đặc tính định thời (\textit{Timing Characteristics}), mô tả chức năng (\textit{Functional Description}) và ràng buộc sử dụng (\textit{Usage Constraints}) của cả 18 module RTL trích xuất từ bộ tài liệu kỹ thuật gốc \texttt{person\_cnn\_accelarator/doc/*.md}. Nội dung được trình bày hoàn toàn dưới dạng đặc tả kỹ thuật (bảng, danh sách và phân tích), không chép nguyên văn mã nguồn Verilog.
+Chương này tổng hợp có cấu trúc toàn bộ thông số giao thức giao tiếp (\textit{Interface Protocol}), hành vi reset (\textit{Reset Behavior}), đặc tính định thời (\textit{Timing Characteristics}), mô tả chức năng (\textit{Functional Description}) và ràng buộc sử dụng (\textit{Usage Constraints}) của cả 18 module RTL trích xuất từ bộ tài liệu kỹ thuật gốc \texttt{person\_cnn\_accelarator/doc/*.md}. Nội dung được trình bày hoàn toàn dưới dạng đặc tả kỹ thuật (bảng, danh sách và phân tích), không chép nguyên văn mã nguồn Verilog. \textbf{Lưu ý:} Các đoạn đặc tả chi tiết được giữ nguyên tiếng Anh kỹ thuật gốc để bám sát hợp đồng tín hiệu trong \texttt{doc/*.md}; toàn bộ liên kết Markdown, định dạng sót và các lỗi số liệu gốc (như số hàng \texttt{job\_sched}, mô tả CRC-4, tiêu đề mục 14.1.4) đã được rà soát và hiệu đính trực tiếp.
 
 \section{Đặc tả vận hành: \texttt{person\_cnn\_top}}
 \label{sec:proto_person_cnn_top}
 \subsection{Giao thức giao tiếp (Interface Protocol)}
 
-\begin{center}\tiny\begin{tabular}{@{}l l l l l l@{}}\toprule
-\textbf{Signal} & \textbf{Direction} & \textbf{Width} & \textbf{Description} & \textbf{} & \textbf{} \\ \midrule
-sck, mosi, cs & pads $\to$ collector & 1 each & Mode-0 SPI input; cs is the shared net &  &  \\
-accept & top FSM $\to$ collector & 1 & tstate == T\_IDLE \textbackslash\{\} & \textbackslash\{\} & T\_RX \\
-hdr\_ok & collector $\to$ top & 1 & Valid 0xA5 header accepted &  &  \\
-pixel\_valid, input\_first, input\_last & collector $\to$ rx\_buffer & 1 each & Registered beat and position flags &  &  \\
-pixel, pos\_x, pos\_y & collector $\to$ rx\_buffer & 4/6/6 & Decoded pixel and position &  &  \\
-err\_pulse, err\_code, err\_count & collector $\to$ top & 1/2/8 & Error visibility; err\_pulse feeds the sticky frame\_err &  &  \\
-\bottomrule\end{tabular}\end{center}
+\begin{center}\tiny\begin{tabularx}{\textwidth}{@{}l l l X@{}}\toprule
+\textbf{Signal} & \textbf{Direction} & \textbf{Width} & \textbf{Description} \\ \midrule
+sck, mosi, cs & pads $\to$ collector & 1 each & Mode-0 SPI input; cs is the shared net \\
+accept & top FSM $\to$ collector & 1 & \texttt{tstate == T\_IDLE || T\_RX} \\
+hdr\_ok & collector $\to$ top & 1 & Valid 0xA5 header accepted \\
+pixel\_valid, input\_first, input\_last & collector $\to$ rx\_buffer & 1 each & Registered beat and position flags \\
+pixel, pos\_x, pos\_y & collector $\to$ rx\_buffer & 4/6/6 & Decoded pixel and position \\
+err\_pulse, err\_code, err\_count & collector $\to$ top & 1/2/8 & Error visibility; err\_pulse feeds the sticky frame\_err \\
+\bottomrule\end{tabularx}\end{center}
 
 hdr\_ok restarts rx\_buffer and drives the frame-start pulse; the pixel beat
 is connected directly, with no external stream mux.
@@ -65,60 +65,60 @@ or bad packet pulses err\_*. Key ports: sck, mosi, cs, accept,
 hdr\_ok, pixel\_valid, input\_first, input\_last, pixel[3:0],
 pos\_x[5:0], pos\_y[5:0], err\_pulse, err\_code[1:0], err\_count[7:0].
 Full detail:
-[spi\_collector\_oversample.md](spi\_collector\_oversample.md).
+\texttt{spi\_collector\_oversample.md}.
 
 
 Stream receiver for the 64$\times$64 4-bit image. Packs two pixels into 9-bit words via
 a pipelined read-modify-write with a one-word cache; frame\_ready latches after
 the last pixel. Key ports: accept, input\_first/last, pixel\_valid, pixel,
 pos\_x/pos\_y, frame\_ready, rd\_addr/rd\_bank/rd\_word, we0/we1,
-wr\_addr/wr\_data. Full detail: [rx\_buffer.md](rx\_buffer.md).
+wr\_addr/wr\_data. Full detail: \texttt{rx\_buffer.md}.
 
 
-Fused row scheduler. Interleaves rows across the three phases and drives the
+Fused row scheduler. Interleaves rows across the two conv phases (Phase~1: L0+L1; Phase~2: L2+L3+L4) followed by GAP/FC, and drives the
 convolution and classifier starts; asserts all\_done. Key ports: run,
 job\_done, fc\_done, job\_valid, job\_layer[2:0], job\_row[5:0],
-all\_done. Full detail: [job\_sched.md](job\_sched.md).
+all\_done. Full detail: \texttt{job\_sched.md}.
 
 
 Combinational layer constants for 8p-16p-24-32p-32: cin[5:0], cout[5:0],
-hw[6:0], groups[2:0], pool. Full detail: [layer\_cfg.md](layer\_cfg.md).
+hw[6:0], groups[2:0], pool. Full detail: \texttt{layer\_cfg.md}.
 
 
 Row job engine: eight power-of-two MAC lanes, shared time-multiplexed
 BatchNorm requantization, inline 2$\times$2 max pooling, and the final-layer sum
 accumulation. Key ports: start, layer, row, config inputs, src\_* memory
 read, dst\_* memory write, done. Instantiates weight\_rom, pe\_array,
-bn\_rom. Full detail: [conv\_layer.md](conv\_layer.md).
+bn\_rom. Full detail: \texttt{conv\_layer.md}.
 
 
 2529$\times$32 packed weight ROM with registered read, split into a 2048-word low bank
 and a 512-word high bank (10 M9K). Initialized from
 rom\_packed/w\_packed\_lo.mem and w\_packed\_hi.mem. Full detail:
-[weight\_rom.md](weight\_rom.md).
+\texttt{weight\_rom.md}.
 
 
 Per-layer, per-channel folded BatchNorm m[15:0] / bq[29:0] lookup, forced to
 logic. Initialized from weight\_mem/bn\_*.mem. Full detail:
-[bn\_rom.md](bn\_rom.md).
+\texttt{bn\_rom.md}.
 
 
 Eight power-of-two MAC lanes with 24-bit wrapping accumulators (pe\_array), and
 the single lane (pe\_lane) that decodes \{sign, e2, e1, e0\} and adds
-$\pm$ (x << (7-e)). Full detail: [pe\_array.md](pe\_array.md),
-[pe\_lane.md](pe\_lane.md).
+$\pm$ (x << (7-e)). Full detail: \texttt{pe\_array.md},
+\texttt{pe\_lane.md}.
 
 
 mem\_bank6: 1024$\times$9 single-write, registered-read bank (three instances).
 mem\_t1: 4096$\times$6 registered-read RAM. Full detail:
-[mem\_bank6.md](mem\_bank6.md), [mem\_t1.md](mem\_t1.md).
+\texttt{mem\_bank6.md}, \texttt{mem\_t1.md}.
 
 
 Classifier. Reads the 29 level-4 pooled activations, computes two FC scores,
 D = acc\_fc1 - acc\_fc0, and people = D > 2688. Products are registered for
 50 MHz timing. Key ports: start, s\_c[4:0], s\_data[15:0],
 acc\_fc0/acc\_fc1 (signed 32), D (signed 32), people, done, running.
-Full detail: [gap\_fc.md](gap\_fc.md).
+Full detail: \texttt{gap\_fc.md}.
 
 
 Readback front end. Latches \{frame\_err, person, result\} on result\_valid,
@@ -128,7 +128,7 @@ packet: read\_done pulses, result\_ready falls, and a second read returns
 zero. frame\_start also invalidates a stale packet. Key ports:
 sck, cs, frame\_start, result\_valid, result[31:0], person,
 frame\_err, miso, result\_ready, read\_done. Full detail:
-[spi\_result\_sender.md](spi\_result\_sender.md).
+\texttt{spi\_result\_sender.md}.
 
 
 addr\_gen (source address/padding), pool\_unit (2$\times$2 max), requant
@@ -172,7 +172,9 @@ classifier. T\_DEC registers people and result\_valid; T\_RES serves
 exactly one 48-bit readback, and T\_GAP blocks all SPI input for 100 clk.
 A rejected packet, refused beat or frame-boundary mismatch is counted by the
 collector and latched into frame\_err until the next accepted header.
-\subsection{Mô tả chức năng chi tiết}
+\subsection{Số liệu tổng hợp tham chiếu trước khi hợp nhất CS (12/12/2026)}
+\noindent\textit{Lưu ý:} Đây là ảnh chụp số liệu \textbf{pre-merge} (4,106 LE, 11 chân I/O) được lưu sẵn trong \texttt{doc/person\_cnn\_top.md}. Số liệu tổng hợp chính thức sau khi hợp nhất single-CS (ngày 13/12/2026: 4,082 LE, 1,498 Reg, 10 chân I/O, $F_{\max}$ = 62.06 MHz) xem tại Chương~\ref{ch:synth}; số liệu bản v2 (ngày 31/12/2026: 4,116 LE, 16 M9K, 61.90 MHz) xem tại Chương~\ref{ch:v2_domain_expansion}.
+
 These numbers are from the pre-merge build and have not been re-measured after
 the single-chip-select change. Re-run synthesis before using them for sign-off.
 
@@ -257,7 +259,7 @@ spi\_busy falling (13.71 ms at 50 MHz). The 100-clk guard is counted from the
 readback CS rise, not from spi\_busy falling.
 
 A standalone copy of this integration guide is in
-[person\_cnn\_top\_spi\_master\_guide.md](person\_cnn\_top\_spi\_master\_guide.md).
+\texttt{person\_cnn\_top\_spi\_master\_guide.md} (xem phân tích chi tiết ở Chương~\ref{ch:spi_rationale}).
 
 \section{Đặc tả vận hành: \texttt{conv\_layer}}
 \label{sec:proto_conv_layer}
@@ -329,7 +331,7 @@ the eight lane accumulators (lane i = output channel 8g+i). Taps outside
 the padded feature map contribute zero. Weight codes come one cycle ahead from
 weight\_rom, 32 bits = eight 4-bit codes. On each issue cycle one lane's
 24-bit accumulator and its per-channel BatchNorm multiplier/bias (from
-bn\_rom) feed the shared requant arithmetic of [requant](requant.md):
+bn\_rom) feed the shared requant arithmetic of \texttt{requant} (Mục~\ref{sec:mod_requant}):
 signed total = acc$\cdot$m + bq, shift by the layer constant, clamp negative to 0
 and overflow to 63.
 
@@ -526,7 +528,7 @@ No state; no reset port.
 Combinational; no clocked latency.
 \subsection{Mô tả chức năng chi tiết}
 q = requant(acc, m, bq, sh) and py = max(pa, pb, pc, pd). See
-[requant](requant.md) and [pool\_unit](pool\_unit.md) for the arithmetic.
+\texttt{requant} (Mục~\ref{sec:mod_requant}) and \texttt{pool\_unit} (Mục~\ref{sec:mod_pool_unit}) for the arithmetic.
 \subsection{Ràng buộc sử dụng (Usage Constraints)}
 \begin{itemize}\small
   \item Test-only module; do not use in synthesis of the IP.
@@ -568,7 +570,7 @@ state; job\_done is awaited in S\_WAIT.
 \end{itemize}
 cycle), so job\_valid is never back-to-back.
 \begin{itemize}\small
-  \item The full inference issues 32 L0 + 32 L1 rows, 16 L2 + 16 L3 rows, and 8 L4
+  \item The full inference issues 64 L0 conv rows (32 pooled rows) + 32 L1 conv rows, 16 L2 + 16 L3 rows, and 8 L4
 \end{itemize}
 rows, then one FC start; total run time is dominated by the per-row
 conv\_layer processing.
@@ -662,7 +664,7 @@ weight\_mem/fc\_w.mem (58 entries). For code \{s, e2, e1, e0\}:
 
 
 Each cycle c increments 0..29. The module presents s\_c = c (clamped to 28
-while draining) and accumulates the *previous* cycle's registered products into
+while draining) and accumulates the \textit{previous} cycle's registered products into
 a0/a1 (first 29 entries are class 0, entries 29..57 class 1). After the last
 product is accumulated, running drops and done rises.
 
@@ -1108,7 +1110,7 @@ err\_pulse.
 The module synchronizes sck, mosi, and cs through two flip-flops, detects
 rising edges of the synchronized SCK, and shifts MOSI into a 32-bit register on
 each detected edge while cs is low. After 32 bits it decodes the four bytes
-and validates the fixed header/tail bits, the sync nibble, and the three
+and validates the fixed header/tail bits, the sync nibble, and the 4-bit
 CRC-4.
 
 A valid packet is emitted as a pixel beat only when accept is high. The beat

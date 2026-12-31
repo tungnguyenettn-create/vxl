@@ -112,28 +112,44 @@ REG_HINTS = {
     "sr_ff": "Thanh ghi dịch MSB-first 32-bit thu gói pixel từ MOSI.",
     "hdr_seen_ff": "Cờ xác nhận đã nhận header 0xA5 hợp lệ cho khung hiện tại (tự xóa sau pixel cuối).",
     "pkt_cnt_ff": "Bộ đếm chẩn đoán số gói hợp lệ kể từ (0,0) (không điều khiển ranh giới khung).",
-    "res_ff": "Thanh ghi chốt {frame\\_err, person, result[31:0]} (34-bit) khi result\\_valid=1.",
+    "res_ff": "Thanh ghi chốt \\{frame\\_err, person, result[31:0]\\} (34-bit) khi result\\_valid=1.",
     "res_pend_ff": "Cờ báo có kết quả mới đang chờ lúc cs cao để nạp vào tx\\_ff.",
-    "tx_ff": "Bản gốc gói 48-bit {D, person, frame\\_err, 6'b0, crc8}; giữ nguyên nếu bị abort giữa chừng.",
+    "tx_ff": "Bản gốc gói 48-bit \\{D, person, frame\\_err, 6'b0, crc8\\}; giữ nguyên nếu bị abort giữa chừng.",
     "tx_sr_ff": "Bản sao riêng dùng dịch từng bit trong một giao dịch đọc; bỏ đi nếu abort.",
     "tx_loaded_ff": "Cờ xác nhận tx\\_ff đang chứa gói hợp lệ sẵn sàng phục vụ đọc một lần.",
     "mem": "Mảng bộ nhớ SRAM suy luận thành khối M9K thực (đọc/ghi đồng bộ).",
     "dout_r": "Thanh ghi đầu ra đọc đồng bộ (1 chu kỳ latency) bắt buộc để suy luận M9K.",
-    "lo_mem": "Ngân hàng thấp weight\\_rom (2048 x 32-bit = đúng 8 M9K hiệu suất 100%).",
+    "lo_mem": "Ngân hàng thấp weight\\_rom (2048 x 32-bit = đúng 8 M9K hiệu suất 100\\%).",
     "hi_mem": "Ngân hàng cao weight\\_rom (481/512 x 32-bit = đúng 2 M9K).",
     "lo_q": "Dữ liệu đọc trễ 1 chu kỳ từ lo\\_mem.",
     "hi_q": "Dữ liệu đọc trễ 1 chu kỳ từ hi\\_mem.",
     "sel_q": "Bit chọn addr[11] được đăng ký 1 chu kỳ để khớp đúng độ trễ với lo\\_q/hi\\_q.",
-    "M0": "Bảng hệ số nhân M của tầng L0 (8 kênh, 16-bit có dấu, ép logic).",
-    "M1": "Bảng hệ số nhân M của tầng L1 (16 kênh, 16-bit có dấu, ép logic).",
-    "M2": "Bảng hệ số nhân M của tầng L2 (23 kênh, 16-bit có dấu, ép logic).",
-    "M3": "Bảng hệ số nhân M của tầng L3 (31 kênh, 16-bit có dấu, ép logic).",
-    "M4": "Bảng hệ số nhân M của tầng L4 (29 kênh, 16-bit có dấu, ép logic).",
-    "B0": "Bảng bias gấp Bq của tầng L0 (8 kênh, 30-bit có dấu, ép logic).",
-    "B1": "Bảng bias gấp Bq của tầng L1 (16 kênh, 30-bit có dấu, ép logic).",
-    "B2": "Bảng bias gấp Bq của tầng L2 (23 kênh, 30-bit có dấu, ép logic).",
-    "B3": "Bảng bias gấp Bq của tầng L3 (31 kênh, 30-bit có dấu, ép logic).",
-    "B4": "Bảng bias gấp Bq của tầng L4 (29 kênh, 30-bit có dấu, ép logic).",
+    "M0": "Bảng hệ số nhân M của tầng L0 (khai báo [0:31], khởi tạo 8 kênh hợp lệ, 16-bit có dấu, ép logic).",
+    "M1": "Bảng hệ số nhân M của tầng L1 (khai báo [0:31], khởi tạo 16 kênh hợp lệ, 16-bit có dấu, ép logic).",
+    "M2": "Bảng hệ số nhân M của tầng L2 (khai báo [0:31], khởi tạo 23 kênh v1 / 24 kênh v2, 16-bit có dấu, ép logic).",
+    "M3": "Bảng hệ số nhân M của tầng L3 (khai báo [0:31], khởi tạo 31 kênh v1 / 29 kênh v2, 16-bit có dấu, ép logic).",
+    "M4": "Bảng hệ số nhân M của tầng L4 (khai báo [0:31], khởi tạo 29 kênh hợp lệ, 16-bit có dấu, ép logic).",
+    "B0": "Bảng bias gấp Bq của tầng L0 (khai báo [0:31], khởi tạo 8 kênh hợp lệ, 30-bit có dấu, ép logic).",
+    "B1": "Bảng bias gấp Bq của tầng L1 (khai báo [0:31], khởi tạo 16 kênh hợp lệ, 30-bit có dấu, ép logic).",
+    "B2": "Bảng bias gấp Bq của tầng L2 (khai báo [0:31], khởi tạo 23 kênh v1 / 24 kênh v2, 30-bit có dấu, ép logic).",
+    "B3": "Bảng bias gấp Bq của tầng L3 (khai báo [0:31], khởi tạo 31 kênh v1 / 29 kênh v2, 30-bit có dấu, ép logic).",
+    "B4": "Bảng bias gấp Bq của tầng L4 (khai báo [0:31], khởi tạo 29 kênh hợp lệ, 30-bit có dấu, ép logic).",
+}
+
+# Module-specific overrides for variables sharing names across modules or function locals / always @*
+MOD_REG_HINTS = {
+    ("spi_collector_oversample", "bit_cnt_ff"): "Bộ đếm số bit đã nhận trong khung SPI hiện tại (0..31 cho gói pixel, kiểm tra mốc 7 cho header 0xA5).",
+    ("spi_result_sender", "bit_cnt_ff"): "Bộ đếm số bit đã phát trên \\texttt{spi\\_miso} (0..47).",
+    ("spi_collector_oversample", "c"): "Biến cục bộ 4-bit (tổ hợp, không phải FF) giữ thanh ghi dịch tạm trong hàm \\texttt{crc4}.",
+    ("spi_collector_oversample", "msb"): "Biến cục bộ 1-bit (tổ hợp, không phải FF) giữ bit MSB tạm trong vòng lặp hàm \\texttt{crc4}.",
+    ("spi_collector_oversample", "state_ns"): "Net tổ hợp (\\texttt{always @*}) xác định trạng thái kế tiếp của FSM RX.",
+    ("spi_result_sender", "c"): "Biến cục bộ 8-bit (tổ hợp, không phải FF) giữ thanh ghi dịch tạm trong hàm \\texttt{crc8}.",
+    ("spi_result_sender", "msb"): "Biến cục bộ 1-bit (tổ hợp, không phải FF) giữ bit MSB tạm trong vòng lặp hàm \\texttt{crc8}.",
+    ("spi_result_sender", "state_ns"): "Net tổ hợp (\\texttt{always @*}) xác định trạng thái kế tiếp của FSM TX.",
+    ("conv_layer", "a1"): "Địa chỉ ghi đích tầng pipeline S1 (12-bit, trễ 1 chu kỳ so với \\texttt{addr\\_iss}).",
+    ("conv_layer", "addr_iss"): "Net tổ hợp (\\texttt{always @*}) chọn địa chỉ ghi đích \\texttt{e0/e1/e2/e3} theo tầng hiện tại.",
+    ("gap_fc", "sh"): "Biến cục bộ 6-bit (tổ hợp, không phải FF) tính độ dịch \\texttt{7 - e} (bằng 0 khi \\texttt{e=0}) trong hàm \\texttt{prod}.",
+    ("gap_fc", "mag"): "Biến cục bộ 21-bit (tổ hợp, không phải FF) giữ biên độ \\texttt{sv << sh} trước khi gắn dấu trong hàm \\texttt{prod}.",
 }
 
 
@@ -221,7 +237,7 @@ def gen_ch08e():
         ("addr_gen", "rtl/addr_gen.v"),
     ]
     out = [
-        "\\chapter{Từ điển Thanh ghi Nội bộ, Hằng số và Cấu trúc Bên trong 19 Module RTL}",
+        "\\chapter[Từ điển thanh ghi nội bộ 19 module RTL]{Từ điển Thanh ghi Nội bộ, Hằng số và Cấu trúc Bên trong 19 Module RTL}",
         "\\label{ch:rtl_internals}",
         "",
         "Để hỗ trợ kỹ sư đọc, gỡ lỗi trên waveform hoặc chỉnh sửa bất kỳ module nào trong \\texttt{person\_cnn\_accelarator}, chương này giải thích chi tiết ý nghĩa của \\textbf{mọi thanh ghi nội bộ (\\texttt{reg}), hằng số \\texttt{localparam}, hàm tổ hợp (\\texttt{function}), số khối \\texttt{always} và danh sách submodule con} bên trong toàn bộ 19 tệp Verilog.",
@@ -230,7 +246,7 @@ def gen_ch08e():
     for mod, rel in rtl_list:
         lparams, regs, funcs, insts, n_always = parse_rtl_internals(os.path.join(PCA, rel))
         out.append(f"\\section{{Cấu trúc nội bộ: \\texttt{{{tex_esc(mod)}}}}}")
-        out.append(f"\\noindent\\textbf{{Tệp nguồn:}} \\texttt{{{tex_esc(rel)}}} \\hfill \\textbf{{Số khối \\texttt{{always}}:}} {n_always} \\hfill \\textbf{{Số \\texttt{{reg}} khai báo:}} {len(regs)}")
+        out.append(f"\\noindent\\textbf{{Tệp nguồn:}} \\texttt{{{tex_esc(rel)}}} \\hfill \\textbf{{Số khối \\texttt{{always}}:}} {n_always} \\hfill \\textbf{{Số khai báo \\texttt{{reg}} (gồm tổ hợp/hàm):}} {len(regs)}")
         out.append("")
         if insts:
             out.append("\\noindent\\textbf{Các khối con được instantiate:} " + ", ".join(f"\\texttt{{{tex_esc(i)}}} (\\texttt{{{tex_esc(m)}}})" for m, i in insts) + ".")
@@ -251,7 +267,7 @@ def gen_ch08e():
             out.append("\\toprule \\textbf{Tên thanh ghi} & \\textbf{Độ rộng / Kích thước} & \\textbf{Ý nghĩa thiết kế} \\\\ \\midrule\\endhead")
             out.append("\\bottomrule\\endlastfoot")
             for vn, wd, cmt in regs:
-                desc = REG_HINTS.get(vn, tex_esc(cmt) if cmt else "Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*).")
+                desc = MOD_REG_HINTS.get((mod, vn), REG_HINTS.get(vn, tex_esc(cmt) if cmt else "Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*)."))
                 out.append(f"\\texttt{{{tex_esc(vn)}}} & \\texttt{{{tex_esc(wd)}}} & {desc} \\\\")
             out.append("\\end{longtable}")
         elif not lparams and not insts:
@@ -323,7 +339,7 @@ def gen_ch09d():
     ]
 
     out = [
-        "\\chapter{Danh mục Assertion, Hàm Trợ giúp và Ma trận Bao phủ Chéo RTL -- Testbench}",
+        "\\chapter[Danh mục assertion và ma trận bao phủ RTL--TB]{Danh mục Assertion, Hàm Trợ giúp và Ma trận Bao phủ Chéo RTL -- Testbench}",
         "\\label{ch:tb_assertions}",
         "",
         "Chương này trích xuất tự động từ mã nguồn thực tế \\textbf{mọi hàm/task trợ giúp và mọi thông điệp kiểm tra (assertion/check)} của 29 tệp testbench/harness quan trọng nhất (gồm cả C++ Verilator, SystemVerilog và ESP32 PC host test), kèm theo \\textbf{ma trận bao phủ chéo 19 module RTL $\\times$ 8 nhóm testbench}.",

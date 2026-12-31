@@ -190,7 +190,7 @@ Hai ảnh mẫu tiêu biểu được lưu đầy đủ trong \texttt{golden\_ou
 \scriptsize
 \begin{tabular}{@{}c c r r r r c@{}}
 \toprule
-\textbf{Tầng} & \textbf{Ảnh} & \textbf{Số phần tử} & $\min(\text{acc})$ & $\max(\text{acc})$ & $\max|\text{acc}|$ & \textbf{Bit cần (RTL: 20b)} \\
+\textbf{Tầng} & \textbf{Ảnh} & \textbf{Số phần tử} & $\min(\text{acc})$ & $\max(\text{acc})$ & $\max|\text{acc}|$ & \textbf{Bit cần (RTL: 24b)} \\
 \midrule
 L0 & \texttt{img0} & 32,768 & -1,960 & 1,536 & 1,960 & 12 b \\
 L0 & \texttt{img362} & 32,768 & -2,560 & 2,008 & 2,560 & 13 b \\
@@ -206,7 +206,7 @@ L4 & \texttt{img362} & 1,856 & -47,433 & 36,154 & 47,433 & 17 b \\
 \end{tabular}
 \end{table}
 
-Quan sát rất giá trị từ Bảng~\ref{tab:golden_acc_range}: biên độ lớn nhất của bộ tích lũy đạt tới gần $10^5$ ở các tầng giữa (cần khoảng 17--18 bit có dấu trên hai ảnh mẫu), khẳng định rằng việc chọn \textbf{20-bit có dấu} trong \texttt{pe\_lane.v} cung cấp biên an toàn (headroom) cần thiết cho các ảnh cực đoan và bộ test \texttt{rnd*}/\texttt{corner*} mà không tốn dư tài nguyên thanh ghi.
+Quan sát rất giá trị từ Bảng~\ref{tab:golden_acc_range}: biên độ lớn nhất của bộ tích lũy trên hai ảnh mẫu là $47,433$ ở tầng L4 của \texttt{img362} (cần 17 bit có dấu; trên toàn bộ 921 ảnh ở Bảng~\ref{tab:acc_range}, cực trị đạt $69,480$ = 18 bit có dấu). Do đó, việc chọn \textbf{24-bit có dấu} (\texttt{[-8,388,608, +8,388,607]}) trong \texttt{pe\_lane.v} và \texttt{pe\_array.v} tạo biên an toàn rộng 6--7 bit cho cả các ảnh cực đoan lẫn bộ test \texttt{rnd*}/\texttt{corner*} mà không làm phát sinh mạch bão hòa ở từng chu kỳ.
 
 \begin{table}[htbp]
 \centering

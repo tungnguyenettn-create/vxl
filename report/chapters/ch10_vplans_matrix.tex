@@ -218,7 +218,7 @@ cd tb/sv && make run-tb_gap_fc ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_gap_fc.vcd"
 \texttt{JS-03} & \PLAN & run=1, ack every job; record the first 8 issues & L0 rows 0,1,2,3,4,5 then L1 rows 0,1 \\
 \texttt{JS-04} & \PLAN & Continuous run=1 with immediate acks & job\_valid is high for exactly one clock and never in consecutive cycles \\
 \texttt{JS-05} & \PLAN & Hold job\_done=0 for 50 clocks after a job\_valid & FSM stays in S\_WAIT; no new job is issued \\
-\texttt{JS-06} & \PLAN & Run the full schedule, counting issues by layer & 32 L0 + 32 L1 + 16 L2 + 16 L3 + 8 L4 = 104 jobs \\
+\texttt{JS-06} & \PLAN & Run the full schedule, counting issues by layer & 64 L0 conv (32 pooled) + 32 L1 + 16 L2 + 16 L3 + 8 L4 = 136 jobs* \\
 \texttt{JS-07} & \PLAN & After the final L4 row, observe fc\_start, then pulse fc\_done & Exactly one fc\_start pulse; all\_done=1 after fc\_done \\
 \texttt{JS-08} & \PLAN & Drop run=0 while all\_done=1 & FSM returns to S\_IDLE; all\_done clears \\
 \texttt{JS-09} & \PLAN & Drop run=0 mid-phase-1, then raise run again & First job after restart is L0 row 0; counters restart \\
@@ -226,6 +226,7 @@ cd tb/sv && make run-tb_gap_fc ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_gap_fc.vcd"
 \texttt{JS-11} & \PLAN & Sample job\_layer/job\_row only when job\_valid=1 & Values are stable on the job\_valid cycle; L0 rows come in even/odd pairs \\
 \texttt{JS-12} & \PLAN & Acknowledge with a delayed job\_done (5-20 cycles) & Schedule order is unchanged; only latency grows \\
 \end{longtable}
+{\footnotesize *Lưu ý hiệu đính: tệp gốc \texttt{doc/vplan/job\_sched\_vplan.md} ở mục \texttt{JS-06} ghi nhầm ``32 L0 ... = 104 jobs'; thực tế \texttt{job\_sched.v} phát đúng 64 hàng conv L0 (tương ứng 32 hàng sau pooling), tổng 136 job.}
 {\footnotesize\textbf{Trường hợp góc (Corner cases):}}
 \begin{itemize}\footnotesize
   \item run is a level, not a pulse: deasserting it mid-inference abandons the

@@ -4,13 +4,13 @@
 Để hỗ trợ kỹ sư đọc, gỡ lỗi trên waveform hoặc chỉnh sửa bất kỳ module nào trong \texttt{person\_cnn\_accelarator}, chương này giải thích chi tiết ý nghĩa của \textbf{mọi thanh ghi nội bộ (\texttt{reg}), hằng số \texttt{localparam}, hàm tổ hợp (\texttt{function}), số khối \texttt{always} và danh sách submodule con} bên trong toàn bộ 19 tệp Verilog.
 
 \section{Cấu trúc nội bộ: \texttt{person\_cnn\_top\_synth}}
-\noindent\textbf{Tệp nguồn:} \texttt{synthesis\_ready/person\_cnn\_top\_synth.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{synthesis\_ready/person\_cnn\_top\_synth.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 \noindent\textbf{Các khối con được instantiate:} \texttt{u\_cnn} (\texttt{person\_cnn\_top}).
 
 
 \section{Cấu trúc nội bộ: \texttt{person\_cnn\_top}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/person\_cnn\_top.v} \hfill \textbf{Số khối \texttt{always}:} 5 \hfill \textbf{Số \texttt{reg} khai báo:} 5
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/person\_cnn\_top.v} \hfill \textbf{Số khối \texttt{always}:} 5 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 5
 
 \noindent\textbf{Các khối con được instantiate:} \texttt{u\_lcfg} (\texttt{layer\_cfg}), \texttt{u\_rx} (\texttt{rx\_buffer}), \texttt{u\_spi\_rx} (\texttt{spi\_collector\_oversample}), \texttt{u\_spi\_tx} (\texttt{spi\_result\_sender}), \texttt{u\_conv} (\texttt{conv\_layer}), \texttt{u\_b0} (\texttt{mem\_bank6}), \texttt{u\_b1} (\texttt{mem\_bank6}), \texttt{u\_b2} (\texttt{mem\_bank6}), \texttt{u\_t1} (\texttt{mem\_t1}), \texttt{u\_sched} (\texttt{job\_sched}), \texttt{u\_fc} (\texttt{gap\_fc}).
 
@@ -31,7 +31,7 @@
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{spi\_collector\_oversample}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/spi\_collector\_oversample.v} \hfill \textbf{Số khối \texttt{always}:} 5 \hfill \textbf{Số \texttt{reg} khai báo:} 15
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/spi\_collector\_oversample.v} \hfill \textbf{Số khối \texttt{always}:} 5 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 15
 
 \noindent\textbf{Hàm nội bộ (\texttt{function}):} \texttt{function [3:0] crc4}.
 
@@ -65,17 +65,17 @@
 \texttt{cs\_meta\_ff} & \texttt{1-bit} & Tầng FF thứ nhất đồng bộ chân cs bất đồng bộ (reset về 1 = idle high). \\
 \texttt{cs\_sync\_ff} & \texttt{1-bit} & Tầng FF thứ hai cung cấp tín hiệu chọn chip ổn định cho FSM SPI. \\
 \texttt{state\_ff} & \texttt{[1:0]} & Thanh ghi trạng thái hiện tại của FSM giao thức SPI. \\
-\texttt{state\_ns} & \texttt{[1:0]} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
-\texttt{bit\_cnt\_ff} & \texttt{[5:0]} & Bộ đếm số bit đã nhận (0..31 cho RX) hoặc đã phát (0..47 cho TX). \\
+\texttt{state\_ns} & \texttt{[1:0]} & Net tổ hợp (\texttt{always @*}) xác định trạng thái kế tiếp của FSM RX. \\
+\texttt{bit\_cnt\_ff} & \texttt{[5:0]} & Bộ đếm số bit đã nhận trong khung SPI hiện tại (0..31 cho gói pixel, kiểm tra mốc 7 cho header 0xA5). \\
 \texttt{sr\_ff} & \texttt{[31:0]} & Thanh ghi dịch MSB-first 32-bit thu gói pixel từ MOSI. \\
-\texttt{c} & \texttt{[3:0]} & Bộ đếm kênh đang đọc/tích lũy trong gap\_fc (0..29). \\
-\texttt{msb} & \texttt{1-bit} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
+\texttt{c} & \texttt{[3:0]} & Biến cục bộ 4-bit (tổ hợp, không phải FF) giữ thanh ghi dịch tạm trong hàm \texttt{crc4}. \\
+\texttt{msb} & \texttt{1-bit} & Biến cục bộ 1-bit (tổ hợp, không phải FF) giữ bit MSB tạm trong vòng lặp hàm \texttt{crc4}. \\
 \texttt{hdr\_seen\_ff} & \texttt{1-bit} & Cờ xác nhận đã nhận header 0xA5 hợp lệ cho khung hiện tại (tự xóa sau pixel cuối). \\
 \texttt{pkt\_cnt\_ff} & \texttt{[11:0]} & Bộ đếm chẩn đoán số gói hợp lệ kể từ (0,0) (không điều khiển ranh giới khung). \\
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{spi\_result\_sender}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/spi\_result\_sender.v} \hfill \textbf{Số khối \texttt{always}:} 5 \hfill \textbf{Số \texttt{reg} khai báo:} 15
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/spi\_result\_sender.v} \hfill \textbf{Số khối \texttt{always}:} 5 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 15
 
 \noindent\textbf{Hàm nội bộ (\texttt{function}):} \texttt{function [7:0] crc8}.
 
@@ -99,19 +99,19 @@
 \texttt{cs\_meta\_ff} & \texttt{1-bit} & Tầng FF thứ nhất đồng bộ chân cs bất đồng bộ (reset về 1 = idle high). \\
 \texttt{cs\_sync\_ff} & \texttt{1-bit} & Tầng FF thứ hai cung cấp tín hiệu chọn chip ổn định cho FSM SPI. \\
 \texttt{state\_ff} & \texttt{[1:0]} & Thanh ghi trạng thái hiện tại của FSM giao thức SPI. \\
-\texttt{state\_ns} & \texttt{[1:0]} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
-\texttt{bit\_cnt\_ff} & \texttt{[5:0]} & Bộ đếm số bit đã nhận (0..31 cho RX) hoặc đã phát (0..47 cho TX). \\
+\texttt{state\_ns} & \texttt{[1:0]} & Net tổ hợp (\texttt{always @*}) xác định trạng thái kế tiếp của FSM TX. \\
+\texttt{bit\_cnt\_ff} & \texttt{[5:0]} & Bộ đếm số bit đã phát trên \texttt{spi\_miso} (0..47). \\
 \texttt{tx\_loaded\_ff} & \texttt{1-bit} & Cờ xác nhận tx\_ff đang chứa gói hợp lệ sẵn sàng phục vụ đọc một lần. \\
-\texttt{res\_ff} & \texttt{[33:0]} & Thanh ghi chốt {frame\_err, person, result[31:0]} (34-bit) khi result\_valid=1. \\
+\texttt{res\_ff} & \texttt{[33:0]} & Thanh ghi chốt \{frame\_err, person, result[31:0]\} (34-bit) khi result\_valid=1. \\
 \texttt{res\_pend\_ff} & \texttt{1-bit} & Cờ báo có kết quả mới đang chờ lúc cs cao để nạp vào tx\_ff. \\
-\texttt{tx\_ff} & \texttt{[47:0]} & Bản gốc gói 48-bit {D, person, frame\_err, 6'b0, crc8}; giữ nguyên nếu bị abort giữa chừng. \\
+\texttt{tx\_ff} & \texttt{[47:0]} & Bản gốc gói 48-bit \{D, person, frame\_err, 6'b0, crc8\}; giữ nguyên nếu bị abort giữa chừng. \\
 \texttt{tx\_sr\_ff} & \texttt{[47:0]} & Bản sao riêng dùng dịch từng bit trong một giao dịch đọc; bỏ đi nếu abort. \\
-\texttt{c} & \texttt{[7:0]} & Bộ đếm kênh đang đọc/tích lũy trong gap\_fc (0..29). \\
-\texttt{msb} & \texttt{1-bit} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
+\texttt{c} & \texttt{[7:0]} & Biến cục bộ 8-bit (tổ hợp, không phải FF) giữ thanh ghi dịch tạm trong hàm \texttt{crc8}. \\
+\texttt{msb} & \texttt{1-bit} & Biến cục bộ 1-bit (tổ hợp, không phải FF) giữ bit MSB tạm trong vòng lặp hàm \texttt{crc8}. \\
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{rx\_buffer}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/rx\_buffer.v} \hfill \textbf{Số khối \texttt{always}:} 2 \hfill \textbf{Số \texttt{reg} khai báo:} 6
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/rx\_buffer.v} \hfill \textbf{Số khối \texttt{always}:} 2 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 6
 
 \noindent\textbf{Hàm nội bộ (\texttt{function}):} \texttt{function [8:0] mrg}.
 
@@ -133,7 +133,7 @@
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{conv\_layer}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/conv\_layer.v} \hfill \textbf{Số khối \texttt{always}:} 4 \hfill \textbf{Số \texttt{reg} khai báo:} 35
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/conv\_layer.v} \hfill \textbf{Số khối \texttt{always}:} 4 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 35
 
 \noindent\textbf{Các khối con được instantiate:} \texttt{u\_wrom} (\texttt{weight\_rom}), \texttt{u\_pes} (\texttt{pe\_array}), \texttt{u\_bn} (\texttt{bn\_rom}).
 
@@ -164,12 +164,12 @@
 \texttt{flush} & \texttt{[2:0]} & Bộ đếm xả pipeline requant/pool sau khi phát xong lane 7 (1..3). \\
 \texttt{valid\_d} & \texttt{1-bit} & Cờ in\_bounds trễ 1 chu kỳ khớp với src\_word đọc từ M9K (nếu 0 thì ép pixel về 0). \\
 \texttt{nib\_d} & \texttt{1-bit} & Cờ chọn nibble thấp/cao trễ 1 chu kỳ khi tầng L0 đọc ảnh 4-bit đóng gói. \\
-\texttt{addr\_iss} & \texttt{[11:0]} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
+\texttt{addr\_iss} & \texttt{[11:0]} & Net tổ hợp (\texttt{always @*}) chọn địa chỉ ghi đích \texttt{e0/e1/e2/e3} theo tầng hiện tại. \\
 \texttt{p1\_lo} & \texttt{signed [28:0]} & Thanh ghi tích từng phần acc\_lo * m (29-bit, đóng gói vào DSP18 \#1). \\
 \texttt{p1\_hi} & \texttt{signed [27:0]} & Thanh ghi tích từng phần acc\_hi * m (28-bit, đóng gói vào DSP18 \#2). \\
 \texttt{bq1} & \texttt{signed [29:0]} & Bản sao pipeline của bias BatchNorm gấp Bq[c] (30-bit có dấu). \\
 \texttt{c1} & \texttt{[4:0]} & Chỉ số kênh đầu ra tầng pipeline S1. \\
-\texttt{a1} & \texttt{[11:0]} & Bộ tích lũy điểm số lớp 1 (person, 32-bit có dấu). \\
+\texttt{a1} & \texttt{[11:0]} & Địa chỉ ghi đích tầng pipeline S1 (12-bit, trễ 1 chu kỳ so với \texttt{addr\_iss}). \\
 \texttt{v1} & \texttt{1-bit} & Cờ hợp lệ tầng pipeline S1. \\
 \texttt{q2} & \texttt{[5:0]} & Activation 6-bit sau bước cộng Bq, dịch 2 bậc và kẹp [0,63] (S2). \\
 \texttt{c2} & \texttt{[4:0]} & Chỉ số kênh đầu ra tầng pipeline S2 (dùng cho prefetch pool). \\
@@ -184,7 +184,7 @@
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{pe\_array}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/pe\_array.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 1
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/pe\_array.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 1
 
 \noindent\textbf{Các khối con được instantiate:} \texttt{u\_pe} (\texttt{pe\_lane}).
 
@@ -197,31 +197,31 @@
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{pe\_lane}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/pe\_lane.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/pe\_lane.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; toàn bộ hành vi được xác định trực tiếp từ bảng cổng ở Chương~\ref{ch:rtl_catalog}.
 
 
 \section{Cấu trúc nội bộ: \texttt{requant}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/requant.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/requant.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; toàn bộ hành vi được xác định trực tiếp từ bảng cổng ở Chương~\ref{ch:rtl_catalog}.
 
 
 \section{Cấu trúc nội bộ: \texttt{pool\_unit}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/pool\_unit.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/pool\_unit.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; toàn bộ hành vi được xác định trực tiếp từ bảng cổng ở Chương~\ref{ch:rtl_catalog}.
 
 
 \section{Cấu trúc nội bộ: \texttt{requant\_pool\_top}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/requant\_pool\_top.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/requant\_pool\_top.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 \noindent\textbf{Các khối con được instantiate:} \texttt{u\_requant} (\texttt{requant}), \texttt{u\_pool} (\texttt{pool\_unit}).
 
 
 \section{Cấu trúc nội bộ: \texttt{job\_sched}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/job\_sched.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 7
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/job\_sched.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 7
 
 \begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}p{7.6cm} X@{}}\toprule
 \textbf{Khai báo \texttt{localparam}} & \textbf{Ghi chú / Ý nghĩa} \\ \midrule
@@ -243,7 +243,7 @@ Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; to�
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{gap\_fc}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/gap\_fc.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 10
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/gap\_fc.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 10
 
 \noindent\textbf{Hàm nội bộ (\texttt{function}):} \texttt{function signed [31:0] prod}.
 
@@ -265,18 +265,18 @@ Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; to�
 \texttt{a1} & \texttt{signed [31:0]} & Bộ tích lũy điểm số lớp 1 (person, 32-bit có dấu). \\
 \texttt{p0\_r} & \texttt{signed [31:0]} & Thanh ghi trung gian tích dịch bit lớp 0 nhằm cắt đường tới hạn 50 MHz. \\
 \texttt{p1\_r} & \texttt{signed [31:0]} & Thanh ghi trung gian tích dịch bit lớp 1 nhằm cắt đường tới hạn 50 MHz. \\
-\texttt{sh} & \texttt{[5:0]} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
-\texttt{mag} & \texttt{[20:0]} & Biến thanh ghi / cờ điều khiển nội bộ (hoặc net tổ hợp trong khối always @*). \\
+\texttt{sh} & \texttt{[5:0]} & Biến cục bộ 6-bit (tổ hợp, không phải FF) tính độ dịch \texttt{7 - e} (bằng 0 khi \texttt{e=0}) trong hàm \texttt{prod}. \\
+\texttt{mag} & \texttt{[20:0]} & Biến cục bộ 21-bit (tổ hợp, không phải FF) giữ biên độ \texttt{sv << sh} trước khi gắn dấu trong hàm \texttt{prod}. \\
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{layer\_cfg}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/layer\_cfg.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/layer\_cfg.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; toàn bộ hành vi được xác định trực tiếp từ bảng cổng ở Chương~\ref{ch:rtl_catalog}.
 
 
 \section{Cấu trúc nội bộ: \texttt{mem\_bank6}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/mem\_bank6.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 2
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/mem\_bank6.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 2
 
 \begin{longtable}{@{}l p{3.1cm} p{8.8cm}@{}}
 \caption{Từ điển thanh ghi và mảng nội bộ của \texttt{mem\_bank6}}\label{tab:regs_mem_bank6}\\
@@ -288,7 +288,7 @@ Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; to�
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{mem\_t1}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/mem\_t1.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 2
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/mem\_t1.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 2
 
 \begin{longtable}{@{}l p{3.1cm} p{8.8cm}@{}}
 \caption{Từ điển thanh ghi và mảng nội bộ của \texttt{mem\_t1}}\label{tab:regs_mem_t1}\\
@@ -300,7 +300,7 @@ Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; to�
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{weight\_rom}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/weight\_rom.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 5
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/weight\_rom.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 5
 
 \begin{longtable}{@{}l p{3.1cm} p{8.8cm}@{}}
 \caption{Từ điển thanh ghi và mảng nội bộ của \texttt{weight\_rom}}\label{tab:regs_weight_rom}\\
@@ -315,27 +315,27 @@ Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; to�
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{bn\_rom}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/bn\_rom.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số \texttt{reg} khai báo:} 10
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/bn\_rom.v} \hfill \textbf{Số khối \texttt{always}:} 1 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 10
 
 \begin{longtable}{@{}l p{3.1cm} p{8.8cm}@{}}
 \caption{Từ điển thanh ghi và mảng nội bộ của \texttt{bn\_rom}}\label{tab:regs_bn_rom}\\
 \toprule \textbf{Tên thanh ghi} & \textbf{Độ rộng / Kích thước} & \textbf{Ý nghĩa thiết kế} \\ \midrule\endfirsthead
 \toprule \textbf{Tên thanh ghi} & \textbf{Độ rộng / Kích thước} & \textbf{Ý nghĩa thiết kế} \\ \midrule\endhead
 \bottomrule\endlastfoot
-\texttt{M0} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L0 (8 kênh, 16-bit có dấu, ép logic). \\
-\texttt{M1} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L1 (16 kênh, 16-bit có dấu, ép logic). \\
-\texttt{M2} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L2 (23 kênh, 16-bit có dấu, ép logic). \\
-\texttt{M3} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L3 (31 kênh, 16-bit có dấu, ép logic). \\
-\texttt{M4} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L4 (29 kênh, 16-bit có dấu, ép logic). \\
-\texttt{B0} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L0 (8 kênh, 30-bit có dấu, ép logic). \\
-\texttt{B1} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L1 (16 kênh, 30-bit có dấu, ép logic). \\
-\texttt{B2} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L2 (23 kênh, 30-bit có dấu, ép logic). \\
-\texttt{B3} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L3 (31 kênh, 30-bit có dấu, ép logic). \\
-\texttt{B4} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L4 (29 kênh, 30-bit có dấu, ép logic). \\
+\texttt{M0} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L0 (khai báo [0:31], khởi tạo 8 kênh hợp lệ, 16-bit có dấu, ép logic). \\
+\texttt{M1} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L1 (khai báo [0:31], khởi tạo 16 kênh hợp lệ, 16-bit có dấu, ép logic). \\
+\texttt{M2} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L2 (khai báo [0:31], khởi tạo 23 kênh v1 / 24 kênh v2, 16-bit có dấu, ép logic). \\
+\texttt{M3} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L3 (khai báo [0:31], khởi tạo 31 kênh v1 / 29 kênh v2, 16-bit có dấu, ép logic). \\
+\texttt{M4} & \texttt{signed [15:0] [0:31]} & Bảng hệ số nhân M của tầng L4 (khai báo [0:31], khởi tạo 29 kênh hợp lệ, 16-bit có dấu, ép logic). \\
+\texttt{B0} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L0 (khai báo [0:31], khởi tạo 8 kênh hợp lệ, 30-bit có dấu, ép logic). \\
+\texttt{B1} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L1 (khai báo [0:31], khởi tạo 16 kênh hợp lệ, 30-bit có dấu, ép logic). \\
+\texttt{B2} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L2 (khai báo [0:31], khởi tạo 23 kênh v1 / 24 kênh v2, 30-bit có dấu, ép logic). \\
+\texttt{B3} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L3 (khai báo [0:31], khởi tạo 31 kênh v1 / 29 kênh v2, 30-bit có dấu, ép logic). \\
+\texttt{B4} & \texttt{signed [29:0] [0:31]} & Bảng bias gấp Bq của tầng L4 (khai báo [0:31], khởi tạo 29 kênh hợp lệ, 30-bit có dấu, ép logic). \\
 \end{longtable}
 
 \section{Cấu trúc nội bộ: \texttt{addr\_gen}}
-\noindent\textbf{Tệp nguồn:} \texttt{rtl/addr\_gen.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số \texttt{reg} khai báo:} 0
+\noindent\textbf{Tệp nguồn:} \texttt{rtl/addr\_gen.v} \hfill \textbf{Số khối \texttt{always}:} 0 \hfill \textbf{Số khai báo \texttt{reg} (gồm tổ hợp/hàm):} 0
 
 Module thuần tổ hợp không chứa thanh ghi hay khối con nội bộ; toàn bộ hành vi được xác định trực tiếp từ bảng cổng ở Chương~\ref{ch:rtl_catalog}.
 

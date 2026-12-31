@@ -354,7 +354,7 @@ Mảng 8 phần tử xử lý song song (\texttt{generate} 8 instance \texttt{pe
 \texttt{clear} & input & \texttt{1} wire & Xóa đồng bộ cả 8 thanh ghi tích lũy. \\
 \texttt{en} & input & \texttt{1} wire & Cho phép cập nhật tích lũy ở chu kỳ hiện tại. \\
 \texttt{codes} & input & \texttt{32 ([31:0])} wire & Từ 32-bit chứa 8 mã trọng số 4-bit. \\
-\texttt{x} & input & \texttt{6 ([5:0])} wire & Giá trị pixel/activation đầu vào (6-bit). \\
+\texttt{x} & input & \texttt{6 ([5:0])} wire & Giá trị pixel/activation đầu vào broadcast cho 8 lane (6-bit không dấu). \\
 \texttt{acc\_flat} & output & \texttt{192 ([191:0])} wire & Vector phẳng 192-bit gồm 8 bộ tích lũy 24-bit. \\
 \end{longtable}
 
@@ -386,7 +386,7 @@ Mảng 8 phần tử xử lý song song (\texttt{generate} 8 instance \texttt{pe
 \midrule\endhead
 \bottomrule\endlastfoot
 \texttt{code} & input & \texttt{4 ([3:0])} wire & Mã trọng số power-of-2 4-bit \texttt{[s e2 e1 e0]}. \\
-\texttt{x} & input & \texttt{6 ([5:0])} wire & Giá trị pixel/activation đầu vào (6-bit). \\
+\texttt{x} & input & \texttt{6 ([5:0])} wire & Giá trị pixel/activation đầu vào (6-bit không dấu). \\
 \texttt{acc\_in} & input & \texttt{24 ([23:0]) signed} wire & Giá trị tích lũy trước đó (24-bit có dấu). \\
 \texttt{acc\_out} & output & \texttt{24 ([23:0]) signed} wire & Giá trị tích lũy sau khi cộng tích (24-bit wrap). \\
 \end{longtable}
@@ -452,11 +452,11 @@ N/A & N/A & N/A & N/A & N/A & N/A \\
 \textbf{Tín hiệu} & \textbf{Hướng} & \textbf{Độ rộng / Kiểu} & \textbf{Chức năng} \\
 \midrule\endhead
 \bottomrule\endlastfoot
-\texttt{a} & input & \texttt{6 ([5:0])} wire & Đầu vào 0 của cửa sổ pooling $2\times 2$. \\
-\texttt{b} & input & \texttt{6 ([5:0])} wire & Đầu vào 1 của cửa sổ pooling $2\times 2$. \\
-\texttt{c} & input & \texttt{6 ([5:0])} wire & Chỉ số kênh hoặc đầu vào 2 của pooling. \\
-\texttt{d} & input & \texttt{6 ([5:0])} wire & Đầu vào 3 của cửa sổ pooling $2\times 2$. \\
-\texttt{y} & output & \texttt{6 ([5:0])} wire & Kết quả cực đại $2\times 2$ (6-bit) hoặc tọa độ hàng. \\
+\texttt{a} & input & \texttt{6 ([5:0])} wire & Đầu vào 0 (6-bit không dấu) của cửa sổ Max Pooling $2\times 2$. \\
+\texttt{b} & input & \texttt{6 ([5:0])} wire & Đầu vào 1 (6-bit không dấu) của cửa sổ Max Pooling $2\times 2$. \\
+\texttt{c} & input & \texttt{6 ([5:0])} wire & Đầu vào 2 (6-bit không dấu) của cửa sổ Max Pooling $2\times 2$. \\
+\texttt{d} & input & \texttt{6 ([5:0])} wire & Đầu vào 3 (6-bit không dấu) của cửa sổ Max Pooling $2\times 2$. \\
+\texttt{y} & output & \texttt{6 ([5:0])} wire & Kết quả cực đại $2\times 2$ (6-bit không dấu). \\
 \end{longtable}
 
 \section{Module \texttt{requant\_pool\_top}}
@@ -641,7 +641,7 @@ Ngân hàng RAM M9K Simple Dual-Port $1024\times 9$-bit có registered read (1 c
 \bottomrule\endlastfoot
 \texttt{clk} & input & \texttt{1} wire & Xung nhịp hệ thống (50 MHz trên board). \\
 \texttt{we} & input & \texttt{1} wire & Cho phép ghi RAM đồng bộ. \\
-\texttt{addr} & input & \texttt{10 ([9:0])} wire & Địa chỉ ghi / địa chỉ chung. \\
+\texttt{addr} & input & \texttt{10 ([9:0])} wire & Địa chỉ ghi đồng bộ (10-bit; tách riêng với địa chỉ đọc \texttt{rd\_addr}). \\
 \texttt{din} & input & \texttt{9 ([8:0])} wire & Dữ liệu ghi vào. \\
 \texttt{rd\_addr} & input & \texttt{10 ([9:0])} wire & Địa chỉ đọc đồng bộ. \\
 \texttt{dout} & output & \texttt{9 ([8:0])} wire & Dữ liệu đọc ra (đã đăng ký 1 chu kỳ). \\
@@ -676,7 +676,7 @@ RAM kích hoạt M9K Simple Dual-Port $4096\times 6$-bit có registered read, ch
 \bottomrule\endlastfoot
 \texttt{clk} & input & \texttt{1} wire & Xung nhịp hệ thống (50 MHz trên board). \\
 \texttt{we} & input & \texttt{1} wire & Cho phép ghi RAM đồng bộ. \\
-\texttt{addr} & input & \texttt{12 ([11:0])} wire & Địa chỉ ghi / địa chỉ chung. \\
+\texttt{addr} & input & \texttt{12 ([11:0])} wire & Địa chỉ ghi đồng bộ (12-bit; tách riêng với địa chỉ đọc \texttt{rd\_addr}). \\
 \texttt{din} & input & \texttt{6 ([5:0])} wire & Dữ liệu ghi vào. \\
 \texttt{rd\_addr} & input & \texttt{12 ([11:0])} wire & Địa chỉ đọc đồng bộ. \\
 \texttt{dout} & output & \texttt{6 ([5:0])} wire & Dữ liệu đọc ra (đã đăng ký 1 chu kỳ). \\
@@ -710,7 +710,7 @@ ROM trọng số 2,529 từ $\times$ 32-bit (8 mã 4-bit/từ) được tách đ
 \midrule\endhead
 \bottomrule\endlastfoot
 \texttt{clk} & input & \texttt{1} wire & Xung nhịp hệ thống (50 MHz trên board). \\
-\texttt{addr} & input & \texttt{12 ([11:0])} wire & Địa chỉ ghi / địa chỉ chung. \\
+\texttt{addr} & input & \texttt{12 ([11:0])} wire & Địa chỉ đọc ROM trọng số (12-bit; hợp lệ 0..2528 ở v1, 0..2492 ở v2). \\
 \texttt{dout} & output & \texttt{32 ([31:0])} wire & Dữ liệu đọc ra (đã đăng ký 1 chu kỳ). \\
 \end{longtable}
 
@@ -742,7 +742,7 @@ Bảng tra tham số BatchNorm gấp cho 107 kênh (\texttt{M}: 16-bit có dấu
 \midrule\endhead
 \bottomrule\endlastfoot
 \texttt{layer} & input & \texttt{3 ([2:0])} wire & Chỉ số tầng CNN hiện tại (0..4). \\
-\texttt{c} & input & \texttt{5 ([4:0])} wire & Chỉ số kênh hoặc đầu vào 2 của pooling. \\
+\texttt{c} & input & \texttt{5 ([4:0])} wire & Chỉ số kênh đầu ra cần tra cặp tham số $(M, B_q)$ (0..31). \\
 \texttt{m} & output & \texttt{16 ([15:0]) signed} reg & Hệ số nhân BatchNorm gấp (16-bit có dấu). \\
 \texttt{bq} & output & \texttt{30 ([29:0]) signed} reg & Độ lệch BatchNorm gấp + làm tròn (30-bit có dấu). \\
 \end{longtable}
@@ -774,14 +774,14 @@ N/A & N/A & N/A & N/A & N/A & N/A \\
 \textbf{Tín hiệu} & \textbf{Hướng} & \textbf{Độ rộng / Kiểu} & \textbf{Chức năng} \\
 \midrule\endhead
 \bottomrule\endlastfoot
-\texttt{y} & input & \texttt{6 ([5:0])} wire & Kết quả cực đại $2\times 2$ (6-bit) hoặc tọa độ hàng. \\
-\texttt{x} & input & \texttt{6 ([5:0])} wire & Giá trị pixel/activation đầu vào (6-bit). \\
+\texttt{y} & input & \texttt{6 ([5:0])} wire & Tọa độ hàng (row) của điểm ảnh đầu ra (0..63). \\
+\texttt{x} & input & \texttt{6 ([5:0])} wire & Tọa độ cột (column) của điểm ảnh đầu ra (0..63). \\
 \texttt{hw} & input & \texttt{7 ([6:0])} wire & square H = W \\
-\texttt{ky} & input & \texttt{3 ([2:0])} wire & Tín hiệu nội bộ / giao tiếp. \\
-\texttt{kx} & input & \texttt{3 ([2:0])} wire & Tín hiệu nội bộ / giao tiếp. \\
+\texttt{ky} & input & \texttt{3 ([2:0])} wire & Chỉ số hàng tương đối trong cửa sổ kernel $3\times 3$ (0..2). \\
+\texttt{kx} & input & \texttt{3 ([2:0])} wire & Chỉ số cột tương đối trong cửa sổ kernel $3\times 3$ (0..2). \\
 \texttt{cin} & input & \texttt{6 ([5:0])} wire & input channel \\
 \texttt{src\_img} & input & \texttt{1} wire & layer 0 reads the 64x64 image \\
-\texttt{in\_bounds} & output & \texttt{1} wire & Tín hiệu nội bộ / giao tiếp. \\
-\texttt{addr} & output & \texttt{12 ([11:0])} wire & Địa chỉ ghi / địa chỉ chung. \\
+\texttt{in\_bounds} & output & \texttt{1} wire & Cờ hợp lệ (1 nếu $(i_y, i_x)$ nằm trong biên feature map; 0 nếu đệm biên 0). \\
+\texttt{addr} & output & \texttt{12 ([11:0])} wire & Địa chỉ đọc nguồn tuyến tính 12-bit (không dùng để ghi). \\
 \end{longtable}
 

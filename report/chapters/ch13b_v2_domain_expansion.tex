@@ -140,7 +140,7 @@ Chạy đối chiếu trực tiếp \texttt{diff -rq person\_cnn\_accelarator/rt
 
 Trong lần xuất tham số mặc định cho v2 (\texttt{weight\_mem\_orig\_bq31/}), tầng L2 chọn \texttt{SH[2] = 23}, dẫn tới $|B_q|_{\max} = 564{,}017{,}379$, vượt quá trần số có dấu 30-bit ($2^{29} - 1 = 536{,}870{,}911$). Thay vì phải mở rộng bus \texttt{bn\_rom.v} và \texttt{requant.v} lên 31-bit (phá vỡ tính bất biến RTL), nhóm đã áp dụng kỹ thuật hạ \texttt{SH[2]} từ \textbf{23 xuống 22}:
 \begin{itemize}
-  \item $|B_q|_{\max}$ tầng L2 giảm đúng một nửa còn \textbf{282,008,689} ($< 2^{29}$, hoàn toàn an toàn trong 30-bit có dấu).
+  \item $|B_q|_{\max}$ tầng L2 giảm đúng một nửa còn \textbf{282,008,689} (đo trực tiếp từ \texttt{bn\_B\_L2.mem}; $< 2^{29}$, hoàn toàn an toàn trong 30-bit có dấu).
   \item Kiểm chứng trên \textbf{1,024 ảnh \texttt{val}} cho kết quả: \textbf{\texttt{pred match = 100.0\%}}, \texttt{acc@T = 0.7617} (trùng khít), \texttt{AUC = 0.8420 vs 0.8421}.
   \item Kiểm chứng thêm trên 19 ảnh cực đoan/random trong \texttt{v2/golden\_output.ipynb}: \textbf{\texttt{pred match = 19/19 (100.0\%)}}, $|\Delta D|_{\text{mean}} = 70.7$, $|\Delta D|_{\max} = 352$.
 \end{itemize}

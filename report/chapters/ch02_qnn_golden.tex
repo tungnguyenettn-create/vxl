@@ -138,12 +138,12 @@ Giá trị biên lớn nhất khi $x = 63$ (activation 6-bit) và $e = 1$ ($|w|=
 \end{tabular}
 \end{table}
 
-Hình~\ref{fig:gm_filter0} trích từ Cell~8 của \texttt{golden\_model.ipynb} trực quan hóa trọng số float, mã lượng tử hóa và chênh lệch của filter 0 ở tầng L0.
+Hình~\ref{fig:gm_filter0} trích từ Cell~8 của \texttt{golden\_model.ipynb} hiển thị biểu đồ phân bố mã trọng số Power-of-2 trên cả 5 tầng tích chập (L0--L4) và tầng FC (cùng bảng in ra ma trận trọng số lượng tử của filter~0 tầng L0 ở đầu ra text của cell).
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.92\textwidth]{gm_cell08_fig1.png}
-\caption{Trực quan hóa trọng số filter 0, tầng L0 sau khi lượng tử hóa Power-of-2 (\texttt{golden\_model.ipynb}, Cell~8).}
+\caption{Phân bố mã trọng số Power-of-2 theo từng tầng (L0--L4 và FC) sau lượng tử hóa (\texttt{golden\_model.ipynb}, Cell~8).}
 \label{fig:gm_filter0}
 \end{figure}
 
@@ -320,9 +320,13 @@ FC hiệu số $D$ & $-201,056$ & $+350,656$ & 20 bit & 32 bit \\
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=0.96\textwidth]{gm_cell23_fig7.png}
-\caption{Ma trận nhầm lẫn của PyTorch so với Golden Fixed-Point và biểu đồ phân tán score trên toàn bộ 921 ảnh (\texttt{golden\_model.ipynb}, Cell~23): PyTorch acc@thr = 0.7459, Golden acc@T = 0.7448, đồng thuận 99.89\%.}
+\caption{Ma trận nhầm lẫn của PyTorch so với Golden Fixed-Point và biểu đồ phân tán score trên toàn bộ 921 ảnh (\texttt{golden\_model.ipynb}, Cell~23): PyTorch acc@thr = 0.7459 (TP=415, TN=272, FP=90, FN=144), Golden acc@T = 0.7448 (TP=415, TN=271, FP=91, FN=144), đồng thuận 99.89\% (chỉ lệch 1 ảnh \textit{no\_person}).}
 \label{fig:gm_confusion}
 \end{figure}
+
+\begin{engnote}[Giải thích chênh lệch nhỏ giữa \texttt{eval.json} (74.38\%) và Hình~\ref{fig:gm_confusion} (74.59\%)]
+Trong \texttt{runs/iter\_p2w4a6\_in4/eval.json} (tính từ \texttt{main.py} ở độ chính xác \texttt{float32}), mô hình tại ngưỡng tinh chỉnh \texttt{thr = 0.019218} cho \textbf{74.38\%} (TP=413, TN=272, FP=90, FN=146). Tại Cell~23 của \texttt{golden\_model.ipynb}, checkpoint được ép sang \texttt{float64} (\texttt{double}) và đánh giá trực tiếp qua \texttt{prep(x\_u8, 4)}, làm \textbf{2 mẫu biên} sát ngưỡng chuyển từ FN sang TP (TP: $413 \to 415$, FN: $146 \to 144$, độ chính xác $687/921 = \mathbf{74.59\%}$, chênh đúng $2/921 = 0.22\%$). So với PyTorch ở cùng Cell~23, bản Golden số nguyên chỉ lệch duy nhất 1 ảnh \textit{no\_person} (FP: $90 \to 91$, $686/921 = \mathbf{74.48\%}$, đồng thuận \textbf{99.89\%}).
+\end{engnote}
 
 \section{Xác minh độc lập tệp \texttt{.hex} qua \texttt{golden\_model\_hex.ipynb} và \texttt{golden\_model\_hex.py}}
 
