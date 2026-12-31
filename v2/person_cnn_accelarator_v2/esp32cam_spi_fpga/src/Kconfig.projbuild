@@ -1,0 +1,101 @@
+menu "PersonCnn front end"
+
+    choice SPICAM_MODE
+        prompt "Firmware mode"
+        default SPICAM_MODE_BENCH
+
+        config SPICAM_MODE_BENCH
+            bool "Benchmark loop: camera -> FPGA -> timing/D statistics"
+        config SPICAM_MODE_SELFTEST
+            bool "Self-test: all-zero image, compare with the golden D"
+        config SPICAM_MODE_UART
+            bool "UART upload: PC sends images on UART0 (tools/uart_img.py)"
+    endchoice
+
+    config SPICAM_WIFI
+        bool "Telemetry web page over WiFi (SoftAP + HTTP)"
+        default y
+        help
+            Mirrors the ESP_LOG output to http://192.168.4.1/log (AP mode)
+            so the bench can be read from a phone/laptop without a USB-TTL
+            adapter on the ESP32-CAM UART.  UART0 logging stays active.
+            In AP mode connect to SSID "spicam-bench" (password
+            "spicam1234") and open http://192.168.4.1/ .
+
+    choice SPICAM_WIFI_MODE
+        prompt "WiFi mode"
+        depends on SPICAM_WIFI
+        default SPICAM_WIFI_MODE_AP
+
+    config SPICAM_WIFI_MODE_AP
+        bool "SoftAP: ESP32-CAM creates its own WiFi network"
+    config SPICAM_WIFI_MODE_STA
+        bool "STA: join an existing WiFi network"
+    endchoice
+
+    config SPICAM_WIFI_MAX_STA
+        int "Max WiFi stations connected to the SoftAP"
+        depends on SPICAM_WIFI_MODE_AP
+        default 2
+        range 1 4
+
+    config SPICAM_WIFI_SSID
+        string "WiFi SSID (AP name or network to join)"
+        default "spicam-bench"
+
+    config SPICAM_WIFI_PASS
+        string "WiFi password (empty or < 8 chars = open AP in AP mode)"
+        default "spicam1234"
+
+    config SPICAM_WIFI_AUTH_OPEN
+        bool "Force an open SoftAP (no password)"
+        depends on SPICAM_WIFI_MODE_AP
+        default n
+
+    config SPICAM_WIFI_TX_POWER
+        int "WiFi transmit power (dBm, 8..20)"
+        depends on SPICAM_WIFI_MODE_AP
+        default 20
+        range 8 20
+
+    config SPICAM_WIFI_CHANNEL
+        int "SoftAP channel"
+        depends on SPICAM_WIFI_MODE_AP
+        default 1
+        range 1 13
+
+    config SPICAM_BENCH_FRAMES
+        int "Benchmark frames"
+        depends on SPICAM_MODE_BENCH
+        default 100
+        range 1 100000
+
+    config SPICAM_GOLDEN_D
+        int "Self-test expected D (0 = do not compare)"
+        depends on SPICAM_MODE_SELFTEST
+        default 0
+
+    choice SPICAM_SIZE
+        prompt "Camera capture size"
+        default SPICAM_SIZE_QVGA
+
+        config SPICAM_SIZE_QVGA
+            bool "320x240 (QVGA)"
+        config SPICAM_SIZE_VGA
+            bool "640x480 (VGA)"
+    endchoice
+
+    config SPICAM_SPI_HZ
+        int "SPI clock to the FPGA (Hz)"
+        default 2500000
+        range 500000 12500000
+        help
+            The RTL oversamples SCK with the 50 MHz system clock and needs
+            SCK <= clk/4 = 12.5 MHz.  2.5 MHz is the validated default.
+
+    config SPICAM_XCLK_HZ
+        int "OV2640 XCLK (Hz)"
+        default 20000000
+        range 10000000 24000000
+
+endmenu
