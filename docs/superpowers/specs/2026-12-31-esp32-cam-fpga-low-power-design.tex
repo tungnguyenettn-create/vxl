@@ -1,0 +1,614 @@
+% !TEX program = xelatex
+\documentclass[10pt, a4paper, oneside]{article}
+
+\usepackage[a4paper, left=2.0cm, right=2.0cm, top=2.05cm, bottom=1.95cm, headheight=20pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{Noto Serif}[
+  UprightFont = *,
+  BoldFont = * Bold,
+  ItalicFont = * Italic,
+  BoldItalicFont = * Bold Italic
+]
+\setsansfont{Inter}[
+  Scale = 0.92,
+  UprightFont = * Regular,
+  BoldFont = * Bold,
+  ItalicFont = * Italic,
+  BoldItalicFont = * Bold Italic
+]
+\setmonofont{Noto Sans Mono}[
+  Scale = 0.80,
+  UprightFont = * Regular,
+  BoldFont = * Bold
+]
+
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{102A43}
+\definecolor{teal}{HTML}{0E7C7B}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{crimson}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{486581}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{softteal}{HTML}{E6F4F4}
+\definecolor{softamber}{HTML}{FEF3C7}
+\definecolor{softred}{HTML}{FEE2E2}
+\definecolor{rulegray}{HTML}{CBD5E1}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{float}
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=2pt, parsep=0.5pt}
+\usepackage{setspace}
+\setstretch{1.15}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\emergencystretch=1.5em
+
+\usepackage{caption}
+\captionsetup{font={small,sf}, labelfont={bf,color=navy}, labelsep=period, skip=5pt}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\contentsname}{Mục lục}
+
+\usepackage[explicit]{titlesec}
+\titleformat{\section}
+  {\Large\sffamily\bfseries\color{navy}}
+  {\color{teal}\thesection}{0.6em}{#1}
+  [\vspace{1pt}{\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+
+\titleformat{\subsection}
+  {\large\sffamily\bfseries\color{teal}}
+  {\thesubsection}{0.6em}{#1}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\sffamily\color{slate}Đặc tả thiết kế: ESP32-CAM (AI-Thinker) + FPGA \texttt{person\_cnn\_top}}
+\fancyhead[R]{\footnotesize\sffamily\color{teal}Demo công suất thấp}
+\fancyfoot[L]{\footnotesize\sffamily\color{slate}Bản thiết kế --- 2026-12-31}
+\fancyfoot[R]{\small\sffamily\bfseries\color{navy}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds}
+
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins, breakable}
+
+\newtcolorbox{keyinsight}[1][Điểm nhấn kỹ thuật]{
+  enhanced, breakable,
+  colback=softteal, colframe=teal,
+  boxrule=0.6pt, leftrule=3.5pt, arc=2pt,
+  fonttitle=\sffamily\bfseries\small,
+  coltitle=white, colbacktitle=teal,
+  title={#1},
+  top=5pt, bottom=5pt, left=8pt, right=8pt,
+  before skip=6pt, after skip=6pt
+}
+
+\newtcolorbox{warnbox}[1][Lưu ý phần cứng]{
+  enhanced, breakable,
+  colback=softamber!45, colframe=amber,
+  boxrule=0.6pt, leftrule=3.5pt, arc=2pt,
+  fonttitle=\sffamily\bfseries\small,
+  coltitle=white, colbacktitle=amber,
+  title={#1},
+  top=5pt, bottom=5pt, left=8pt, right=8pt,
+  before skip=6pt, after skip=6pt
+}
+
+\usepackage{xurl}
+\usepackage[
+  unicode=true,
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=teal,
+  bookmarks=true,
+  bookmarksnumbered=true,
+  pdftitle={Đặc tả thiết kế ESP32-CAM (AI-Thinker) kết nối FPGA person\_cnn\_top},
+  pdfauthor={Dự án PersonCnn}
+]{hyperref}
+
+\newcommand{\code}[1]{\texorpdfstring{\textup{\texttt{\detokenize{#1}}}}{#1}}
+\providecommand{\textOmega}{\ensuremath{\Omega}}
+\providecommand{\textmu}{\ensuremath{\mu}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% ========================= TITLE BANNER =========================
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[navy] (current page.north west) rectangle ([yshift=-6.8cm]current page.north east);
+  \fill[teal] ([yshift=-6.8cm]current page.north west) rectangle ([yshift=-6.95cm]current page.north east);
+\end{tikzpicture}
+
+\vspace*{0.2cm}
+{\sffamily\small\bfseries\color{softteal}\MakeUppercase{Đặc tả thiết kế kỹ thuật (Design Specification)}}\\[0.5em]
+{\sffamily\huge\bfseries\color{white}ESP32-CAM (AI-Thinker) kết nối\\[0.15em] bộ tính toán FPGA \texttt{person\_cnn\_top}}\\[0.55em]
+{\sffamily\large\color{softbg}Demo phát hiện người công suất thấp --- Light Sleep 1--2\,Hz,\\ ngắt \texttt{spi\_busy}, Provisioning SoftAP và Latch Retriggerable 15\,s}
+
+\vspace{1.8cm}
+
+\begin{tcolorbox}[enhanced, colback=softbg, colframe=rulegray, boxrule=0.6pt, arc=3pt, top=6pt, bottom=6pt, left=10pt, right=10pt]
+  \renewcommand{\arraystretch}{1.18}
+  \begin{tabularx}{\textwidth}{L{3.8cm} Y}
+    \textbf{\sffamily\color{navy}Ngày lập} & 2026-12-31 \\
+    \textbf{\sffamily\color{navy}Trạng thái} & Đã cập nhật sau vòng builder check (chờ người dùng duyệt) \\
+    \textbf{\sffamily\color{navy}Phạm vi triển khai} & Firmware ESP32-CAM (ESP-IDF v5.3.x) + script Python nhận stream trên PC. Giữ nguyên RTL FPGA \code{person_cnn_top} hiện tại. \\
+    \textbf{\sffamily\color{navy}Phần cứng mục tiêu} & AI-Thinker ESP32-CAM (OV2640, PSRAM) $\leftrightarrow$ Cyclone IV E \code{EP4CE6E22C8} (50\,MHz, nạp tạm \code{.sof} qua JTAG) \\
+    \textbf{\sffamily\color{navy}Mục tiêu công suất} & $P_{\mathrm{avg}}(\mathrm{SCAN}) \le 20\% \times P_{\mathrm{avg}}(\mathrm{STREAM\_ACTIVE})$ (nhánh ESP32-CAM) \\
+    \textbf{\sffamily\color{navy}Nguồn gốc Markdown} & {\footnotesize\path{docs/superpowers/specs/2026-12-31-esp32-cam-fpga-low-power-design.md}} \\
+  \end{tabularx}
+\end{tcolorbox}
+
+\vspace{0.35cm}
+{\sffamily\bfseries\color{navy}\large Mục lục}
+\vspace{-1.0em}
+\renewcommand{\contentsname}{}
+{\small\setlength{\parskip}{0.5pt}\setstretch{1.05}\tableofcontents}
+
+\clearpage
+
+% ========================= SECTION 1 =========================
+\section{Mục đích và bối cảnh}
+
+Hệ thống hiện có bộ tính toán CNN lượng tử hóa lũy thừa của 2 (\code{person_cnn_top}) chạy trên FPGA Cyclone IV E (\code{EP4CE6E22C8}, xung nhịp 50\,MHz), đã được kiểm chứng với firmware test trên board ESP32-WROOM-32 DevKit (\code{person_cnn_accelarator/hardware_test/esp32_cnn_spi/}). Trong luồng demo webcam hiện tại, máy tính phải thu hình và đẩy từng khung qua USB/FT232H sang FPGA.
+
+Tài liệu này mô tả thiết kế thay thế khâu webcam/PC đó bằng một node biên \textbf{AI-Thinker ESP32-CAM} độc lập nhằm \textbf{trình diễn giải pháp phát hiện người công suất thấp}:
+\begin{itemize}\sloppy
+  \item Khi \textbf{không có người}: tắt hẳn Wi-Fi, đưa ESP32-CAM vào \textbf{light sleep}, chỉ thức dậy lấy mẫu \textbf{1--2\,Hz} (mặc định \textbf{1\,Hz}), đẩy ảnh 64$\times$64 4-bit sang FPGA qua SPI, nghỉ chờ ngắt \code{spi_busy} từ FPGA rồi đọc kết quả.
+  \item Khi \textbf{phát hiện có người}: bật Wi-Fi (STA, thông tin cấu hình qua provisioning SoftAP ban đầu), chuyển camera sang \textbf{SVGA 800$\times$600 JPEG} và \textbf{chủ động đẩy (push) video liên tục về máy tính} theo cơ chế \textbf{latch retriggerable 15 giây}.
+\end{itemize}
+
+% ========================= SECTION 2 =========================
+\section{Mục tiêu, ngoài phạm vi và phản mục tiêu}
+
+\subsection{Mục tiêu}
+\begin{enumerate}\sloppy
+  \item Chạy hoàn chỉnh trên board \textbf{AI-Thinker ESP32-CAM} (không dùng thẻ nhớ microSD, giữ nguyên PSRAM và UART0 để nạp/log) chỉ với \textbf{5 dây tín hiệu + GND} nối sang FPGA.
+  \item Duy trì chu kỳ quét \textbf{1--2\,Hz} (mặc định \textbf{1\,Hz}) ở chế độ \textbf{light sleep} với Wi-Fi tắt hoàn toàn khi vắng người, dùng chân ngắt \code{spi_busy} khi chờ FPGA tính toán ($\approx$13.7--13.8\,ms). \textbf{Mục tiêu công suất nhánh ESP32-CAM ở chế độ quét (\code{SCAN}): $\le$ 20\% công suất trung bình ở chế độ thu \& truyền video liên tục (\code{STREAM_ACTIVE}).} Thứ tự ưu tiên khi đánh đổi trong spike: \textbf{(1) đạt dòng nghỉ $\le$ 20\%}, \textbf{(2) giữ light sleep}, \textbf{(3) giữ nhịp 1--2\,Hz} (được phép giãn chu kỳ nếu cảm biến cần thêm thời gian khởi động lại từ \code{PWDN}).
+  \item Cơ chế \textbf{latch retriggerable 15 giây}: khi có người thì tự động bật Wi-Fi đẩy luồng JPEG độ phân giải cao (mặc định SVGA 800$\times$600) kèm metadata (\code{D}, \code{person}, \code{frame_err}, thời gian latch còn lại) về máy tính; trong lúc stream vẫn trích 1 khung/giây (cùng góc nhìn 4:3 với chế độ quét) chạy FPGA ở nền để gia hạn bộ đếm 15\,s mà không gây giật video.
+  \item \textbf{Wi-Fi provisioning} qua SoftAP + trang web cấu hình ngay trên ESP32-CAM, lưu vào NVS (SSID, mật khẩu, IP/cổng máy tính nhận, các tùy chọn IP tĩnh/thông số chạy), lưu cache BSSID + kênh để nối lại nhanh ở các lần kích hoạt sau.
+  \item Tự phục hồi sạch sau các lỗi SPI (mất gói, \code{frame_err=1}, CRC-8 sai, gói toàn 0, kẹt trạng thái \code{T_RES} do reboot) và sau mất kết nối Wi-Fi giữa phiên stream.
+\end{enumerate}
+
+\subsection{Ngoài phạm vi (bản demo hiện tại)}
+\begin{itemize}\sloppy
+  \item \textbf{Không sửa RTL FPGA.} Các hướng tối ưu cho bản PCB lâu dài (đẩy PLL lên $\sim$80\,MHz, bỏ chân MISO và bỏ CRC-4/CRC-8 để nâng SCK lên $\sim$20\,MHz) được ghi nhận là \textbf{hướng mở rộng tương lai}. Lưu ý tham khảo: báo cáo tổng hợp Cyclone IV E hiện tại đạt \textbf{Fmax = 62.74\,MHz}, nên mục tiêu $\sim$80\,MHz sau này sẽ cần tối ưu timing/pipeline trên RTL.
+  \item \textbf{Không dùng chế độ deep sleep giữa các lần lấy mẫu} (đã loại ở bước chọn tần số lấy mẫu vì thời gian khởi động lại + init/ổn định phơi sáng camera $\sim$0.5--1.2\,s khiến tần số 1--2\,Hz không còn lợi ích ngủ sâu).
+  \item \textbf{Không dùng khe thẻ nhớ microSD}, không lưu video cục bộ trên ESP32-CAM.
+  \item \textbf{Không nạp FPGA vào flash không bay hơi (\code{.pof}/\code{.jic})}: bản demo tiếp tục nạp tạm \code{.sof} qua JTAG.
+  \item \textbf{Không hỗ trợ mDNS (\code{.local})} cho \code{pc_host} \emph{(quyết định kỹ thuật: giữ firmware gọn, tránh thêm phụ thuộc \code{espressif/mdns} và độ trễ phân giải lúc bật Wi-Fi; dùng IPv4 hoặc DNS thường)}.
+  \item \textbf{Không hỗ trợ mã hóa TLS/authentication phức tạp} hay đa người xem đồng thời cho bản demo mạng nội bộ (một PC receiver duy nhất).
+  \item \textbf{Không thiết kế cơ chế tắt nguồn / clock-gating FPGA} (FPGA vẫn chạy 50\,MHz như hiện tại).
+\end{itemize}
+
+\subsection{Phản mục tiêu (trường hợp thất bại dù chạy được)}
+\begin{itemize}\sloppy
+  \item \textbf{Treo cứng FPGA ở \code{T_RES}}: nếu ESP32-CAM bỏ sót không đọc gói 48-bit sau khi FPGA xong việc, FPGA sẽ giữ nguyên \code{T_RES} và bỏ qua mọi header \code{0xA5} về sau.
+  \item \textbf{Lỗi khởi động hoặc bật nhầm đèn flash trắng trên AI-Thinker}: kéo \code{GPIO12} lên mức cao lúc boot gây lỗi điện áp flash 1.8\,V; kéo \code{GPIO2} lên cao lúc nạp firmware gây lỗi flash; dùng \code{GPIO4} làm đường tín hiệu hoạt động khiến đèn flash cực sáng chớp liên tục và tiêu tốn dòng lớn.
+  \item \textbf{Giật/đứng luồng video hoặc lệch phơi sáng nặng} mỗi giây trong lúc đang stream do đổi chế độ cảm biến \code{GRAYSCALE} $\leftrightarrow$ \code{JPEG} liên tục.
+  \item \textbf{Bật Wi-Fi khi chưa phát hiện người} (ngoài lúc provisioning), phá vỡ mục tiêu công suất thấp.
+\end{itemize}
+
+% ========================= SECTION 3 =========================
+\section{Ràng buộc phần cứng và giao thức hiện có}
+
+\subsection{Phía FPGA (\texorpdfstring{\texttt{person\_cnn\_top}}{person\_cnn\_top})}
+Các thông số đã đối chiếu trực tiếp từ RTL và tài liệu trong repo (\code{person_cnn_accelarator/doc/}, \code{rtl/}, \code{v2/person_cnn_accelarator_v2/}):
+\begin{itemize}\sloppy
+  \item \textbf{Clock hệ thống:} 50\,MHz (chu kỳ 20\,ns), một miền clock duy nhất.
+  \item \textbf{Phiên bản model mục tiêu:} \code{v2} ($T = 12912$, 689{,}912 cycles $\approx$ \textbf{13.80\,ms} ở 50\,MHz); bản \code{v1} ($T = 2688$, 685{,}304 cycles $\approx$ \textbf{13.71\,ms}) dùng \textbf{cùng 100\% giao thức SPI}.
+  \item \textbf{Giao thức SPI dùng chung một \code{spi_cs} (Mode 0, MSB first):}
+    \begin{itemize}\sloppy
+      \item Header: 1 khoảng \code{cs} thấp riêng, đúng \textbf{8 xung SCK}, MOSI = \code{0xA5}. Header gửi lặp lại trong \code{T_IDLE} hoặc \code{T_RX} sẽ khởi động lại frame và xóa cờ \code{frame_err_ff}.
+      \item 4096 gói pixel theo thứ tự raster $(0,0) \rightarrow (63,63)$, mỗi gói một khoảng \code{cs} thấp riêng, \textbf{32 xung SCK}:
+        \texttt{byte0 = \{2'b01, pixel[3:0], 2'b10\}}, \texttt{byte1 = \{2'b11, x[5:0]\}}, \texttt{byte2 = \{2'b00, y[5:0]\}}, \texttt{byte3 = \{4'b1010, crc4\}} (CRC-4 poly \code{0x3}, init \code{0xF}).
+      \item Kết quả readback: một lần duy nhất (\textbf{one-shot}), \textbf{48 xung SCK} trên cùng \code{spi_cs}:
+        \texttt{\{result[31:0], person, frame\_err, 6'b0, crc8\}} (CRC-8 poly \code{0x07}, init \code{0xFF}; gói toàn 0 không hợp lệ, gói $D=0$ hợp lệ có \code{crc8 = 0x39}).
+      \item Giới hạn tốc độ SCK: ghi ảnh tối đa $\text{clk}/4 = 12.5$\,MHz, \textbf{đọc lại MISO tối đa $\text{clk}/8 = 6.25$\,MHz}; cấu hình mặc định đã kiểm chứng là \textbf{2.5\,MHz} (80\,MHz APB / 32).
+      \item Timing \code{spi_cs}: thấp $\ge 5$\,\code{clk} (100\,ns) trước cạnh SCK đầu, thấp $\ge 3$\,\code{clk} (60\,ns) sau cạnh cuối, cao $\ge 3$\,\code{clk} (60\,ns) giữa các giao dịch.
+      \item Sau cạnh lên \code{spi_cs} của readback, FPGA vào \code{T_GAP} bỏ qua mọi giao dịch SPI trong \textbf{100\,\code{clk} (2\,\textmu s)}.
+      \item Từ lúc \code{spi_busy} hạ xuống đến khi \code{spi_result_ready} lên cao: tối đa \textbf{2\,\code{clk} (40\,ns)}.
+      \item \code{spi_miso} giữ mức \textbf{0} trong reset, \code{S_IDLE}, \code{S_DONE} và khi \code{cs} cao. \code{spi_busy} giữ mức \textbf{0} trong reset, \code{T_IDLE}, \code{T_RX}, \code{T_RES}, \code{T_GAP} và chỉ bằng \textbf{1} trong \code{T_RUN} và \code{T_DEC}.
+    \end{itemize}
+  \item \textbf{Thời gian truyền thực tế đã đo trước đó (trên ESP32-WROOM-32, 2.5\,MHz):} dây dẫn lý thuyết $\sim$52.4\,ms; mô phỏng \code{host_test} $\sim$97.5\,ms (giả định overhead 8\,\textmu s/giao dịch); đo thực tế trên board (\code{min_suite_run1.log}, kèm log CPU) $\sim$\textbf{161--163\,ms/frame} (gồm gửi ảnh + 13.7\,ms tính + đọc kết quả).
+  \item \textbf{Ước tính công suất FPGA (báo cáo tổng hợp pre-merge):} tổng thermal $\sim$92.41\,mW (core dynamic 30.06\,mW, core static 43.49\,mW, I/O 18.86\,mW).
+\end{itemize}
+
+\subsection{Phía AI-Thinker ESP32-CAM}
+\begin{itemize}\sloppy
+  \item \textbf{Cấp nguồn \& thứ tự khởi động thực tế:} hai board cấp nguồn \textbf{song song từ một nguồn 5\,V chung} (không cấp nguồn chéo cho nhau, chung GND). FPGA được \textbf{nạp kiểu tạm (\code{.sof} qua JTAG)} nên khi vừa bật nguồn 5\,V chung, \textbf{ESP32-CAM có thể boot trước khi FPGA được nạp \code{.sof}} (chân FPGA ở Hi-Z hoặc không xác định).
+  \item \textbf{Chân bị chiếm cố định:} camera OV2640, \code{GPIO16} (PSRAM CS --- bắt buộc giữ PSRAM để chụp SVGA/UXGA JPEG), \code{GPIO0} (XCLK camera + strapping nạp firmware), \code{GPIO1}/\code{GPIO3} (UART0 nạp/log), \code{GPIO4} (kích transistor LED flash trắng cực sáng), \code{GPIO32} (chân \textbf{\code{PWDN} điều khiển nguồn/standby cảm biến OV2640}).
+  \item \textbf{Pull-up sẵn có trên mạch microSD của AI-Thinker:} một số phiên bản/bản clone AI-Thinker gắn điện trở pull-up ($\sim$47\,k\textOmega) trên bus SD (\code{GPIO2}, \code{GPIO15}, và một số board cả \code{GPIO12}); cần xét kỹ khi FPGA còn Hi-Z lúc chưa nạp \code{.sof}.
+  \item \textbf{Giới hạn light sleep của ESP32:}
+    \begin{itemize}\sloppy
+      \item \code{gpio_wakeup_enable()} khi ngủ nhẹ chỉ hỗ trợ \textbf{kích hoạt theo mức (\code{LOW_LEVEL} / \code{HIGH_LEVEL})}, không hỗ trợ theo cạnh. Ngắt cạnh xuống (\code{GPIO_INTR_NEGEDGE}) dùng được khi CPU còn thức.
+      \item Khi vào \code{esp_light_sleep_start()}, xung APB/LEDC cấp \code{XCLK} cho OV2640 tạm dừng; đồng thời nếu không đưa cảm biến về standby/\code{PWDN}, OV2640 vẫn có thể ăn vài chục mA khiến khó đạt target $\le 20\%$. Cần kiểm chứng cả SCCB standby và \code{GPIO32} (\code{PWDN}) khi spike.
+    \end{itemize}
+  \item \textbf{Tài nguyên demo:} board AI-Thinker dùng ổn áp tuyến tính AMS1117 có dòng tĩnh vài mA và LED nguồn/flash phụ --- ảnh hưởng cách đọc số đo công suất toàn board so với dòng thực của chip ESP32.
+  \item \textbf{Độ nhạy ảnh 4-bit và góc lắp đặt (từ \code{webcam_opt}):} góc lắp camera trong bản demo \textbf{tương tự bối cảnh test \code{webcam_opt}} (dễ bị nâng nền đen/chói đèn trần khiến \code{>> 4} đơn thuần tụt độ chính xác xuống 50\%). Cắt vùng trần chói + chuẩn hóa tương phản kéo độ chính xác lên 95--100\% mà không đổi model \code{v2}.
+\end{itemize}
+
+% ========================= SECTION 4 =========================
+\section{Các phương án đã cân nhắc}
+
+\begin{table}[H]
+\centering
+\caption{So sánh các phương án kiến trúc ESP32-CAM + FPGA}
+\renewcommand{\arraystretch}{1.25}
+\small
+\begin{tabularx}{\textwidth}{L{3.1cm} Y Y L{2.4cm}}
+\toprule
+\rowcolor{navy}
+\textbf{\sffamily\color{white}Phương án} &
+\textbf{\sffamily\color{white}Mô tả} &
+\textbf{\sffamily\color{white}Đánh đổi} &
+\textbf{\sffamily\color{white}Quyết định} \\
+\midrule
+\textbf{A --- 2 chế độ camera + Push TCP về PC} &
+\code{SCAN} dùng grayscale nhỏ; \code{STREAM} chuyển sang SVGA JPEG, trích 1 frame/s giải mã tỉ lệ 1/8 gửi FPGA để retrigger 15\,s; chủ động đẩy khung JPEG + metadata về script Python trên PC. &
+Giữ thời gian thức lúc quét ngắn nhất; PC tự bật/nhận ngay khi có người kèm điểm \code{D}. Thời gian đổi mode camera được giấu trong lúc Wi-Fi STA kết nối. Đổi lại cần script Python nhận bên PC và nhập IP/cổng PC khi provisioning. &
+\textbf{\color{teal}Đã chọn} \\
+\rowcolor{softbg}
+\textbf{B --- 2 chế độ camera + HTTP MJPEG server} &
+Giống A ở camera/light sleep, nhưng mở HTTP \code{/stream} + \code{/status} trên ESP32 để trình duyệt/OpenCV kéo về. &
+Không cần script server nhận trên PC. Tuy nhiên vì Wi-Fi tắt lúc ngủ, trình duyệt rớt kết nối và phải refresh hoặc chạy vòng lặp retry liên tục --- kém tự nhiên khi demo. &
+Loại \\
+\textbf{C --- Cố định 1 chế độ JPEG + Push về PC} &
+Luôn giữ camera ở SVGA JPEG ngay cả khi quét; mỗi chu kỳ 1\,Hz chụp JPEG rồi giải mã tỉ lệ 1/8 gửi FPGA. &
+Driver camera đơn giản, không rủi ro đổi mode OV2640 hay lệch phơi sáng. Nhưng tốn thêm thời gian nén/giải mã JPEG và năng lượng mỗi lần quét. &
+\textbf{\color{amber}Dự phòng} nếu đổi mode OV2640 không ổn định \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ========================= SECTION 5 =========================
+\section{Thiết kế chi tiết (Phương án A)}
+
+\subsection{Máy trạng thái (FSM) tổng thể}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=1.05cm and 1.35cm,
+  state/.style={
+    rectangle, rounded corners=4pt, draw=navy, line width=0.8pt,
+    fill=softbg, font=\sffamily\scriptsize\bfseries, text=navy,
+    minimum width=2.85cm, minimum height=0.8cm, align=center
+  },
+  sleepstate/.style={state, draw=teal, fill=softteal, text=navy},
+  streamstate/.style={state, draw=amber, fill=softamber!65, text=navy},
+  faultstate/.style={state, draw=crimson, fill=softred!65, text=navy},
+  arr/.style={-{Stealth[length=2.2mm,width=1.6mm]}, line width=0.7pt, draw=slate},
+  lbl/.style={font=\sffamily\tiny, text=slate, fill=white, inner sep=1.2pt, align=center}
+]
+  \node[state] (boot) {BOOT\_SYNC};
+  \node[state, left=2.1cm of boot] (prov) {PROVISION\\(SoftAP)};
+  \node[sleepstate, right=2.1cm of boot] (waitfpga) {WAIT\_FPGA\_READY\\(ngủ nhẹ 1\,s)};
+
+  \node[sleepstate, below=1.05cm of boot] (scan) {SCAN\_CAPTURE\_SEND\\(QQVGA 4:3 $\rightarrow$ SPI)};
+  \node[sleepstate, right=2.1cm of scan] (waitirq) {WAIT\_FPGA\_IRQ\\(light sleep)};
+  \node[state, below=1.20cm of waitirq] (read) {READ\_RESULT\\(48-bit one-shot)};
+  \node[sleepstate, below=1.20cm of scan] (scansleep) {SCAN\_SLEEP\\(Wi-Fi OFF, standby/PWDN)};
+  \node[faultstate, left=2.1cm of scansleep] (fault) {FAULT\_RECOVERY\\(xả T\_RES, retry $\le 3$)};
+
+  \node[streamstate, below=1.25cm of read] (conn) {STREAM\_CONNECT\\(Wi-Fi STA + TCP)};
+  \node[streamstate, left=2.1cm of conn] (stream) {STREAM\_ACTIVE\\(SVGA, latch 15\,s)};
+
+  % Start
+  \draw[arr] ([yshift=0.52cm]boot.north) -- (boot.north);
+
+  % Boot transitions
+  \draw[arr] (boot.west) -- node[lbl, above]{chưa NVS /\\reprovision} (prov.east);
+  \draw[arr] (prov.south) |- ([yshift=-0.22cm]prov.south) -| node[lbl, pos=0.22]{lưu NVS, reboot} ([xshift=-0.65cm]boot.south);
+  \draw[arr] ([yshift=0.14cm]boot.east) -- node[lbl, above]{\code{spi_busy}=1 / chưa \code{.sof}} ([yshift=0.14cm]waitfpga.west);
+  \draw[arr] ([yshift=-0.14cm]waitfpga.west) -- node[lbl, below]{thử lại sau 1\,s} ([yshift=-0.14cm]boot.east);
+  \draw[arr] (boot.south) -- node[lbl, right]{đã có NVS, sync OK} (scan.north);
+
+  % Scan loop
+  \draw[arr] (scan.east) -- node[lbl, above]{4096 gói} (waitirq.west);
+  \draw[arr] (waitirq.south) -- node[lbl, right]{\code{spi_busy}$\downarrow$} (read.north);
+  \draw[arr] (read.west) -- node[lbl, above]{person=0 / chưa đủ $N$} (scansleep.east);
+  \draw[arr] (scansleep.north) -- node[lbl, left]{timer 1--2\,Hz} (scan.south);
+
+  % Fault loop (clean orthogonal routes)
+  \draw[arr] (scan.west) -| node[lbl, pos=0.25, above]{lỗi SPI TX} (fault.north);
+  \draw[arr] ([yshift=-0.12cm]read.south west) -- ++(-0.35,-0.52) -| node[lbl, pos=0.44, above=1pt]{timeout / CRC / \code{frame_err}} ([xshift=-0.2cm]fault.south east);
+  \draw[arr] (fault.east) -- node[lbl, above]{quá giới hạn} (scansleep.west);
+  \draw[arr] ([xshift=0.4cm]fault.north) |- node[lbl, pos=0.72]{retry} ([yshift=-0.18cm]scan.west);
+
+  % Stream loop (clearly separated labels)
+  \draw[arr] (read.south) -- node[lbl, right]{đủ $N$ lần person=1} (conn.north);
+  \draw[arr] (conn.west) -- node[lbl, above]{OK, latch=15\,s} (stream.east);
+  \draw[arr] ([xshift=-0.55cm]conn.north) |- ([yshift=-0.26cm]scansleep.south east) node[lbl, pos=0.14, right=2pt]{lỗi nối};
+  \draw[arr] ([xshift=-0.35cm]stream.north) -- node[lbl, pos=0.42, left]{hết 15\,s / mất TCP} ([xshift=-0.35cm]scansleep.south);
+  \draw[arr] (stream.south) .. controls +(0,-0.65) and +(-1.25,-0.65) .. node[lbl, below]{nền 1\,Hz: person=1 $\Rightarrow$ reset 15\,s} ([xshift=-0.7cm]stream.south);
+\end{tikzpicture}
+\caption{Sơ đồ máy trạng thái (FSM) tổng thể của firmware ESP32-CAM.}
+\end{figure}
+
+\begin{itemize}\sloppy
+  \item \textbf{\code{BOOT_SYNC} / \code{WAIT_FPGA_READY} khi nạp \code{.sof}:} vì FPGA nạp tạm nên ESP32-CAM có thể boot trước lúc FPGA chạy. Nếu \code{spi_busy} giữ mức \code{1} quá \code{BUSY_WAIT_MS} (ví dụ do Hi-Z/pull-up khi chưa nạp \code{.sof}), FSM \textbf{không treo} mà chuyển sang \code{WAIT_FPGA_READY} (ngủ nhẹ 1\,s, tắt Wi-Fi, chớp chậm LED đỏ \code{GPIO33} nếu bật) rồi thử lại \code{BOOT_SYNC}. Tương tự, nếu \code{SCAN} gặp lỗi timeout liên tiếp nhiều chu kỳ vì FPGA chưa nạp, bỏ qua chu kỳ \& ngủ nhẹ thay vì lặp nóng.
+  \item \textbf{Retry trong \code{SCAN}:} tối đa \code{MAX_FRAME_TRIES = 3} lần/chu kỳ rồi quay về \code{SCAN_SLEEP} để tránh đốt pin lặp vô hạn khi đứt dây SPI hoặc FPGA chưa nạp \code{.sof}. Nếu Wi-Fi thất bại trong \code{STREAM_CONNECT}, quay lại \code{SCAN_SLEEP} (có backoff ngắn); chỉ quay lại \code{PROVISION} khi chưa có cấu hình hoặc người dùng kích hoạt reprovision (Mục~\ref{sec:prov}).
+\end{itemize}
+
+\subsection{Sơ đồ đấu dây 5 dây (AI-Thinker ESP32-CAM \texorpdfstring{$\leftrightarrow$}{<->} FPGA)}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={rectangle, rounded corners=3pt, draw=navy, line width=1pt, fill=softbg, minimum width=4.2cm, minimum height=4.4cm},
+  hdr/.style={rectangle, fill=navy, text=white, font=\sffamily\small\bfseries, minimum width=4.2cm, minimum height=0.65cm},
+  pin/.style={font=\ttfamily\scriptsize, inner sep=1pt},
+  wire/.style={-{Stealth[length=2mm,width=1.4mm]}, line width=0.8pt, draw=teal},
+  wireback/.style={{Stealth[length=2mm,width=1.4mm]}-, line width=0.8pt, draw=navy},
+  pwr/.style={line width=0.9pt, draw=crimson}
+]
+  \node[box] (esp) at (0,0) {};
+  \node[hdr, anchor=north] at (esp.north) {AI-Thinker ESP32-CAM};
+  \node[box] (fpga) at (8.5,0) {};
+  \node[hdr, anchor=north] at (fpga.north) {FPGA person\_cnn\_top};
+
+  % Pins
+  \foreach \y/\ep/\fp/\dir in {
+    1.10/GPIO14 (HSPI SCK)/spi\_sck/out,
+    0.45/GPIO13 (HSPI MOSI)/spi\_mosi/out,
+    -0.20/GPIO12 (HSPI MISO)/spi\_miso/in,
+    -0.85/GPIO15 (CS thủ công)/spi\_cs/out,
+    -1.50/GPIO2 (IRQ)/spi\_busy/in%
+  }{
+    \node[pin, anchor=east] (e\y) at ([xshift=-0.12cm,yshift=\y cm]esp.east) {\ep};
+    \node[pin, anchor=west] (f\y) at ([xshift=0.12cm,yshift=\y cm]fpga.west) {\fp};
+    \def\tmpout{out}%
+    \ifx\dir\tmpout
+      \draw[wire] ([yshift=\y cm]esp.east) -- ([yshift=\y cm]fpga.west);
+    \else
+      \draw[wireback] ([yshift=\y cm]esp.east) -- ([yshift=\y cm]fpga.west);
+    \fi
+  }
+  % 10k pull-down on GPIO12 with white halo crossing
+  \coordinate (pd) at (3.25,-0.20);
+  \fill[crimson] (pd) circle (1.3pt);
+  \draw[white, line width=2.4pt] (3.25,-0.78) -- (3.25,-0.92);
+  \draw[white, line width=2.4pt] (3.25,-1.43) -- (3.25,-1.57);
+  \draw[crimson, line width=0.7pt] (pd) -- (3.25,-0.32) rectangle ++(-0.14,-0.28) node[midway, right=4pt, font=\sffamily\tiny\color{crimson}, fill=white, inner sep=0.8pt]{10\,k$\Omega$};
+  \draw[crimson, line width=0.7pt] (3.25,-0.60) -- (3.25,-1.82);
+  \draw[crimson, line width=0.7pt] (3.10,-1.82) -- (3.40,-1.82);
+  \draw[crimson, line width=0.7pt] (3.16,-1.88) -- (3.34,-1.88);
+  \draw[crimson, line width=0.7pt] (3.21,-1.94) -- (3.29,-1.94);
+
+  % Parallel 5V + common GND
+  \node[rectangle, rounded corners=2pt, draw=crimson, fill=softred!45, font=\sffamily\scriptsize\bfseries, text=crimson, minimum width=2.4cm, minimum height=0.55cm] (psu) at (4.25,-3.1) {Nguồn 5\,V chung};
+  \draw[pwr] (psu.west) -| ([xshift=-0.8cm]esp.south);
+  \draw[pwr] (psu.east) -| ([xshift=0.8cm]fpga.south);
+  \node[font=\sffamily\tiny\color{crimson}, below=1pt of psu] {Đấu song song 5\,V --- không cấp nguồn chéo 3V3};
+  \draw[slate, line width=0.9pt, dashed] ([xshift=0.6cm]esp.south) |- (4.25,-2.5) -| ([xshift=-0.6cm]fpga.south);
+  \node[font=\sffamily\tiny\color{slate}, fill=white, inner sep=1pt] at (4.25,-2.5) {GND chung (logic tín hiệu 3.3\,V)};
+\end{tikzpicture}
+\caption{Đấu dây 5 tín hiệu giữa AI-Thinker ESP32-CAM và FPGA (điện trở kéo xuống 10\,k$\Omega$ bắt buộc trên \code{GPIO12}).}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Chi tiết ánh xạ chân 5 dây và lưu ý strapping/boot}
+\renewcommand{\arraystretch}{1.22}
+\small
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.1cm} L{1.0cm} Y}
+\toprule
+\rowcolor{navy}
+\textbf{\sffamily\color{white}ESP32-CAM} &
+\textbf{\sffamily\color{white}FPGA} &
+\textbf{\sffamily\color{white}Hướng} &
+\textbf{\sffamily\color{white}Lưu ý điện / boot} \\
+\midrule
+\code{GPIO14} (HSPI SCK) & \code{spi_sck} & Ra & Bus HSPI (\code{SPI2_HOST}), không dùng microSD \\
+\rowcolor{softbg}
+\code{GPIO13} (HSPI MOSI) & \code{spi_mosi} & Ra & Bus HSPI \\
+\code{GPIO12} (HSPI MISO) & \code{spi_miso} & Vào & Chân strapping \code{MTDI} (phải \textbf{LOW} lúc boot để chọn flash 3.3\,V). \textbf{Bắt buộc gắn điện trở kéo xuống ngoài 10\,k\textOmega{}} vì FPGA nạp tạm \code{.sof} (khi chưa nạp, \code{spi_miso} ở Hi-Z; một số bản clone AI-Thinker còn có pull-up microSD). Khi FPGA đã nạp và rảnh/đang tính, \code{spi_miso = 0}. \\
+\rowcolor{softbg}
+\code{GPIO15} (HSPI CS0) & \code{spi_cs} & Ra & Điều khiển thủ công (GPIO output, idle \textbf{HIGH}). Pull-up nội lúc boot giữ \code{spi_cs} cao, tránh kích hoạt nhầm. \\
+\code{GPIO2} (IRQ) & \code{spi_busy} & Vào & Chân strapping (cần \textbf{LOW/thả} khi nạp firmware UART). Khi \textbf{nạp firmware ESP32-CAM} phải tháo jumper \code{GPIO2} (hoặc đảm bảo FPGA đã nạp và rảnh). Nếu kẹt cao lúc chạy, \code{BOOT_SYNC} chuyển sang \code{WAIT_FPGA_READY}. \\
+\rowcolor{softbg}
+\code{GND} & \code{GND} & --- & Chung mass; hai board nối \textbf{song song nguồn 5\,V chung}, logic tín hiệu 3.3\,V cả hai phía. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Chân cố ý không nối / giữ nguyên:} \code{GPIO16} (PSRAM), \code{GPIO0} (XCLK camera / nút nạp firmware), \code{GPIO1}/\code{GPIO3} (UART0 nạp và log), \code{GPIO4} (tránh bật đèn flash trắng cường độ cao), \code{spi_result_ready} (không cần dây riêng), \code{rst_n} FPGA (dùng power-on reset / nút cứng trên board FPGA; không nối vào \code{GPIO4} vì giữ mức cao sẽ bật sáng đèn flash suốt). \code{GPIO33} (LED đỏ tích hợp, active-low) là tùy chọn báo trạng thái và có cờ tắt khi đo công suất sạch.
+
+\subsection{Giao thức SPI, ngắt \texorpdfstring{\texttt{spi\_busy}}{spi\_busy} và phục hồi lỗi}
+
+\begin{enumerate}\sloppy
+  \item \textbf{Tái sử dụng giao thức:} dùng lại nguyên vẹn \code{cnn_proto.h} (\code{CNN_HEADER = 0xA5}, \code{cnn_crc4}, \code{cnn_crc8}, \code{cnn_build_pixel_packet}, \code{cnn_parse_readback}) từ \path{person_cnn_accelarator/hardware_test/esp32_cnn_spi/main/cnn_proto.h}.
+  \item \textbf{Cấu hình HSPI:} \code{SPI2_HOST}, mode 0, MSB first, \textbf{2.5\,MHz} (\code{SPI_DMA_DISABLED}, CS thủ công \code{GPIO15}), \code{CS_GAP_US = 1} ($\ge 3$\,\code{clk}), \code{GUARD_US = 6} ($\ge 100$\,\code{clk} = 2\,\textmu s sau readback CS lên). \emph{Tùy chọn spike:} có thể thử nâng lên 5--6.25\,MHz (giới hạn đọc lại MISO) trên cùng device SPI, vẫn giữ CRC.
+  \item \textbf{Đồng bộ khởi động 5 dây (\code{BOOT_SYNC}):}
+    \begin{itemize}\sloppy
+      \item Chờ \code{GPIO2} (\code{spi_busy}) = 0 (timeout \code{BUSY_WAIT_MS = 200}). Nếu hết timeout $\rightarrow$ sang \code{WAIT_FPGA_READY} (ngủ nhẹ 1\,s rồi thử lại, \textbf{không treo cứng}).
+      \item Thực hiện \textbf{1 lần đọc mồi 48-bit (MOSI = \code{0x00})}, sau đó chờ \code{GUARD_US = 6}\,\textmu s. Nếu FPGA đang kẹt ở \code{T_RES}, lần đọc mồi xả gói cũ qua \code{T_GAP} về \code{T_IDLE}. Nếu FPGA đã ở \code{T_IDLE}/\code{T_RX}, gói toàn 0 bị từ chối và dựng \code{frame_err_ff} nhưng sẽ \textbf{tự động xóa về 0} khi header \code{0xA5} hợp lệ kế tiếp được chấp nhận.
+    \end{itemize}
+  \item \textbf{Chờ FPGA tính toán bằng ngắt \code{spi_busy}:}
+    \begin{itemize}\sloppy
+      \item Không kiểm tra \code{spi_busy == 0} ngay sau gói 4095 vì \code{spi_busy} trễ $N$ \code{clk} mới lên 1.
+      \item \emph{Bước 1 (chờ cạnh lên):} đợi \code{spi_busy} lên 1 (timeout \code{BUSY_RISE_TIMEOUT_MS = 10}\,ms). Không lên $\Rightarrow$ mất header/gói cuối (\code{RUN_TIMEOUT}), gửi lại cả khung.
+      \item \emph{Bước 2 (nghỉ chờ cạnh xuống $\approx$13.7--13.8\,ms):} ở \code{SCAN}, bật \code{gpio_wakeup_enable(PIN_BUSY, GPIO_INTR_LOW_LEVEL)} + timer dự phòng \code{RESULT_TIMEOUT_MS = 50}\,ms rồi gọi \code{esp_light_sleep_start()} (nếu build debug không ngủ được, fallback \code{GPIO_INTR_NEGEDGE} báo semaphore). Ở \code{STREAM_ACTIVE} (Wi-Fi bật), dùng trực tiếp ngắt cạnh xuống \code{GPIO_INTR_NEGEDGE} đánh thức task nền qua \code{xSemaphoreGiveFromISR()}.
+      \item \emph{Bước 3 (đọc 48-bit):} khi tỉnh dậy và \code{spi_busy == 0}, chờ thêm \textbf{5\,\textmu s} (dư xa so với 2\,\code{clk} = 40\,ns) để \code{spi_result_ready} chắc chắn bằng 1, rồi kéo \code{spi_cs} đọc đúng 48 bit và chờ \code{GUARD_US = 6}\,\textmu s.
+    \end{itemize}
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Ma trận xử lý lỗi SPI}
+\renewcommand{\arraystretch}{1.22}
+\small
+\begin{tabularx}{\textwidth}{L{3.5cm} L{4.2cm} Y}
+\toprule
+\rowcolor{navy}
+\textbf{\sffamily\color{white}Tình huống} &
+\textbf{\sffamily\color{white}Nhận diện} &
+\textbf{\sffamily\color{white}Xử lý} \\
+\midrule
+Mất header hoặc gói cuối & \code{spi_busy} không lên trong 10\,ms & Gửi lại từ \code{0xA5} + 4096 gói (tối đa \code{MAX_FRAME_TRIES = 3}) \\
+\rowcolor{softbg}
+\code{spi_busy} không hạ về 0 & Timer 50\,ms hết hạn (gia hạn 3 lần nếu vẫn \code{busy=1}, tổng 200\,ms) & Báo \code{RUN_NOT_IDLE}; quay về ngủ/báo lỗi cứng (FPGA cần reset tay nếu kẹt thật) \\
+Mất gói giữa chừng / lỗi CRC-4 & Readback có \code{frame_err == 1} & Hủy kết quả, gửi lại cả khung \\
+\rowcolor{softbg}
+Lỗi MISO / gói toàn 0 & \code{crc_ok == 0} hoặc \code{reserved_ok == 0} & Hủy kết quả (one-shot, không đọc lại), gửi lại cả khung \\
+Reboot ESP32 giữa chừng & Gói cũ còn trong \code{T_RES} & \code{BOOT_SYNC} xả bằng đọc mồi 48-bit trước khung đầu tiên \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Tần số lấy mẫu, chế độ light sleep và mục tiêu công suất \texorpdfstring{$\le 20\%$}{<= 20\%}}
+
+\begin{keyinsight}[Mục tiêu công suất đã chốt và thứ tự ưu tiên]
+\[
+  P_{\mathrm{avg}}(\mathrm{SCAN}) \;\le\; 20\% \times P_{\mathrm{avg}}(\mathrm{STREAM\_ACTIVE})
+\]
+Đo trên \textbf{nhánh nguồn riêng của ESP32-CAM} từ thanh 5\,V chung (tách khỏi dòng FPGA chạy cố định 50\,MHz). Chu kỳ quét mặc định \textbf{1\,Hz} (\code{SAMPLE_PERIOD_MS = 1000}, cấu hình được về 500\,ms cho 2\,Hz). Nếu cần tắt nguồn cảm biến (\code{PWDN}/\code{GPIO32}) để đạt $\le 20\%$ và thời gian ổn định cảm biến vượt 500\,ms, ưu tiên theo thứ tự: \textbf{(1) đạt $\le 20\%$ $\rightarrow$ (2) giữ light sleep $\rightarrow$ (3) giữ nhịp 1--2\,Hz} (giãn chu kỳ về 0.5--1\,Hz khi cần).
+\end{keyinsight}
+
+\textbf{Quản lý nguồn cảm biến OV2640 trong \code{SCAN_SLEEP} (ưu tiên dòng nghỉ):}
+\begin{enumerate}\sloppy
+  \item \emph{Thử trước:} \textbf{SCCB software standby} (thanh ghi \code{COM2}) + dừng \code{XCLK} trong light sleep để giữ thanh ghi, tránh init lại toàn bộ (kiểm chứng SDA không kẹt và dòng giảm đủ sâu).
+  \item \emph{Dự phòng nếu lỗi hoặc chưa đạt $\le 20\%$:} kéo \textbf{\code{GPIO32} (\code{PWDN}) lên HIGH} khi ngủ (giữ qua RTC/GPIO hold), bật lại và init nhanh / xả tối thiểu khung giả khi thức.
+  \item \emph{Chỉ giữ cảm biến có nguồn (chỉ dừng \code{XCLK})} nếu đo thực tế vẫn đạt thoải mái $\le 20\%$.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Ngân sách thời gian ước tính một chu kỳ \code{SCAN} (SPI 2.5\,MHz, tắt log UART)}
+\renewcommand{\arraystretch}{1.22}
+\small
+\begin{tabularx}{\textwidth}{Y L{3.6cm} L{3.1cm} L{2.8cm}}
+\toprule
+\rowcolor{navy}
+\textbf{\sffamily\color{white}Giai đoạn} &
+\textbf{\sffamily\color{white}Thời gian ước tính} &
+\textbf{\sffamily\color{white}Trạng thái ESP32} &
+\textbf{\sffamily\color{white}Trạng thái FPGA} \\
+\midrule
+Thức dậy + đánh thức camera & $\sim$5--50\,ms (SCCB/XCLK) hoặc dài hơn nếu \code{PWDN} re-init & Active, Wi-Fi OFF & \code{T_IDLE} \\
+\rowcolor{softbg}
+Tiền xử lý về 64$\times$64 4-bit & $\sim$2--10\,ms \emph{(đo spike)} & Active, Wi-Fi OFF & \code{T_IDLE} \\
+Gửi \code{0xA5} + 4096 gói SPI & $\sim$60--110\,ms \emph{(LT 52.4\,ms; kèm log 162\,ms)} & Active, Wi-Fi OFF & \code{T_RX} \\
+\rowcolor{softbg}
+Chờ FPGA tính toán & $\sim$13.7--13.8\,ms \emph{(đo RTL)} & \textbf{Light sleep} (ngắt \code{spi_busy}) & \code{T_RUN} / \code{T_DEC} \\
+Đọc 48-bit + \code{T_GAP} guard & $< 0.1$\,ms & Active, Wi-Fi OFF & \code{T_RES} $\rightarrow$ \code{T_GAP} $\rightarrow$ \code{T_IDLE} \\
+\rowcolor{softbg}
+Nghỉ chờ chu kỳ kế tiếp & $\sim$825--920\,ms (1\,Hz) / $\sim$325--420\,ms (2\,Hz) & \textbf{Light sleep} (Wi-Fi OFF, standby/\code{PWDN}) & \code{T_IDLE} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Lưu ý đo công suất:} đo cả \code{P_avg(STREAM_ACTIVE)} và \code{P_avg(SCAN)} trên cùng điểm đo nhánh ESP32-CAM. Board AI-Thinker có LDO AMS1117 và LED phụ gây dòng tĩnh vài mA nên nếu đo trên đường 5\,V cần ghi chú rõ trong báo cáo demo (hoặc đo thêm nhánh 3.3\,V để đối chiếu). Khi gọi \code{esp_wifi_stop()}, đảm bảo tắt cả Bluetooth.
+
+\subsection{Luồng camera kép (đồng bộ FOV 4:3) và tiền xử lý ảnh}
+
+\begin{itemize}\sloppy
+  \item \textbf{Chế độ \code{SCAN} (không có người):} OV2640 ở \code{PIXFORMAT_GRAYSCALE}, \textbf{\code{FRAMESIZE_QQVGA} (160$\times$120, tỉ lệ 4:3)}. \emph{Không dùng \code{FRAMESIZE_96X96}} vì 96$\times$96 bị crop vuông 1:1 hẹp hơn theo chiều ngang so với SVGA 4:3; dùng 160$\times$120 đảm bảo vùng phát hiện mở latch và vùng gia hạn latch khớp nhau 100\%. Kiểm tra spike việc xả khung cũ sau mỗi lần tỉnh từ light sleep.
+  \item \textbf{Chế độ \code{STREAM_ACTIVE} (retriggerable 15\,s):} ngay khi bắt đầu \code{STREAM_CONNECT} (song song với bắt tay Wi-Fi STA để \textbf{giấu độ trễ}), chuyển cảm biến sang \code{PIXFORMAT_JPEG}, mặc định \textbf{\code{FRAMESIZE_SVGA} (800$\times$600, 4:3)}, \code{fb_count = 2} (PSRAM), chất lượng JPEG $\sim$12--15. Không đổi lại \code{GRAYSCALE} mỗi giây; task nền mỗi 1\,s sao chép 1 khung JPEG vào PSRAM, giải mã tỉ lệ \textbf{1/8} (\code{TJpgDec} / \code{esp_jpeg_decode} $\rightarrow$ \textbf{100$\times$75, cùng tỉ lệ 4:3}) ra ảnh xám rồi chạy cùng hàm tiền xử lý gửi FPGA. \emph{(Dự phòng Phương án C nếu đổi mode làm lệch phơi sáng nặng hoặc mất $>$500\,ms.)}
+  \item \textbf{Tiền xử lý ảnh trước khi gửi FPGA:} cờ \code{preproc_mode} hỗ trợ:
+    \begin{itemize}\sloppy
+      \item \code{PREPROC_BASELINE}: dùng nguyên khung 4:3 $\rightarrow$ bilinear resize 64$\times$64 $\rightarrow$ \code{>> 4}.
+      \item \code{PREPROC_LIGHT_NORM} \textbf{(mặc định)}: cắt phần đỉnh $\sim$30--35\% chống chói đèn trần (cùng tỷ lệ trên cả 160$\times$120 và 100$\times$75) $\rightarrow$ chuẩn hóa tương phản số nguyên nhẹ $\rightarrow$ resize 64$\times$64 $\rightarrow$ \code{>> 4}. \emph{Video SVGA JPEG gửi về PC vẫn giữ nguyên khung gốc.}
+    \end{itemize}
+\end{itemize}
+
+\subsection{Wi-Fi Provisioning (SoftAP + Web Portal) và lưu trữ NVS}\label{sec:prov}
+
+\begin{itemize}\sloppy
+  \item \textbf{Điều kiện vào \code{PROVISION}:} chưa có SSID hợp lệ trong NVS; hoặc kích hoạt thủ công không tốn thêm GPIO bằng cách \textbf{reset/cấp nguồn 3 lần trong cửa sổ 5\,s} (đếm trong NVS, tự xóa sau 5\,s chạy ổn định); hoặc lệnh qua UART0 console.
+  \item \textbf{Nội dung Web Portal (\code{ESP32CAM-CNN-XXXX}, \code{http://192.168.4.1}):} nhập \code{ssid}, \code{password}, \code{pc_host} (\textbf{IPv4 hoặc DNS thường, không hỗ trợ mDNS \code{.local}}), \code{pc_port} (mặc định \code{5000}); tùy chọn IP tĩnh (\code{ip}, \code{gateway}, \code{netmask}, \code{dns}); tham số demo (\code{sample_hz}, \code{latch_sec=15}, \code{trigger_n=1..3}, \code{preproc_mode}).
+  \item \textbf{Tăng tốc kết nối lại STA:} sau lần kết nối đầu thành công, lưu cache \code{bssid} và \code{channel} vào NVS để các lần kích hoạt sau nối thẳng kênh cũ ($\sim$0.5--1.5\,s). Nếu cache hỏng (router đổi kênh), fallback quét đủ kênh 1 lần rồi cập nhật cache. Nếu vẫn không nối được sau timeout (ví dụ 8\,s), \textbf{không tự nhảy về SoftAP vô hạn} mà quay lại \code{SCAN_SLEEP}.
+\end{itemize}
+
+\subsection{Cơ chế Latch retriggerable 15 s và giao thức TCP Push về PC}
+
+\begin{itemize}\sloppy
+  \item \textbf{Kích hoạt:} \code{trigger_n} khung liên tiếp hợp lệ (\texttt{crc\_ok \&\& reserved\_ok \&\& !frame\_err}) có \code{person == 1}; mặc định \code{trigger_n = 1}.
+  \item \textbf{Gia hạn và thoát:} khi vào \code{STREAM_ACTIVE}, đặt \code{deadline_ms = now_ms + latch_sec * 1000} (15{,}000\,ms). Mỗi $\sim$1\,s task nền nhận kết quả FPGA hợp lệ \code{person == 1} thì đặt lại \code{deadline_ms = now_ms + 15000}; nếu \code{person == 0} hoặc lỗi SPI thì giữ nguyên. Khi \code{now_ms >= deadline_ms} $\rightarrow$ gửi \code{STREAM_END}, đóng TCP, \code{esp_wifi_stop()}, chuyển camera về grayscale 160$\times$120 và về \code{SCAN_SLEEP}.
+  \item \textbf{Giao thức TCP framed} (1 socket TCP, header \textbf{8 byte} big-endian: \code{magic = 0xCAFE} [2\,B], \code{msg_type} [1\,B], \code{reserved = 0x00} [1\,B], \code{length} [4\,B]):
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Các loại bản tin TCP framed (ESP32-CAM $\rightarrow$ PC)}
+\renewcommand{\arraystretch}{1.20}
+\small
+\begin{tabularx}{\textwidth}{L{1.4cm} L{2.8cm} Y}
+\toprule
+\rowcolor{navy}
+\textbf{\sffamily\color{white}Mã} &
+\textbf{\sffamily\color{white}Loại} &
+\textbf{\sffamily\color{white}Payload} \\
+\midrule
+\code{0x01} & \code{STREAM_START} & JSON: thông tin thiết bị, độ phân giải, \code{sample_hz}, \code{latch_sec}, \code{preproc_mode}, \code{rssi}, \code{wake_to_stream_ms} \\
+\rowcolor{softbg}
+\code{0x02} & \code{FRAME_JPEG} & \code{uint32 ts_ms} + dữ liệu ảnh JPEG thô \\
+\code{0x03} & \code{RESULT_META} & JSON: \code{ts_ms}, \code{D}, \code{person}, \code{frame_err}, \code{latch_rem_ms}, \code{rssi}, \code{infer_ms} (gửi ngay 1 gói sau \code{STREAM_START}) \\
+\rowcolor{softbg}
+\code{0x04} & \code{STREAM_END} & JSON: \code{reason} (\code{"latch_expired"} | \code{"error"}), \code{duration_ms} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Nếu \code{send()} thất bại (PC tắt / rớt mạng), thử nối lại TCP trong $\sim$2\,s; thất bại thì thoát \code{STREAM_ACTIVE} về \code{SCAN_SLEEP}. Phía PC dùng script Python (\code{socket} chuẩn + OpenCV/Tkinter) lắng nghe \code{0.0.0.0:<pc_port>}, tự mở cửa sổ khi nhận \code{STREAM_START}, hiển thị overlay \code{PERSON}, điểm \code{D}, ngưỡng $T$ (mặc định v2 = \code{12912}), \code{latch_rem_s}, FPS, RSSI; quay về chờ phiên kế tiếp sau \code{STREAM_END}.
+
+\subsection{Chiến lược kiểm thử và spike đo đạc}
+
+\textbf{Spike đo trên phần cứng thật trước khi chốt tham số cuối:}
+\begin{enumerate}\sloppy
+  \item Thời gian upload 4096 gói ở 2.5\,MHz (và thử tùy chọn 5--6.25\,MHz) khi tắt log UART.
+  \item Hành vi OV2640 và dòng nghỉ thực tế trong \code{SCAN_SLEEP}: so sánh (a) SCCB software standby + dừng \code{XCLK}, (b) kéo \code{GPIO32} (\code{PWDN}) HIGH + re-init, (c) chỉ dừng \code{XCLK}; xác nhận \textbf{$P_{\mathrm{avg}}(\mathrm{SCAN}) / P_{\mathrm{avg}}(\mathrm{STREAM\_ACTIVE}) \le 20\%$} và số khung cũ cần xả.
+  \item Thời gian và độ ổn định phơi sáng khi chuyển \code{GRAYSCALE} (160$\times$120) $\leftrightarrow$ \code{JPEG} (800$\times$600) (quyết định giữ Phương án A hay dự phòng C).
+  \item Đánh thức light sleep trên \code{GPIO2} (\code{spi_busy} mức thấp) so với ngắt cạnh xuống.
+  \item Thời gian nối lại Wi-Fi STA với cache \code{bssid} + \code{channel} (IP tĩnh so với DHCP).
+  \item Khởi động song song 5\,V khi \textbf{FPGA chưa nạp \code{.sof}}: xác nhận \code{GPIO12} (có pull-down 10\,k\textOmega) luôn LOW lúc boot, \code{BOOT_SYNC} chuyển sang \code{WAIT_FPGA_READY} rồi tự đồng bộ sau khi nạp \code{.sof}.
+  \item Tốc độ giải mã JPEG 1/8 (100$\times$75) và dòng tổng nhánh ESP32-CAM ở \code{SCAN_SLEEP}, \code{SCAN_ACTIVE}, \code{STREAM_ACTIVE}.
+\end{enumerate}
+
+\textbf{Host test (PC, không cần board):} kế thừa \code{esp32_cnn_spi/host_test/}, kiểm tra FSM 5 dây (\code{BOOT_SYNC} xả \code{T_RES}), \code{trigger_n}, gia hạn/hết hạn latch 15\,s, và mã hóa/giải mã TCP framed với script Python receiver.
+
+\textbf{Checklist kiểm thử E2E trên board:}
+(1) Boot lần đầu $\rightarrow$ SoftAP provisioning $\rightarrow$ lưu NVS \& reboot;
+(2) Bật nguồn 5\,V chung khi chưa nạp \code{.sof} $\rightarrow$ boot sạch vào \code{WAIT_FPGA_READY}, nạp \code{.sof} xong tự chạy;
+(3) Boot khi FPGA kẹt gói cũ ở \code{T_RES} $\rightarrow$ tự xả sạch không treo;
+(4) Không có người $\rightarrow$ Wi-Fi tắt, đạt $P_{\mathrm{avg}}(\mathrm{SCAN}) \le 20\% \times P_{\mathrm{avg}}(\mathrm{STREAM\_ACTIVE})$;
+(5) Có người $\rightarrow$ bật Wi-Fi, PC tự mở video SVGA + overlay \code{D};
+(6) Đứng trước camera $>$20\,s (gồm sát rìa ngang kiểm chứng FOV 4:3) $\rightarrow$ không đứt quãng tại giây 15;
+(7) Rời khung hình $\rightarrow$ đếm ngược đủ 15\,s, gửi \code{STREAM_END}, tắt Wi-Fi về \code{SCAN_SLEEP};
+(8) Reboot nhanh 3 lần $\rightarrow$ vào lại SoftAP provisioning;
+(9) Rút tạm dây MISO/CS $\rightarrow$ retry sạch, không treo.
+
+% ========================= SECTION 6 =========================
+\section{Các chi tiết giao cho người triển khai (Left to the Builder)}
+
+\begin{itemize}\sloppy
+  \item Kích thước stack và mức ưu tiên các task FreeRTOS (capture/stream, background inference, HTTP provisioning server).
+  \item Độ sâu hàng đợi và chính sách bỏ khung khi Wi-Fi chập chờn (ưu tiên bỏ khung cũ nhất để giữ độ trễ thấp).
+  \item Giao diện HTML/CSS tối giản của trang SoftAP provisioning và thư viện hiển thị PC (OpenCV hay Tkinter).
+  \item Công thức số nguyên cụ thể cho \code{PREPROC_LIGHT_NORM} (bám theo \code{webcam_opt/}, hạn chế float nặng).
+  \item Giá trị mặc định \code{jpeg_quality} (khởi điểm 12--15 cho SVGA) và timeout nhỏ của HTTP portal.
+  \item Cờ biên dịch \code{DEMO_LOW_POWER} để tắt bớt \code{ESP_LOG} và LED đỏ \code{GPIO33} khi đo công suất sạch.
+  \item Cấu trúc thư mục firmware mới (tách project ESP-IDF riêng cho ESP32-CAM, không phá \path{hardware_test/esp32_cnn_spi/}).
+  \item Cài đặt chi tiết cửa sổ phát hiện 3 lần boot nhanh trong 5\,s để kích hoạt lại \code{PROVISION}.
+\end{itemize}
+
+\begin{warnbox}[Lưu ý an toàn khi thao tác demo]
+Luôn đảm bảo \textbf{điện trở kéo xuống 10\,k\textOmega{}} gắn sẵn giữa \code{GPIO12} và GND trước khi cấp nguồn chung. Khi cần \textbf{nạp firmware qua UART0} cho ESP32-CAM (nối \code{GPIO0} xuống GND), tháo tạm dây \code{GPIO2} (hoặc đảm bảo FPGA đã nạp \code{.sof} và ở trạng thái rảnh).
+\end{warnbox}
+
+\end{document}
