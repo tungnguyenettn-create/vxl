@@ -1,0 +1,597 @@
+% !TEX program = xelatex
+\documentclass[10pt, a4paper, oneside]{article}
+
+\usepackage[a4paper, left=2.0cm, right=2.0cm, top=2.05cm, bottom=1.95cm, headheight=20pt]{geometry}
+\usepackage{fontspec}
+\setmainfont{Noto Serif}[
+  UprightFont = *,
+  BoldFont = * Bold,
+  ItalicFont = * Italic,
+  BoldItalicFont = * Bold Italic
+]
+\setsansfont{Inter}[
+  Scale = 0.92,
+  UprightFont = * Regular,
+  BoldFont = * Bold,
+  ItalicFont = * Italic,
+  BoldItalicFont = * Bold Italic
+]
+\setmonofont{Noto Sans Mono}[
+  Scale = 0.80,
+  UprightFont = * Regular,
+  BoldFont = * Bold
+]
+
+\usepackage{microtype}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{102A43}
+\definecolor{teal}{HTML}{0E7C7B}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{crimson}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{486581}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{softteal}{HTML}{E6F4F4}
+\definecolor{softamber}{HTML}{FEF3C7}
+\definecolor{softred}{HTML}{FEE2E2}
+\definecolor{rulegray}{HTML}{CBD5E1}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{float}
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=2pt, parsep=0.5pt}
+\usepackage{setspace}
+\setlength{\parskip}{2.2pt}
+\setstretch{1.12}
+\setlength{\parindent}{0pt}
+\sloppy
+
+\usepackage{caption}
+\captionsetup{font={small,sf}, labelfont={bf,color=navy}, labelsep=period, skip=5pt}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\contentsname}{Mục lục}
+
+\usepackage[explicit]{titlesec}
+\titleformat{\section}
+  {\Large\sffamily\bfseries\color{navy}}
+  {\color{teal}\thesection}{0.6em}{#1}
+  [\vspace{1pt}{\color{rulegray}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{11pt}{5pt}
+
+\titleformat{\subsection}
+  {\large\sffamily\bfseries\color{teal}}
+  {\thesubsection}{0.6em}{#1}
+\titlespacing*{\subsection}{0pt}{9pt}{3.5pt}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\sffamily\color{slate}Đặc tả thiết kế: Khung kiểm thử OTA --- ESP32-CAM + FPGA \texttt{person\_cnn\_top}}
+\fancyhead[R]{\footnotesize\sffamily\color{teal}Test Bench dùng một lần}
+\fancyfoot[L]{\footnotesize\sffamily\color{slate}Bản thiết kế --- 2026-12-31}
+\fancyfoot[R]{\small\sffamily\bfseries\color{navy}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds}
+
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins, breakable}
+
+\newtcolorbox{keyinsight}[1][Điểm nhấn kỹ thuật]{
+  enhanced, breakable,
+  colback=softteal, colframe=teal,
+  boxrule=0.6pt, leftrule=3.5pt, arc=2pt,
+  fonttitle=\sffamily\bfseries\small,
+  coltitle=white, colbacktitle=teal,
+  title={#1},
+  top=5pt, bottom=5pt, left=8pt, right=8pt,
+  before skip=6pt, after skip=6pt
+}
+
+\newtcolorbox{warnbox}[1][Lưu ý phần cứng]{
+  enhanced, breakable,
+  colback=softamber!45, colframe=amber,
+  boxrule=0.6pt, leftrule=3.5pt, arc=2pt,
+  fonttitle=\sffamily\bfseries\small,
+  coltitle=white, colbacktitle=amber,
+  title={#1},
+  top=5pt, bottom=5pt, left=8pt, right=8pt,
+  before skip=6pt, after skip=6pt
+}
+
+\newtcolorbox{codebox}[1][]{
+  enhanced, breakable,
+  colback=softbg, colframe=rulegray,
+  boxrule=0.5pt, arc=2pt,
+  top=4pt, bottom=4pt, left=8pt, right=8pt,
+  before skip=4pt, after skip=6pt,
+  #1
+}
+
+\usepackage{xurl}
+\usepackage[
+  unicode=true,
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=teal,
+  bookmarks=true,
+  bookmarksnumbered=true,
+  pdftitle={Đặc tả thiết kế: Khung kiểm thử OTA cho ESP32-CAM + FPGA person\_cnn\_top},
+  pdfauthor={Dự án PersonCnn}
+]{hyperref}
+
+\newcommand{\code}[1]{\texorpdfstring{\textup{\texttt{\detokenize{#1}}}}{#1}}
+\providecommand{\textOmega}{\ensuremath{\Omega}}
+\providecommand{\textmu}{\ensuremath{\mu}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% ========================= TITLE BANNER =========================
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[navy] (current page.north west) rectangle ([yshift=-6.8cm]current page.north east);
+  \fill[teal] ([yshift=-6.8cm]current page.north west) rectangle ([yshift=-6.95cm]current page.north east);
+\end{tikzpicture}
+
+\vspace*{0.2cm}
+{\sffamily\small\bfseries\color{softteal}\MakeUppercase{Đặc tả thiết kế kỹ thuật (Design Specification)}}\\[0.5em]
+{\sffamily\huge\bfseries\color{white}Khung kiểm thử OTA cho\\[0.15em] ESP32-CAM + FPGA \texttt{person\_cnn\_top}}\\[0.55em]
+{\sffamily\large\color{softbg}Test bench dùng một lần --- 5 dây \texttt{spi\_result\_ready}, Wi-Fi bật suốt,\\ HTTP OTA + tự rollback, 20 ảnh golden v2 và camera trực tiếp 2\,s}
+
+\vspace{1.8cm}
+
+\begin{tcolorbox}[enhanced, colback=softbg, colframe=rulegray, boxrule=0.6pt, arc=3pt, top=6pt, bottom=6pt, left=10pt, right=10pt]
+  \renewcommand{\arraystretch}{1.18}
+  \begin{tabularx}{\textwidth}{L{4.0cm} Y}
+    \textbf{\sffamily\color{navy}Ngày lập} & 2026-12-31 \\
+    \textbf{\sffamily\color{navy}Trạng thái} & Đã qua builder check (chờ người dùng duyệt) \\
+    \textbf{\sffamily\color{navy}Tài liệu liên quan} & {\footnotesize\path{docs/superpowers/specs/2026-12-31-esp32-cam-fpga-low-power-design.pdf}} \\
+    \textbf{\sffamily\color{navy}Phạm vi triển khai} & Thư mục độc lập {\footnotesize\path{person_cnn_accelarator/hardware_test/esp32_cam_bench/}} (ESP-IDF v5.3.x + script Python \code{bench.py}). Giữ nguyên RTL FPGA và \code{esp32_cnn_spi/}. \\
+    \textbf{\sffamily\color{navy}Phần cứng mục tiêu} & AI-Thinker ESP32-CAM (OV2640, PSRAM, flash 4\,MB) $\leftrightarrow$ Cyclone IV E \code{EP4CE6E22C8} (50\,MHz, model \textbf{v2}, ngưỡng $T = 12912$, nạp tạm \code{.sof} qua JTAG) \\
+    \textbf{\sffamily\color{navy}Nguồn gốc Markdown} & {\footnotesize\path{docs/superpowers/specs/2026-12-31-esp32-cam-fpga-test-bench-design.md}} \\
+  \end{tabularx}
+\end{tcolorbox}
+
+\vspace{0.35cm}
+{\sffamily\bfseries\color{navy}\large Mục lục}
+\vspace{-1.0em}
+\renewcommand{\contentsname}{}
+{\small\setlength{\parskip}{0.5pt}\setstretch{1.05}\tableofcontents}
+
+\clearpage
+
+% ========================= SECTION 1 =========================
+\section{Mục đích và bối cảnh}
+
+Đặc tả công suất thấp trước đó mô tả toàn bộ sản phẩm demo cuối (light sleep, tắt Wi-Fi, SoftAP provisioning, dual-mode SVGA JPEG, latch 15\,s). Trong thực tế, việc ghép board AI-Thinker ESP32-CAM với FPGA qua 5 dây khó có thể chạy đúng ngay lần đầu, trong khi thao tác gắn board nguồn/nạp rời (ESP32-CAM-MB) và kéo chân \code{GPIO0}/\code{GPIO2} mỗi lần sửa code rất mất công.
+
+Tài liệu này mô tả một \textbf{công cụ kiểm thử dùng một lần} (\textit{throwaway test bench}), tối giản tối đa để dựng nhanh, sửa nhanh và dễ dọn bỏ sau khi kiểm chứng xong phần cứng:
+\begin{itemize}
+  \item Cắm board nạp UART \textbf{đúng 1 lần đầu} để nạp bootloader OTA và firmware nền.
+  \item Từ các lần sau, giữ nguyên 5 dây SPI + nguồn/GND và nạp firmware mới qua \textbf{Wi-Fi OTA} (có tự rollback nếu bản mới lỗi).
+  \item Chạy liên tục hai bài kiểm thử chính:
+    \begin{enumerate}
+      \item \textbf{Test 1:} 20 ảnh golden \textbf{v2} lưu sẵn trong flash, gửi ngẫu nhiên cách nhau \textbf{2\,s $\pm$ 500\,ms} (1500--2500\,ms), so sánh chính xác \code{D}, \code{person}, \code{frame_err}, \code{crc8}.
+      \item \textbf{Test 2:} chụp camera OV2640 mỗi \textbf{2\,s}, chuyển về ảnh $64\times 64$ 4-bit, đẩy vào FPGA và trả kèm cả ảnh gốc, ảnh $64\times 64$ 4-bit lẫn kết quả FPGA về PC để đối chiếu trực quan và chạy chéo bit-exact với \code{webcam_opt/v2_infer.py}.
+    \end{enumerate}
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  node distance=1.4cm and 1.8cm,
+  box/.style={draw=navy, line width=0.8pt, rounded corners=3pt, fill=softbg, align=center, inner sep=6pt, minimum width=3.1cm, minimum height=1.2cm},
+  tbox/.style={draw=teal, line width=0.9pt, rounded corners=3pt, fill=softteal, align=center, inner sep=6pt, minimum width=3.6cm, minimum height=2.5cm},
+  arr/.style={-{Stealth[length=2.4mm]}, line width=0.9pt, navy},
+  darr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, line width=0.9pt, teal}
+]
+  \node[box, minimum height=2.5cm, minimum width=3.3cm] (fpga) {
+    \textbf{\color{navy}FPGA Cyclone IV E}\\
+    \code{person_cnn_top} (v2)\\[3pt]
+    {\scriptsize 50\,MHz, $T=12912$}\\
+    {\scriptsize Nạp tạm \code{.sof} qua JTAG}\\
+    {\scriptsize Tính $\approx 13.80$\,ms}
+  };
+
+  \node[tbox, right=2.1cm of fpga] (esp) {
+    \textbf{\color{navy}AI-Thinker ESP32-CAM}\\
+    {\scriptsize Firmware mỏng (Wi-Fi bật suốt)}\\[4pt]
+    {\scriptsize $\bullet$ Driver HSPI 5 dây}\\
+    {\scriptsize $\bullet$ OV2640 QQVGA Gray}\\
+    {\scriptsize $\bullet$ 20 ảnh golden v2 (40\,KB)}\\
+    {\scriptsize $\bullet$ HTTP API + \code{POST /ota}}\\
+    {\scriptsize $\bullet$ Rollback \code{ota_0}/\code{ota_1}}
+  };
+
+  \node[box, minimum height=2.5cm, minimum width=3.8cm, right=2.1cm of esp] (pc) {
+    \textbf{\color{navy}Máy tính (PC)}\\
+    \code{tools/bench.py}\\[4pt]
+    {\scriptsize $\bullet$ \code{test1}: CSV + thống kê}\\
+    {\scriptsize $\bullet$ \code{test2}: ghép ảnh PNG/CV}\\
+    {\scriptsize $\bullet$ Chạy chéo \code{v2_infer.py}}\\
+    {\scriptsize $\bullet$ \code{ota}: đẩy \code{.bin} 1 lệnh}
+  };
+
+  \draw[darr] (fpga.east) -- node[above, font=\scriptsize\sffamily\bfseries, color=teal]{5 dây SPI} node[below, font=\scriptsize\ttfamily, align=center, color=slate]{sck, mosi, miso,\\cs, result\_ready} (esp.west);
+  \draw[darr] (esp.east) -- node[above, font=\scriptsize\sffamily\bfseries, color=teal]{Wi-Fi LAN} node[below, font=\scriptsize\ttfamily, align=center, color=slate]{HTTP JSON / Bin\\POST /ota} (pc.west);
+\end{tikzpicture}
+\caption{Kiến trúc tổng thể Phương án 2: firmware mỏng trên ESP32-CAM kết nối 5 dây với FPGA và giao tiếp Wi-Fi HTTP với \code{bench.py} trên PC.}
+\end{figure}
+
+% ========================= SECTION 2 =========================
+\section{Mục tiêu, ngoài phạm vi và phản mục tiêu}
+
+\subsection{Mục tiêu}
+\begin{enumerate}
+  \item \textbf{5 dây + nguồn/GND chung}, dùng chân thứ 5 là \code{spi_result_ready} (thay cho \code{spi_busy} ở bản demo công suất thấp), hạn chế tối đa thao tác kéo chân cao/thấp thủ công.
+  \item \textbf{Wi-Fi bật suốt} trong suốt quá trình test để điều khiển, lấy log/ảnh và đẩy OTA tức thì qua mạng LAN.
+  \item \textbf{HTTP OTA + tự rollback} an toàn trên flash 4\,MB (2 slot \code{ota_0}/\code{ota_1}), giúp một bản firmware lỗi không buộc phải rút dây nạp lại qua UART.
+  \item \textbf{Test 1 (Golden regression):} nhúng 20 ảnh golden \textbf{v2} (đã xác nhận khớp \code{v2_infer.py} bit-exact), truyền cách nhau ngẫu nhiên 1500--2500\,ms, đối chiếu chính xác từng ảnh, thống kê pass/fail/retry và lưu CSV trên PC.
+  \item \textbf{Test 2 (Live camera $\rightarrow$ FPGA):} mỗi 2000\,ms thu 1 khung $160\times 120$ grayscale (4:3) từ OV2640, tiền xử lý sang $64\times 64$ 4-bit, chạy FPGA, gửi \textbf{nguyên tử} (cùng một snapshot) ảnh gốc $160\times 120$, đúng gói $64\times 64$ 4-bit đã đẩy FPGA, và kết quả readback về PC; PC chạy lại \code{webcam_opt/v2_infer.py} trên đúng mảng $64\times 64$ đó để phân biệt ngay \textbf{lỗi dây/SPI/FPGA} với \textbf{lỗi ánh sáng/góc camera}.
+  \item \textbf{Gọn nhẹ, tự chứa, dễ bỏ:} toàn bộ firmware, script sinh golden và script PC nằm gọn trong \path{person_cnn_accelarator/hardware_test/esp32_cam_bench/}; xóa một thư mục là sạch repo.
+\end{enumerate}
+
+\subsection{Ngoài phạm vi (bản test dùng một lần)}
+\begin{itemize}
+  \item Không triển khai light sleep, deep sleep hay đo dòng công suất $\le 20\%$ (thuộc bản demo cuối).
+  \item Không xây dựng SoftAP Web Provisioning portal (dùng file cấu hình Wi-Fi local bị \code{.gitignore}).
+  \item Không nhúng Web UI (HTML/CSS/JS) vào ESP32-CAM.
+  \item Không hỗ trợ mDNS (\code{.local}), TLS/xác thực người dùng hay nhiều client cùng lúc.
+  \item Không sửa RTL FPGA, không sửa \code{person_cnn_accelarator/hardware_test/esp32_cnn_spi/}.
+  \item Không dùng khe thẻ nhớ microSD; giữ nguyên \code{GPIO16} cho PSRAM và không điều khiển \code{GPIO4} (đèn flash trắng).
+  \item Không tự động nạp FPGA (\code{.sof} vẫn nạp tạm qua JTAG).
+\end{itemize}
+
+\subsection{Phản mục tiêu (trường hợp thất bại dù chạy được)}
+\begin{itemize}
+  \item \textbf{Brick qua OTA:} bản firmware lỗi làm mất Wi-Fi hoặc crash sớm nhưng vẫn đánh dấu slot là valid, khiến phải tháo dây nạp UART lại.
+  \item \textbf{Treo vô hạn} khi FPGA chưa nạp \code{.sof}, reset giữa chừng, đứt dây hoặc \code{spi_result_ready} kẹt mức cao.
+  \item \textbf{Báo PASS giả} hoặc nuốt lỗi \code{frame_err=1}, sai CRC-8, gói toàn \code{0}, \code{reserved_ok=0}.
+  \item \textbf{Lệch snapshot ở Test 2:} ảnh $64\times 64$ hoặc ảnh $160\times 120$ mà PC nhận về không khớp với đúng ảnh đã tạo ra điểm \code{D} trên FPGA.
+  \item \textbf{Bật nhầm đèn flash trắng (\code{GPIO4})} hoặc chiếm mất \code{GPIO16} (PSRAM).
+\end{itemize}
+
+% ========================= SECTION 3 =========================
+\section{Ràng buộc phần cứng và hiện trạng repo}
+
+\subsection{FPGA \texorpdfstring{\texttt{person\_cnn\_top}}{person\_cnn\_top} (bản v2)}
+Đã đối chiếu trực tiếp từ \path{v2/person_cnn_accelarator_v2/rtl/person_cnn_top.v}, \code{gap_fc.v}, \path{person_cnn_accelarator/doc/spi_result_sender.md} và \path{person_cnn_accelarator/hardware_test/esp32_cnn_spi/main/cnn_proto.h}:
+\begin{itemize}
+  \item Clock hệ thống 50\,MHz; model \textbf{v2} với ngưỡng cứng \code{T = 32'sd12912} trong \code{gap_fc.v} (\code{person = (D > 12912)}). Thời gian tính $\approx 13.80$\,ms (689,912 cycles ở 50\,MHz).
+  \item Giao thức SPI dùng chung một \code{spi_cs} (Mode 0, MSB first, mặc định \textbf{2.5\,MHz} = 80\,MHz APB / 32; đọc lại tối đa $\mathrm{clk}/8 = 6.25$\,MHz):
+    \begin{itemize}
+      \item Header: \code{CS} thấp riêng, 8 SCK, \code{MOSI = 0xA5}.
+      \item 4096 gói pixel thứ tự raster $(0,0)\to(63,63)$, mỗi gói một khoảng \code{CS} thấp riêng, 32 SCK: \code{{2'b01, pix[3:0], 2'b10}}, \code{{2'b11, x[5:0]}}, \code{{2'b00, y[5:0]}}, \code{{4'b1010, crc4}} (CRC-4 poly \code{0x3}, init \code{0xF}).
+      \item Readback một lần (\textit{one-shot}): \code{CS} thấp, đúng 48 SCK $\to$ \code{{result[31:0], person, frame_err, 6'b0, crc8}} (CRC-8 poly \code{0x07}, init \code{0xFF}; gói toàn 0 sai CRC, gói $D=0$ hợp lệ có \code{crc8 = 0x39}).
+      \item Timing: \code{CS} thấp $\ge 5$\,clk (100\,ns) trước cạnh SCK đầu, thấp $\ge 3$\,clk (60\,ns) sau cạnh cuối, cao $\ge 3$\,clk (60\,ns) giữa các giao dịch. Sau cạnh lên \code{CS} của readback, FPGA vào \code{T_GAP} bỏ qua SPI trong 100\,clk (2\,\textmu s).
+    \end{itemize}
+  \item Hành vi chân \code{spi_result_ready}: bằng \code{0} sau reset và trong \code{T_IDLE}, \code{T_RX}, \code{T_RUN}, \code{T_DEC}, \code{T_GAP}; bằng \code{1} khi gói 48-bit đã nạp xong trong \code{T_RES}; xóa về \code{0} sau khi đọc đủ 48 bit (\code{read_done}) hoặc nhận header \code{0xA5} hợp lệ (\code{frame_start}). Nếu bỏ lỡ lần đọc trong \code{T_RES}, FPGA giữ nguyên \code{T_RES} và lặng lẽ bỏ qua mọi header \code{0xA5} về sau.
+  \item Hành vi chân \code{spi_miso}: bằng \code{0} trong reset, \code{S_IDLE}, \code{S_DONE} và khi \code{CS} cao (chỉ Hi-Z khi FPGA chưa nạp \code{.sof}).
+\end{itemize}
+
+\subsection{Vector golden v2 và mô hình đối chiếu trên PC}
+Đã kiểm chứng trực tiếp bằng Python trên repo:
+\begin{itemize}
+  \item \code{v2/person_cnn_accelarator_v2/golden_output_mem/} có \textbf{60 bộ vector v2} (20 \code{edge}, 10 \code{real_neg}, 10 \code{real_pos}, 20 \code{rnd}).
+  \item Đã chạy kiểm chứng chéo toàn bộ \textbf{60/60 vector} với \code{webcam_opt/v2_infer.py} (dùng trọng số \code{v2/person_cnn_rtl_export_new_run/weight_mem}): \textbf{\code{mismatch = 0}}. Lưu ý định dạng \code{*_fc.mem}: 29 dòng đầu là tổng GAP, dòng 30 = \code{acc_fc0}, dòng 31 = \code{acc_fc1}, dòng 32 cuối cùng = \code{D}.
+  \item Toàn bộ \code{rnd00..rnd19} đều có \code{person = 0} ($D \le 12912$). Có 8 vector có \code{person = 1}: \code{edge14_sparse_1pct_15} ($D=13504$), \code{real_neg02} ($19232$), \code{real_pos00} ($101376$), \code{real_pos02} ($28288$), \code{real_pos03} ($20448$), \code{real_pos05} ($22592$), \code{real_pos08} ($60864$), \code{real_pos09} ($60768$).
+  \item Lưu ý \code{esp32_cnn_spi/main/images.h} cũ là bộ vector \textbf{v1} (\code{PERSON_THRESH = 2688}), không dùng mặc định cho RTL v2.
+\end{itemize}
+
+\subsection{AI-Thinker ESP32-CAM và vấn đề kéo chân}
+\begin{itemize}
+  \item Flash 4\,MB (\code{CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y}), PSRAM trên \code{GPIO16}, UART0 trên \code{GPIO1}/\code{GPIO3}, \code{GPIO0} (XCLK camera + strapping download mode), \code{GPIO4} (LED flash trắng cực sáng), \code{GPIO32} (OV2640 PWDN), \code{GPIO33} (LED đỏ active-low).
+  \item Môi trường build theo \path{HARDWARE_TEST_PLAN_CURRENT.md}: ESP-IDF \textbf{v5.3.6} (\code{CONFIG_FREERTOS_HZ=1000}). Component camera \path{espressif/esp32-camera} không có sẵn trong lõi IDF nên thêm qua \path{idf_component.yml}.
+  \item Hành vi \code{GPIO2}: chỉ bắt buộc LOW/thả khi \textbf{nạp UART} (\code{GPIO0 = 0}). Khi boot bình thường từ flash và khi cập nhật \textbf{OTA}, \code{GPIO2} nối \code{spi_result_ready} không cản boot.
+\end{itemize}
+
+\begin{warnbox}[Giải đáp về kéo xuống \code{GPIO12} (\code{MTDI}) không cần trở ngoài]
+\textbf{Không thể kéo xuống bằng phần mềm kịp lúc boot}, vì ROM của ESP32 đọc chân \code{GPIO12} trước khi bất kỳ dòng code nào chạy. Tuy nhiên, chip ESP32 đã có sẵn \textbf{điện trở kéo xuống yếu nội bộ ($\approx 45$\,k\textOmega)} lúc reset, và khi FPGA đã nạp \code{.sof} và rảnh thì chân \code{spi_miso} tự chủ động lái mức \code{0}.
+
+Rủi ro chỉ xuất hiện nếu board clone AI-Thinker có hàn sẵn pull-up trên bus microSD (\code{GPIO12}) \textit{và} cấp nguồn lúc FPGA chưa nạp \code{.sof} (Hi-Z). Thứ tự xử lý thực tế: (1) nạp \code{.sof} FPGA trước rồi reset ESP32-CAM; (2) chỉ gắn thêm trở 10\,k\textOmega\ (\code{GPIO12} $\to$ \code{GND}) nếu gặp boot-loop áp flash; (3) giải pháp cuối không hoàn tác được: đốt eFuse \code{espefuse.py set_flash_voltage 3.3V}.
+\end{warnbox}
+
+% ========================= SECTION 4 =========================
+\section{Các phương án đã cân nhắc}
+
+\begin{table}[H]
+\centering
+\caption{So sánh các phương án thiết kế khung kiểm thử OTA}
+\renewcommand{\arraystretch}{1.22}
+\small
+\begin{tabularx}{\textwidth}{L{3.2cm} Y Y C{2.0cm}}
+\toprule
+\textbf{\sffamily\color{navy}Phương án} & \textbf{\sffamily\color{navy}Mô tả} & \textbf{\sffamily\color{navy}Đánh đổi} & \textbf{\sffamily\color{navy}Quyết định} \\
+\midrule
+1 --- Chỉ Web UI nhúng trên ESP32-CAM & Nhúng HTML/JS/CSS vào ESP32 để điều khiển Test 1/2, xem ảnh và upload OTA trên trình duyệt. & Không cần script PC, nhưng tốn công đóng gói/debug frontend trên ESP32, khó lưu CSV dài hạn và không đối chiếu chéo \code{v2_infer.py}. & Loại \\
+\rowcolor{softteal!65}
+\textbf{2 --- Firmware mỏng + Tool Python (\code{bench.py})} & ESP32 chỉ chạy Wi-Fi, HTTP JSON/binary API, OTA + rollback, SPI 5 dây và OV2640. Toàn bộ điều khiển, CSV, hiển thị ảnh và đối chiếu \code{v2_infer.py} nằm ở \code{bench.py}. & \textbf{Nhẹ nhất, ít chỗ lỗi nhất và nhanh nhất khi dựng/chỉnh cùng agent}; test trước \code{bench.py} bằng mock server không cần board; xóa 1 thư mục là xong. Đổi lại phải chạy script Python trên PC khi test. & \textbf{Đã chọn} \\
+3 --- REST API + Web UI tối giản + script PC & Làm cả Web UI nhỏ trên ESP32 lẫn script Python dùng chung API. & Tiện cho cả trình duyệt và CLI, nhưng dư thừa công sức cho một công cụ kiểm thử dùng một lần. & Loại \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ========================= SECTION 5 =========================
+\clearpage
+\section{Thiết kế chi tiết (Phương án 2)}
+
+\subsection{Đấu dây 5 dây (AI-Thinker ESP32-CAM \texorpdfstring{$\leftrightarrow$}{<->} FPGA)}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  chip/.style={draw=navy, line width=1pt, rounded corners=3pt, fill=softbg, minimum width=4.4cm, minimum height=4.4cm},
+  pin/.style={font=\scriptsize\ttfamily, text=navy},
+  wire/.style={-{Stealth[length=2.2mm]}, line width=0.95pt, teal},
+  wireback/.style={{Stealth[length=2.2mm]}-, line width=0.95pt, navy}
+]
+  \node[chip] (cam) at (0,0) {};
+  \node[chip] (fpga) at (8.8,0) {};
+  \node[font=\sffamily\bfseries\small, color=navy, anchor=north] at ([yshift=-0.2cm]cam.north) {AI-Thinker ESP32-CAM};
+  \node[font=\sffamily\bfseries\small, color=navy, anchor=north] at ([yshift=-0.2cm]fpga.north) {FPGA \code{person_cnn_top}};
+
+  \node[pin, anchor=east] (c1) at ([xshift=-0.2cm,yshift=1.15cm]cam.east)  {GPIO14 (HSPI SCK)};
+  \node[pin, anchor=east] (c2) at ([xshift=-0.2cm,yshift=0.45cm]cam.east)  {GPIO13 (HSPI MOSI)};
+  \node[pin, anchor=east] (c3) at ([xshift=-0.2cm,yshift=-0.25cm]cam.east) {GPIO15 (CS thủ công)};
+  \node[pin, anchor=east] (c4) at ([xshift=-0.2cm,yshift=-0.95cm]cam.east) {GPIO2 (Input)};
+  \node[pin, anchor=east] (c5) at ([xshift=-0.2cm,yshift=-1.65cm]cam.east) {GPIO12 (HSPI MISO)};
+
+  \node[pin, anchor=west] (f1) at ([xshift=0.2cm,yshift=1.15cm]fpga.west)  {spi\_sck};
+  \node[pin, anchor=west] (f2) at ([xshift=0.2cm,yshift=0.45cm]fpga.west)  {spi\_mosi};
+  \node[pin, anchor=west] (f3) at ([xshift=0.2cm,yshift=-0.25cm]fpga.west) {spi\_cs};
+  \node[pin, anchor=west] (f4) at ([xshift=0.2cm,yshift=-0.95cm]fpga.west) {spi\_result\_ready};
+  \node[pin, anchor=west] (f5) at ([xshift=0.2cm,yshift=-1.65cm]fpga.west) {spi\_miso};
+
+  \draw[wire]     (cam.east |- c1) -- (fpga.west |- f1);
+  \draw[wire]     (cam.east |- c2) -- (fpga.west |- f2);
+  \draw[wire]     (cam.east |- c3) -- (fpga.west |- f3);
+  \draw[wireback] (cam.east |- c4) -- node[above, font=\tiny\sffamily, color=slate]{tháo 1 lần khi nạp UART đầu} (fpga.west |- f4);
+  \draw[wireback] (cam.east |- c5) -- node[above, font=\tiny\sffamily, color=amber]{tùy chọn 10\,k\textOmega\ kéo xuống} (fpga.west |- f5);
+
+  % Optional dashed 10k resistor hanging cleanly into empty space below GPIO12 line
+  \coordinate (tap) at (3.25,-1.65);
+  \fill[amber] (tap) circle (1.2pt);
+  \draw[dashed, amber, line width=0.75pt] (tap) -- ++(0,-0.32);
+  \node[draw=amber, dashed, line width=0.75pt, fill=softamber!40, minimum width=0.72cm, minimum height=0.28cm, font=\tiny\sffamily, inner sep=1pt, anchor=north] (res) at ([yshift=-0.32cm]tap) {10k};
+  \draw[dashed, amber, line width=0.75pt] (res.south) -- ++(0,-0.16);
+  \draw[dashed, amber, line width=0.75pt] ([xshift=-0.18cm,yshift=-0.16cm]res.south) -- ++(0.36,0);
+  \draw[dashed, amber, line width=0.75pt] ([xshift=-0.11cm,yshift=-0.22cm]res.south) -- ++(0.22,0);
+  \node[font=\tiny\sffamily, color=slate, anchor=north] at ([yshift=-0.24cm]res.south) {GND};
+
+  \node[font=\scriptsize\sffamily, color=slate, align=center] at (4.4,-3.05) {
+    \textbf{Chung 5\,V song song \& GND chung} --- logic tín hiệu 3.3\,V cả hai phía (không cấp nguồn chéo 3V3)
+  };
+\end{tikzpicture}
+\caption{Sơ đồ đấu dây 5 tín hiệu sử dụng \code{spi_result_ready} thay cho \code{spi_busy}.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Chi tiết ánh xạ chân 5 dây giữa AI-Thinker ESP32-CAM và FPGA}
+\renewcommand{\arraystretch}{1.18}
+\small
+\begin{tabularx}{\textwidth}{L{3.1cm} L{2.8cm} C{1.3cm} Y}
+\toprule
+\textbf{\sffamily\color{navy}ESP32-CAM} & \textbf{\sffamily\color{navy}FPGA} & \textbf{\sffamily\color{navy}Hướng} & \textbf{\sffamily\color{navy}Ghi chú} \\
+\midrule
+\code{GPIO14} (HSPI SCK)  & \code{spi_sck}          & Ra  & \code{SPI2_HOST}, không dùng microSD \\
+\code{GPIO13} (HSPI MOSI) & \code{spi_mosi}         & Ra  & \code{SPI2_HOST} \\
+\code{GPIO12} (HSPI MISO) & \code{spi_miso}         & Vào & \code{MTDI}: không kéo bằng phần mềm kịp lúc boot; xem hộp lưu ý Mục 3.3 \\
+\code{GPIO15} (CS)        & \code{spi_cs}           & Ra  & GPIO output thủ công, idle HIGH \\
+\code{GPIO2} (Input)      & \code{spi_result_ready} & Vào & Tháo tạm 1 lần duy nhất khi nạp UART đầu; bình thường cắm cố định \\
+\code{GND} / \code{5V}    & \code{GND} / \code{5V}  & --- & Chung mass; logic 3.3\,V hai phía; không cấp nguồn chéo 3V3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Không nối \code{spi_busy}, \code{rst_n}, \code{GPIO4} (đèn flash trắng); giữ nguyên \code{GPIO16} (PSRAM) và \code{GPIO0}/\code{GPIO1}/\code{GPIO3} cho lần nạp UART đầu tiên + log serial dự phòng.
+
+\subsection{Bố cục thư mục (tự chứa, dễ xóa)}
+Toàn bộ mã nguồn nằm trong một thư mục duy nhất để xóa sạch bằng một lệnh khi test xong:
+\begin{codebox}
+\scriptsize
+\begin{verbatim}
+person_cnn_accelarator/hardware_test/esp32_cam_bench/
+|-- CMakeLists.txt
+|-- partitions_ota.csv          # nvs, otadata, phy_init, ota_0, ota_1 (4 MB)
+|-- sdkconfig.defaults          # esp32, 4MB, PSRAM, rollback, FreeRTOS 1kHz
+|-- tools/
+|   |-- gen_golden_v2.py        # sinh main/golden_v2.h (20 anh) tu v2 golden_output_mem/
+|   `-- bench.py                # CLI PC: status, test1, test2, stop, ota
+|-- main/
+|   |-- CMakeLists.txt
+|   |-- idf_component.yml       # espressif/esp32-camera
+|   |-- local_config.example.h  # mau SSID, mat khau, IP tinh tuy chon
+|   |-- local_config.h          # (.gitignore) cau hinh mang local khi build
+|   |-- cnn_proto.h             # copy tu esp32_cnn_spi/main/cnn_proto.h (giu nguyen goc)
+|   |-- golden_v2.h             # 20 anh golden v2 + expected D + expected person
+|   |-- fpga_spi.h / fpga_spi.c # driver HSPI 5 day dung spi_result_ready
+|   |-- cam_preproc.h / .c      # OV2640 QQVGA grayscale + baseline / topcut_norm
+|   |-- bench_runner.h / .c     # state machine: IDLE / TEST1 / TEST2 + ring buffer
+|   |-- http_ota_api.h / .c     # REST/binary API + POST /ota
+|   `-- app_main.c              # boot, Wi-Fi STA, rollback check, khoi dong server
+`-- host_test/
+    |-- test_proto_and_spi.c    # unit test host: chuan hoa 5 day spi_result_ready + retry
+    `-- test_bench_mock.py      # test bench.py voi mock HTTP server tren PC
+\end{verbatim}
+\end{codebox}
+
+\subsection{Phân vùng 4\,MB, cấu hình Wi-Fi và OTA + Rollback}
+
+\begin{table}[H]
+\centering
+\caption{Bảng phân vùng \code{partitions_ota.csv} (flash 4\,MB, không cần partition \code{factory})}
+\renewcommand{\arraystretch}{1.16}
+\small
+\begin{tabular}{llrr}
+\toprule
+\textbf{\sffamily\color{navy}Tên} & \textbf{\sffamily\color{navy}Loại / Subtype} & \textbf{\sffamily\color{navy}Offset} & \textbf{\sffamily\color{navy}Kích thước} \\
+\midrule
+\code{nvs}      & \code{data / nvs}    & \code{0x009000} & \code{0x006000} (24\,KB) \\
+\code{otadata}  & \code{data / ota}    & \code{0x00F000} & \code{0x002000} (8\,KB) \\
+\code{phy_init} & \code{data / phy}    & \code{0x011000} & \code{0x001000} (4\,KB) \\
+\code{ota_0}    & \code{app / ota_0}   & \code{0x020000} & \code{0x1E0000} (1.875\,MB) \\
+\code{ota_1}    & \code{app / ota_1}   & \code{0x200000} & \code{0x1E0000} (1.875\,MB) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tổng dùng tới \code{0x3E0000} ($< \code{0x400000}$), dư sức chứa Wi-Fi, \code{esp_http_server}, \code{esp32-camera} và 40\,KB ảnh golden.
+
+\textbf{Cấu hình Wi-Fi đơn giản (bỏ SoftAP provisioning):} điền \code{WIFI_SSID}, \code{WIFI_PASS} (và tùy chọn \code{STATIC_IP}, \code{GATEWAY}, \code{NETMASK}) vào \path{main/local_config.h} (đưa vào \code{.gitignore}, kèm mẫu \path{local_config.example.h}). Khi thiếu file này, build báo lỗi rõ ràng. Lúc chạy, đặt \code{WIFI_PS_NONE} để API/ảnh/OTA phản hồi ổn định, in IP ra UART0 và trả trong \path{/api/status}; tự reconnect khi mất mạng.
+
+\textbf{Luồng OTA an toàn (\code{CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y}):}
+\begin{enumerate}
+  \item PC gửi binary \code{.bin} qua \code{POST /ota} (body thô \code{application/octet-stream}, kèm tùy chọn \code{X-Image-Size} hoặc dựa vào \code{Content-Length}).
+  \item Firmware chuyển chế độ về \code{idle}, chờ nhả khóa SPI/camera, ghi chunk vào slot OTA kế tiếp qua \code{esp_ota_begin} $\to$ \code{esp_ota_write} $\to$ \code{esp_ota_end} $\to$ \code{esp_ota_set_boot_partition}, trả HTTP \code{200 {"ok":true,"rebooting":true}}, trễ $\approx 300$\,ms rồi gọi \code{esp_restart()}.
+  \item Ở lần boot đầu của slot mới (\code{ESP_OTA_IMG_PENDING_VERIFY}): khởi động theo thứ tự \textbf{NVS $\to$ Wi-Fi STA $\to$ HTTP server (\code{/api/status}, \code{/ota}) $\to$ init nhẹ SPI/camera}. Chờ \textbf{10\,s chạy ổn định} khi đã có IP và HTTP sống mới gọi \code{esp_ota_mark_app_valid_cancel_rollback()}. Nếu mất Wi-Fi quá 30\,s khi verify, chủ động gọi \code{esp_ota_mark_app_invalid_rollback_and_reboot()}.
+  \item \code{fw_ver} dùng build timestamp/hash (\code{__DATE__ " " __TIME__} hoặc \code{PROJECT_VER}) để \code{bench.py ota} xác nhận đúng bản mới đã lên.
+\end{enumerate}
+
+\subsection{Giao thức SPI 5 dây dùng \texorpdfstring{\texttt{spi\_result\_ready}}{spi\_result\_ready}}
+Dùng lại nguyên vẹn \path{cnn_proto.h} (\code{CNN_HEADER = 0xA5}, \code{cnn_crc4}, \code{cnn_crc8}, \code{cnn_build_pixel_packet}, \code{cnn_parse_readback}). Cấu hình \code{SPI2_HOST} (HSPI), Mode 0, MSB first, \textbf{2.5\,MHz}, \code{SPI_DMA_DISABLED}, \code{CS} thủ công \code{GPIO15}, \code{CS_GAP_US = 1}, \code{GUARD_US = 6}.
+
+\begin{keyinsight}[Đồng bộ rảnh (\code{prepare_idle}) --- bù cho việc không nối \code{spi_busy}]
+\begin{enumerate}
+  \item Nếu \code{PIN_RDY (GPIO2) == 1}: đang có gói cũ trong \code{T_RES} $\to$ đọc xả 48-bit (MOSI = 0) + chờ \code{GUARD_US = 6}\,\textmu s. Nếu \code{PIN_RDY} vẫn bằng \code{1} $\to$ trả lỗi \code{RDY_STUCK_HIGH}.
+  \item Riêng \textbf{lần đầu sau boot/reboot} (phòng trường hợp ESP32 reboot đúng lúc FPGA đang tính \code{T_RUN}/\code{T_DEC} $\approx 13.8$\,ms): poll \code{PIN_RDY} tối đa \textbf{25\,ms}; nếu lên \code{1} giữa chừng thì xả 48-bit + \code{GUARD_US = 6}\,\textmu s rồi kiểm tra lại \code{PIN_RDY == 0}. Nếu vẫn \code{0} suốt 25\,ms thì coi là \code{T_IDLE} (nếu chưa nạp \code{.sof}, timeout khung đầu sẽ báo rõ).
+\end{enumerate}
+\end{keyinsight}
+
+\textbf{Một lượt chạy khung (\code{fpga_run_frame}):}
+\begin{enumerate}
+  \item Gọi \code{prepare_idle()}.
+  \item Gửi header \code{0xA5} (8 SCK) + 4096 gói pixel thứ tự raster $(0,0)\to(63,63)$ (đo \code{tx_ms}).
+  \item Chờ \code{PIN_RDY == 1} với timeout \code{RESULT_TIMEOUT_MS = 50}\,ms (dư $\approx 3.6\times$ so với 13.8\,ms). Hết 50\,ms $\to$ \code{RUN_TIMEOUT}.
+  \item Đọc đúng 48 SCK trên \code{spi_cs} (one-shot), chờ \code{GUARD_US = 6}\,\textmu s, đo \code{wait_ms}.
+  \item Kiểm tra ngay \code{PIN_RDY == 0}; nếu vẫn \code{1} $\to$ \code{RDY_STUCK_HIGH}.
+  \item Parse qua \code{cnn_parse_readback(rx)}: sai CRC hoặc reserved $\to$ \code{RUN_BAD_PACKET}; \code{frame_err == 1} $\to$ \code{RUN_FRAME_ERR}; ngược lại \code{RUN_OK}.
+  \item Retry tối đa \code{MAX_FRAME_TRIES = 3} (trừ \code{RDY_STUCK_HIGH} báo ngay), nghỉ ngắn $\approx 5$\,ms rồi lặp từ \code{prepare_idle()}. Lưu cả \code{first_code} và \code{tries}.
+\end{enumerate}
+
+\subsection{Bài test 1: 20 ảnh golden v2, chu kỳ \texorpdfstring{2\,s $\pm$ 500\,ms}{2 s +/- 500 ms}}
+Script \path{tools/gen_golden_v2.py} sinh \path{main/golden_v2.h} ($20\times 2048$\,B $= 40$\,KB) từ \path{v2/person_cnn_accelarator_v2/golden_output_mem/} và tự kiểm chứng chéo với \path{webcam_opt/v2_infer.py} ngay khi sinh.
+
+\begin{table}[H]
+\centering
+\caption{Bộ 20 ảnh golden v2 mặc định (7 ảnh \code{person=1}, 13 ảnh \code{person=0}, ngưỡng $T = 12912$)}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\begin{tabularx}{\textwidth}{L{2.3cm} Y}
+\toprule
+\textbf{\sffamily\color{navy}Nhóm} & \textbf{\sffamily\color{navy}Tên ảnh và giá trị $D$ kỳ vọng (\code{person})} \\
+\midrule
+3 ảnh biên (\code{edge}) & \code{edge00_all_zero}: $4832$ (0); \code{edge01_all_max_15}: $-42816$ (0); \code{edge14_sparse_1pct_15}: $13504$ (\textbf{1}, sát trên ngưỡng $T$). \\
+6 ảnh người (\code{real_pos}) & \code{real_pos00}: $101376$ (1); \code{real_pos02}: $28288$ (1); \code{real_pos03}: $20448$ (1); \code{real_pos05}: $22592$ (1); \code{real_pos08}: $60864$ (1); \code{real_pos09}: $60768$ (1). \\
+11 ảnh ngẫu nhiên (\code{rnd}) & \code{rnd00}: $-48384$ (0); \code{rnd01}: $-43648$ (0); \code{rnd02}: $-48512$ (0); \code{rnd03}: $-28704$ (0); \code{rnd04}: $-20640$ (0); \code{rnd05}: $-48736$ (0); \code{rnd06}: $-24672$ (0); \code{rnd07}: $-25984$ (0); \code{rnd08}: $-37536$ (0); \code{rnd09}: $-38912$ (0); \code{rnd10}: $-40608$ (0). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item Mặc định chọn ảnh ngẫu nhiên (\code{esp_random() \% 20}), hỗ trợ tùy chọn \code{order=seq|rand}.
+  \item Khoảng nghỉ giữa các lần gửi ngẫu nhiên đều trong $[\code{interval_ms} - \code{jitter_ms},\; \code{interval_ms} + \code{jitter_ms}]$, mặc định $2000 \pm 500$\,ms (1500--2500\,ms).
+  \item Đối chiếu \code{RUN_OK && result == expected_D && person == expected_person}. Nếu \code{RUN_OK} nhưng lệch $D$ hoặc \code{person} $\to$ ghi \code{RUN_MISMATCH} (không retry che lỗi).
+  \item Ghi từng lượt vào ring buffer 64 bản ghi có \code{seq} tăng đơn điệu kèm \code{run_id} phiên chạy; cộng dồn thống kê \code{sent}, \code{pass}, \code{fail}, \code{retried}, \code{err_timeout}, \code{err_frame_err}, \code{err_bad_pkt}, \code{err_mismatch}, \code{err_rdy_stuck}, \code{last_err}.
+\end{itemize}
+
+\subsection{Bài test 2: Camera OV2640 trực tiếp \texorpdfstring{$\rightarrow$}{->} FPGA mỗi 2\,s}
+\begin{itemize}
+  \item Cố định cảm biến ở \textbf{\code{PIXFORMAT_GRAYSCALE}, \code{FRAMESIZE_QQVGA} ($160\times 120$, 4:3)} --- không nén/giải mã JPEG, không đổi mode cảm biến. Dùng \code{fb_count = 1} (\code{CAMERA_GRAB_LATEST}) để mỗi chu kỳ 2000\,ms lấy khung mới nhất; giữ PSRAM bật trên \code{GPIO16}.
+  \item Tiền xử lý về $64\times 64$ 4-bit (\code{cam_preproc.c}):
+    \begin{itemize}
+      \item \code{baseline}: toàn khung $160\times 120 \to$ bilinear resize $64\times 64 \to \gg 4$.
+      \item \code{topcut_norm} (mặc định): cắt 35\% đỉnh ảnh giảm chói đèn trần (theo kinh nghiệm \code{webcam_opt/}) $\to$ chuẩn hóa tương phản số nguyên nhẹ $\to$ bilinear resize $64\times 64 \to \gg 4$.
+    \end{itemize}
+  \item Đóng gói đúng mảng $64\times 64$ đã gửi FPGA (2048\,B packed, low nibble = pixel chẵn) cùng ảnh gốc $160\times 120$ (19,200\,B) vào \textbf{một snapshot buffer duy nhất} bảo vệ bằng mutex (chỉ cập nhật trọn vẹn sau khi lượt FPGA xong).
+  \item \textbf{Kiểm chứng chéo bit-exact trên PC:} \code{bench.py test2} tải snapshot nguyên tử (\code{GET /api/cam/latest}), giải nén 2048\,B rồi gọi trực tiếp \code{webcam_opt/v2_infer.py} tính \code{D_pc} và \code{person_pc}. In/lưu CSV cả \code{D_fpga}, \code{D_pc}, \code{delta = D_fpga - D_pc}:
+    \begin{itemize}
+      \item $\code{delta == 0}$: đường truyền SPI và FPGA \textbf{chính xác 100\% bit-exact} (nếu dự đoán chưa hợp mắt người thì nguyên nhân ở ánh sáng/góc camera/tiền xử lý).
+      \item $\code{delta != 0}$: lỗi ở dây SPI, CRC, timing hoặc bitstream FPGA.
+    \end{itemize}
+  \item Xuất ảnh xem trước ghép đôi (\code{raw} $160\times 120$ phóng to cạnh $64\times 64$ 4-bit phóng to kèm overlay \code{D_fpga}, \code{D_pc}, \code{person}, \code{MATCH/DIFF}) ra PNG (hoặc cửa sổ OpenCV qua \code{--show}).
+\end{itemize}
+
+\subsection{Hợp đồng HTTP API (ESP32-CAM \texorpdfstring{$\leftrightarrow$}{<->} \texorpdfstring{\texttt{bench.py}}{bench.py})}
+
+\begin{table}[H]
+\centering
+\caption{Các endpoint HTTP trên ESP32-CAM}
+\renewcommand{\arraystretch}{1.18}
+\small
+\begin{tabularx}{\textwidth}{L{4.25cm} Y}
+\toprule
+\textbf{\sffamily\color{navy}Method \& Path} & \textbf{\sffamily\color{navy}Mô tả} \\
+\midrule
+\code{GET /api/status} & JSON: \code{fw_ver}, \code{ota_slot}, \code{ota_state}, \code{ip}, \code{rssi}, \code{uptime_s}, \code{mode}, \code{run_id}, \code{seq_latest}, \code{cam_ok}, \code{spi_rdy_pin}, \code{stats}, \code{last_err}. \\
+\code{POST /api/mode} & JSON body: \code{{"mode":"idle"}}, \code{{"mode":"test1","interval_ms":2000,"jitter_ms":500,"order":"rand"}}, hoặc \code{{"mode":"test2","interval_ms":2000,"preproc":"topcut_norm"}}. \\
+\code{GET /api/results?since=<seq>} & JSON: \code{run_id}, \code{dropped}, \code{results:[{seq, ts_ms, kind, img_idx, img_name, exp_d, exp_person, got_d, got_person, code, first_code, tries, tx_ms, wait_ms, frame_err, crc_ok}]}. Dùng chung cho Test 1 và bản ghi tóm tắt Test 2. \\
+\code{GET /api/cam/latest} & Binary snapshot nguyên tử (\code{204} nếu chưa có khung): header 8 byte \code{"CAMB"} (4\,B) + \code{meta_len} (\code{uint32 BE}), JSON metadata (\code{seq}, \code{ts_ms}, \code{preproc}, \code{got_d}, \code{got_person}, \code{code}, \code{tries}, \code{tx_ms}, \code{wait_ms}, \code{raw_w=160}, \code{raw_h=120}, \code{raw_len=19200}, \code{packed_len=2048}), rồi 19,200\,B ảnh xám, rồi 2,048\,B ảnh $64\times 64$ 4-bit packed. \\
+\code{POST /ota} & Body nhị phân thô (\code{firmware.bin}). Dừng test đang chạy, ghi slot OTA kế tiếp, trả \code{200 {"ok":true,"rebooting":true}} rồi reboot. Lỗi $\to$ \code{400}/\code{500} JSON, không đổi boot partition. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Các lệnh CLI \code{tools/bench.py}:}
+\begin{codebox}
+\scriptsize
+\begin{verbatim}
+bench.py --host <ip> status
+bench.py --host <ip> test1 [--count N] [--duration S] [--interval-ms 2000]
+                           [--jitter-ms 500] [--order rand|seq] [--csv test1.csv]
+bench.py --host <ip> test2 [--count N] [--interval-ms 2000] [--preproc topcut_norm|baseline]
+                           [--csv test2.csv] [--save-dir out/] [--show]
+bench.py --host <ip> stop
+bench.py --host <ip> ota <path-to-bin>
+\end{verbatim}
+\end{codebox}
+
+% ========================= SECTION 6 =========================
+\section{Chiến lược kiểm thử}
+
+\begin{enumerate}
+  \item \textbf{Test trên PC (không cần board):}
+    \begin{itemize}
+      \item \code{tools/gen_golden_v2.py}: xác nhận 20/20 ảnh khớp \code{v2_infer.py} (nguồn 60/60 vector gốc đã xác nhận \code{mismatch = 0}).
+      \item \path{host_test/test_proto_and_spi.c}: kế thừa mock từ \path{esp32_cnn_spi/host_test/}; kiểm tra \code{prepare_idle} xả \code{T_RES} qua \code{spi_result_ready}, phát hiện \code{RDY_STUCK_HIGH}, retry \code{RUN_TIMEOUT}, \code{RUN_FRAME_ERR}, \code{RUN_BAD_PACKET}, và phân biệt \code{RUN_MISMATCH} với \code{RUN_OK}.
+      \item \code{host_test/test_bench_mock.py}: mock HTTP server giả lập đủ 5 endpoint để kiểm tra \code{bench.py} xuất CSV, báo \code{dropped}, giải nén 2048\,B và khớp \code{v2_infer.py} bit-exact.
+    \end{itemize}
+  \item \textbf{Checklist trên phần cứng thật:}
+    \begin{enumerate}
+      \item Nạp UART lần đầu (tháo tạm \code{GPIO2}, kéo \code{GPIO0} xuống GND), kiểm tra serial in IP và \code{ota_0}.
+      \item Cắm lại 5 dây cố định (gồm \code{GPIO2} $\to$ \code{spi_result_ready}), nạp \code{.sof} FPGA v2, chạy \code{bench.py status}.
+      \item Thử \code{bench.py ota} với bản đổi \code{fw_ver} (và tùy chọn 1 bản cố ý sai Wi-Fi/crash để kiểm chứng tự rollback).
+      \item Chạy \code{bench.py test1 --count 100} (2\,s $\pm$ 500\,ms): kỳ vọng \code{pass = 100, fail = 0}, cả 7 ảnh \code{person = 1} và 13 ảnh \code{person = 0} khớp tuyệt đối.
+      \item Rút tạm 1 dây (ví dụ \code{MISO} hoặc \code{CS}) khi Test 1 đang chạy $\to$ đếm lỗi tăng rõ ràng, không treo; cắm lại $\to$ tự quay lại \code{PASS}.
+      \item Chạy \code{bench.py test2 --count 20 --save-dir out/}: xác nhận \code{delta = D_fpga - D_pc == 0} ở cả 20 khung, mở ảnh ghép kiểm tra trực quan khung $160\times 120$ và $64\times 64$ 4-bit.
+    \end{enumerate}
+\end{enumerate}
+
+% ========================= SECTION 7 =========================
+\clearpage
+\section{Các chi tiết giao cho người triển khai (Left to the Builder)}
+
+\begin{itemize}
+  \item Kích thước stack, mức ưu tiên các task FreeRTOS và thiết kế mutex chia sẻ SPI/camera/snapshot.
+  \item Công thức số nguyên cụ thể cho \code{topcut_norm} trong \code{cam_preproc.c} (giữ nhẹ, tránh float nặng).
+  \item Dùng thêm \code{GPIO_INTR_POSEDGE} hay polling đơn giản khi chờ \code{spi_result_ready} (Wi-Fi bật suốt nên polling \code{esp_rom_delay_us} / \code{vTaskDelay(1)} rất gọn).
+  \item Kích thước bộ đệm đọc chunk cho \code{POST /ota} (ví dụ 4\,KB) và timeout HTTP server.
+  \item Định dạng xuất PNG ghép đôi ở \code{bench.py test2} (dùng \code{Pillow}; \code{--show} tùy chọn nếu có OpenCV/Tkinter).
+  \item Đèn LED đỏ \code{GPIO33} nháy báo trạng thái (tùy chọn nhìn nhanh không cần mở PC).
+  \item Chỉ dùng \code{local_config.h} hay kèm dự phòng NVS cho thông tin Wi-Fi.
+\end{itemize}
+
+\end{document}
