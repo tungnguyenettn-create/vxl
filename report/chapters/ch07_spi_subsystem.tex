@@ -1,0 +1,156 @@
+\chapter{Kiến trúc SPI Single-CS Tách Mô-đun và Giao thức Truyền thông}
+\label{ch:spi}
+
+Một trong những nâng cấp đáng giá nhất của \texttt{person\_cnn\_accelarator} so với các bản thử nghiệm HLS và Scala là việc \textbf{tách biệt hoàn toàn đường thu (RX) và đường phát (TX) SPI} thành hai khối RTL độc lập --- \texttt{spi\_collector\_oversample.v} và \texttt{spi\_result\_sender.v} --- nhưng vẫn \textbf{dùng chung một chân chọn chip \texttt{spi\_cs}} duy nhất ở biên ngoài của chip. Thiết kế này vừa tiết kiệm chân I/O trên bo EP4CE6E22C8 và ESP32 (bỏ hẳn chân \texttt{CS\_TX} cũ ở GPIO16), vừa cho phép kiểm thử đơn vị độc lập từng phía với hàng chục đến hơn một trăm kiểm tra mỗi khối.
+
+\section{Đặc tả gói tin ở mức bit (Mode 0, MSB First)}
+
+Mọi giao dịch SPI tuân theo chuẩn \textbf{Mode 0 (CPOL = 0, CPHA = 0)}, truyền MSB trước. Mỗi giao dịch nằm gọn trong \textbf{một khoảng \texttt{spi\_cs = 0} riêng biệt}.
+
+\subsection{Gói Header khởi tạo khung (8 bit)}
+Trước khi gửi 4,096 gói pixel, master bắt buộc gửi một byte header duy nhất \textbf{\texttt{0xA5}} (\texttt{8'b1010\_0101}) trong một khoảng CS thấp riêng lẻ (đúng 8 xung SCK). Header có ba tác dụng:
+\begin{itemize}
+  \item Bật cờ \texttt{hdr\_seen\_ff} trong \texttt{spi\_collector\_oversample} (mọi gói pixel đến trước header đều bị từ chối với mã lỗi \texttt{ERR\_PROTO}).
+  \item Phát xung \texttt{spi\_frame\_start} để xóa cờ lỗi dính \texttt{frame\_err\_ff} và đưa \texttt{rx\_buffer} về \texttt{S\_RX}.
+  \item Nếu gửi lại header \texttt{0xA5} trong lúc đang ở \texttt{T\_RX} (ví dụ sau khi mất gói cuối), hệ thống \textbf{khởi động lại khung sạch sẽ} mà không cần xung reset phần cứng.
+\end{itemize}
+
+\subsection{Gói Pixel ảnh đầu vào (32 bit)}
+Mỗi pixel $(x, y)$ với giá trị 4-bit \texttt{pix} được đóng gói vào 4 byte (32 xung SCK) kèm các bit cố định, sync nibble và mã CRC-4 (Hình~\ref{fig:spi_pkt_rx}).
+
+\begin{figure}[htbp]
+\centering
+\begin{bytefield}[bitwidth=0.98em, bitheight=2.4em]{32}
+  \bitheader{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31} \\
+  \bitbox{2}{\tiny\texttt{01}} &
+  \bitbox{4}{\tiny\texttt{pixel[3:0]}} &
+  \bitbox{2}{\tiny\texttt{10}} &
+  \bitbox{2}{\tiny\texttt{11}} &
+  \bitbox{6}{\tiny\texttt{pos\_x[5:0]}} &
+  \bitbox{2}{\tiny\texttt{00}} &
+  \bitbox{6}{\tiny\texttt{pos\_y[5:0]}} &
+  \bitbox{4}{\tiny\texttt{1010}} &
+  \bitbox{4}{\tiny\texttt{CRC-4}} \\
+  \bitbox{8}{\scriptsize Byte 0 (MSB first)} &
+  \bitbox{8}{\scriptsize Byte 1} &
+  \bitbox{8}{\scriptsize Byte 2} &
+  \bitbox{8}{\scriptsize Byte 3 (Sync + CRC-4)}
+\end{bytefield}
+\caption{Cấu trúc khung dữ liệu 32-bit gửi một pixel 4-bit từ SPI master vào \texttt{spi\_collector\_oversample} (chú ý thứ tự truyền MSB-first: \texttt{sr\_next[31:30]=01}, ..., \texttt{sr\_next[3:0]=CRC-4}).}
+\label{fig:spi_pkt_rx}
+\end{figure}
+
+Quy tắc CRC-4: đa thức $G(x) = x^4 + x + 1$ (\texttt{4'h3}), giá trị khởi tạo \texttt{CRC\_INIT = 4'hF}, tính tuần tự MSB-first trên 24 bit payload đầu (Byte 0..2). Một gói chỉ được chấp nhận (\texttt{pkt\_ok = 1}) khi \textbf{đồng thời} thỏa mãn cả 6 điều kiện: 4 cặp/cụm bit cố định (\texttt{01}, \texttt{10}, \texttt{11}, \texttt{00}), sync nibble \texttt{1010}, và CRC-4 trùng khớp.
+
+\subsection{Gói Readback kết quả (48 bit, One-Shot, CRC-8 Init \texttt{0xFF})}
+Khi \texttt{spi\_result\_ready = 1}, master kéo \texttt{spi\_cs = 0} và phát đúng \textbf{48 xung SCK} để đọc kết quả từ \texttt{spi\_miso} (Hình~\ref{fig:spi_pkt_tx}).
+
+\begin{figure}[htbp]
+\centering
+\begin{bytefield}[bitwidth=0.98em, bitheight=2.4em]{32}
+  \bitheader{0,7,8,15,16,23,24,31} \\
+  \bitbox{32}{\small\texttt{result[31:0]} $= D = \text{acc}_{fc1} - \text{acc}_{fc0}$ (signed 32-bit, big-endian)}
+\end{bytefield}
+\\[4pt]
+\begin{bytefield}[bitwidth=1.4em, bitheight=2.4em]{16}
+  \bitheader{0,1,2,7,8,15} \\
+  \bitbox{1}{\tiny\texttt{P}} &
+  \bitbox{1}{\tiny\texttt{E}} &
+  \bitbox{6}{\tiny\texttt{6'b000000} (reserved)} &
+  \bitbox{8}{\small\texttt{CRC-8} (poly \texttt{0x07}, init \texttt{0xFF})}
+\end{bytefield}
+\caption{Cấu trúc khung dữ liệu readback 48-bit (6 byte) xuất trên \texttt{spi\_miso}: 4 byte đầu là \texttt{result[31:0]}, byte 4 gồm bit \texttt{P = person}, bit \texttt{E = frame\_err} và 6 bit dự phòng bằng 0; byte 5 là mã CRC-8.}
+\label{fig:spi_pkt_tx}
+\end{figure}
+
+\begin{keyinsight}[Tại sao bắt buộc dùng CRC-8 \texttt{init = 0xFF} và đọc một lần (One-Shot)?]
+Nếu khởi tạo CRC-8 bằng \texttt{0x00}, một khung lỗi toàn số 0 (\texttt{00 00 00 00 00 00} --- có thể xảy ra khi dây \texttt{MISO} bị đứt/kéo thấp, hoặc khi master đọc lại lần thứ hai sau khi gói đã bị tiêu thụ) sẽ \textbf{vô tình vượt qua kiểm tra CRC}! Bằng cách đặt \textbf{\texttt{CRC\_INIT = 8'hFF}}, gói toàn số 0 luôn có CRC kỳ vọng khác 0 nên chắc chắn bị loại bỏ. Trong khi đó, một kết quả thật có $D = 0, \text{person} = 0, \text{frame\_err} = 0$ mang mã hợp lệ \textbf{\texttt{crc8 = 0x39}} và vẫn được chấp nhận chính xác (được kiểm chứng trực tiếp ở ca test 6 của \texttt{spi\_result\_sender}).
+\end{keyinsight}
+
+\section{Đồng bộ miền xung nhịp (CDC) và Giới hạn Tần số Oversampling}
+
+Cả \texttt{spi\_collector\_oversample.v} và \texttt{spi\_result\_sender.v} đều không dùng trực tiếp chân \texttt{spi\_sck} làm xung nhịp Flip-Flop (\textit{gated/derived clock}). Thay vào đó, toàn bộ mạch chạy trong \textbf{một miền xung nhịp duy nhất 50 MHz (\texttt{clk})} và lấy mẫu dư (\textit{oversample}) các tín hiệu bất đồng bộ \texttt{sck}, \texttt{mosi}, \texttt{cs} qua bộ đồng bộ \textbf{2 flip-flop} (\texttt{\_meta\_ff $\to$ \_sync\_ff}) cùng 1 flip-flop trễ \texttt{sck\_prev\_ff} để phát hiện cạnh lên:
+\begin{equation}
+  \texttt{sck\_rise} = \texttt{sck\_sync\_ff} \ \& \ \sim\texttt{sck\_prev\_ff}.
+\end{equation}
+
+Ưu điểm của phương pháp này là không phát sinh cây clock phụ khó đóng timing trên EP4CE6, tránh glitch trên \texttt{spi\_sck}, và cho phép công cụ STA kiểm soát sạch toàn bộ thanh ghi. Tuy nhiên, nó đặt ra các giới hạn vật lý rõ ràng:
+\begin{itemize}
+  \item \textbf{Phía RX (\texttt{spi\_collector\_oversample}):} Cần tối thiểu 2 chu kỳ \texttt{clk} ở mức thấp và 2 chu kỳ \texttt{clk} ở mức cao cho mỗi chu kỳ SCK, tức $f_{\text{SCK,RX}} \le f_{\text{clk}} / 4 = \mathbf{12.5\text{ MHz}}$ (ở 50 MHz).
+  \item \textbf{Phía TX (\texttt{spi\_result\_sender}):} Do \texttt{miso} được cập nhật sau khi phát hiện \texttt{sck\_rise} qua bộ đồng bộ 2-FF rồi xuất ra pad để master lấy mẫu ở cạnh lên SCK tiếp theo, cần tối thiểu 8 chu kỳ \texttt{clk} mỗi chu kỳ SCK: $f_{\text{SCK,TX}} \le f_{\text{clk}} / 8 = \mathbf{6.25\text{ MHz}}$ (ở 50 MHz).
+  \item \textbf{Tần số làm việc danh định (ESP32 và FT232H):} \textbf{2.5 MHz} (20 chu kỳ \texttt{clk} mỗi xung SCK), chừa biên an toàn $2.5\times$ so với giới hạn TX và $5\times$ so với giới hạn RX!
+  \item \textbf{Khoảng đệm CS:} Tối thiểu 3 chu kỳ \texttt{clk} (60 ns) ở đầu/cuối/giữa các khoảng CS thấp. Firmware ESP32 chờ \texttt{CS\_GAP\_US = 1~$\mu$s} (50 clk), FT232H lặp lệnh GPIO 6 lần.
+\end{itemize}
+
+\section{Máy trạng thái và Báo lỗi của RX Collector / TX Sender}
+
+\subsection{\texttt{spi\_collector\_oversample.v} (FSM 3 trạng thái)}
+\begin{itemize}
+  \item \texttt{S\_IDLE}: Chờ \texttt{cs\_sync\_ff == 0} thì sang \texttt{S\_RECV}.
+  \item \texttt{S\_RECV}: Dịch bit vào \texttt{sr\_ff} tại mỗi \texttt{sck\_rise}. Nếu \texttt{cs\_sync\_ff} lên cao trước bit 31 (\texttt{abort\_evt}): chỉ chấp nhận nếu đúng 8 xung (\texttt{bit\_cnt\_ff == 8}) và \texttt{sr\_ff[7:0] == 0xA5} (phát \texttt{hdr\_ok = 1} khi \texttt{accept = 1}); mọi giao dịch ngắn khác đều phát \texttt{err\_pulse}. Khi nhận đủ bit thứ 32 (\texttt{bit\_cnt\_ff == 31}), giải mã và kiểm tra gói, rồi sang \texttt{S\_DONE}.
+  \item \texttt{S\_DONE}: Chờ \texttt{cs\_sync\_ff} lên 1 để về \texttt{S\_IDLE}. Bất kỳ \texttt{sck\_rise} dư nào ở trạng thái này (\texttt{extra\_evt}) đều phát lỗi \texttt{ERR\_PROTO}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng mã lỗi và sự kiện báo cáo của \texttt{spi\_collector\_oversample.v}}
+\label{tab:spi_err_codes}
+\small
+\begin{tabular}{@{}c l p{9.2cm}@{}}
+\toprule
+\textbf{\texttt{err\_code}} & \textbf{Hằng số} & \textbf{Các tình huống kích hoạt} \\
+\midrule
+\texttt{2'b00} & \texttt{ERR\_NONE} & Không có lỗi ở chu kỳ hiện tại. \\
+\texttt{2'b01} & \texttt{ERR\_PKT} & Gói 32-bit sai trường cố định, sai sync nibble \texttt{4'b1010} hoặc sai CRC-4. \\
+\texttt{2'b10} & \texttt{ERR\_REFUSED} & Header \texttt{0xA5} hoặc gói pixel hợp lệ nhưng bị gửi khi \texttt{accept = 0} (đang tính / \texttt{T\_RES} / \texttt{T\_GAP}). \\
+\texttt{2'b11} & \texttt{ERR\_PROTO} & Giao dịch cụt không phải header \texttt{0xA5}; thừa xung SCK (\texttt{extra\_evt}); gói đến khi chưa có header (\texttt{pkt\_no\_hdr}); gói \texttt{(0,0)} đến sai vị trí hoặc \texttt{(63,63)} đến khi \texttt{pkt\_cnt != 4095}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{\texttt{spi\_result\_sender.v} (FSM 3 trạng thái, One-Shot)}
+\begin{itemize}
+  \item \texttt{S\_IDLE}: Khi \texttt{cs\_sync\_ff == 1} và \texttt{res\_pend\_ff == 1}, tính CRC-8 tổ hợp, nạp gói 48-bit vào \texttt{tx\_ff}, dựng \texttt{tx\_loaded\_ff = 1} và \texttt{result\_ready = 1}. Khi \texttt{cs\_sync\_ff == 0} và \texttt{tx\_loaded\_ff == 1}, sao chép sang \texttt{tx\_sr\_ff}, xuất bit đầu \texttt{miso <= tx\_ff[47]} và chuyển sang \texttt{S\_SHIFT}.
+  \item \texttt{S\_SHIFT}: Dịch MSB-first tại mỗi \texttt{sck\_rise}. Nếu CS lên cao sớm trước khi đủ 48 bit (ví dụ đọc dở 10 hoặc 24 xung), mạch \textbf{không tiêu thụ gói} mà quay về \texttt{S\_IDLE} giữ nguyên \texttt{result\_ready = 1} để master thử đọc lại!
+  \item \texttt{S\_DONE}: Đạt đủ 48 bit (\texttt{bit\_cnt\_ff == 47}), hạ \texttt{miso <= 0}. Khi \texttt{cs\_sync\_ff} lên 1 (\texttt{read\_complete = 1}), phát xung \texttt{read\_done = 1}, xóa \texttt{tx\_loaded\_ff}, \texttt{result\_ready}, \texttt{res\_pend\_ff} --- tiêu thụ vĩnh viễn gói kết quả.
+\end{itemize}
+
+\section{Sơ đồ Định thời Toàn chu trình (Upload -- Compute -- Readback -- Guard)}
+
+Hình~\ref{fig:spi_timing_cycle} phác họa giản đồ định thời đầy đủ cho một chu trình suy luận chuẩn qua chân \texttt{spi\_cs} dùng chung, bao gồm thời gian truyền lý thuyết ở 2.5~MHz và thời gian suy luận thực tế ở 50~MHz.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikztimingtable}[
+  timing/slope=0.05,
+  timing/xunit=1.6ex,
+  timing/yunit=2.2ex,
+  timing/name/.style={font=\sffamily\scriptsize\bfseries, color=navy}
+]
+  \texttt{tstate}     & 4D{IDLE} 2D{RX} 10D{RX (4096 pkts)} 7D{RUN} 1.5D{DEC} 5D{RES} 2.5D{GAP} 2D{IDLE} \\
+  \texttt{spi\_cs}    & 1H 2L 1H 2L 1H 2L 1H 2L 1H 2L 1H 8.5H 1H 4L 3.5H \\
+  \texttt{spi\_mosi}  & 1U 2D{0xA5} 1U 2D{P0} 1U 2D{P1} 1U 2D{...} 1U 2D{P4095} 1U 17.5U \\
+  \texttt{spi\_miso}  & 25.5L 4D{48b + CRC8} 4.5L \\
+  \texttt{spi\_busy}  & 16L 8.5H 9.5L \\
+  \texttt{result\_rdy}& 24.5L 5H 4.5L \\
+  \texttt{read\_done} & 29L 0.6H 4.4L \\
+\extracode
+  \begin{pgfonlayer}{background}
+    \vertlines[dashed, rulegray]{4,16,23,24.5,29.5,32}
+  \end{pgfonlayer}
+  \tablerules
+\end{tikztimingtable}
+\caption{Giản đồ định thời toàn chu trình trên một chân \texttt{spi\_cs} dùng chung: header \texttt{0xA5} (8 SCK), 4,096 gói pixel (mỗi gói 32 SCK, lý thuyết 52.4~ms @ 2.5~MHz), suy luận \texttt{T\_RUN} (685,304 clk = 13.7~ms @ 50~MHz), readback 48-bit một lần và khoảng bảo vệ \texttt{T\_GAP} (100 clk = 2.0~$\mu$s).}
+\label{fig:spi_timing_cycle}
+\end{figure}
+
+Tính toán ngân sách thời gian truyền ở SCK = 2.5~MHz ($T_{\text{SCK}} = 0.4~\mu\text{s}$):
+\begin{itemize}
+  \item Header \texttt{0xA5}: $8 \times 0.4 = 3.2~\mu\text{s}$.
+  \item 4,096 gói pixel (chưa tính overhead CS/driver): $4,096 \times 32 \times 0.4~\mu\text{s} = \mathbf{52.43\text{ ms}}$.
+  \item Thực tế trên ESP32-WROOM-32 (có overhead gọi hàm polling SPI + delay CS 1~$\mu$s): tổng chu kỳ gửi--tính--đọc--nghỉ đo được trên 1,000 frame là \textbf{176.0 ms/ảnh} ($\approx 5.68$ FPS thực tế gồm cả gap nghỉ 15~ms!).
+  \item Suy luận lõi trên FPGA (50 MHz): \textbf{13.71 ms}.
+  \item Đọc kết quả 48-bit: $48 \times 0.4 = 19.2~\mu\text{s}$.
+  \item Guard \texttt{T\_GAP}: $100 \times 20\text{ ns} = 2.0~\mu\text{s}$ (ESP32 chờ 5~$\mu$s, FT232H chờ 1~ms).
+\end{itemize}
+Như vậy, ở cấu hình thử nghiệm hiện tại, \textbf{băng thông truyền SPI và overhead phần mềm master mới là nút cổ chai thực sự của toàn hệ thống} (chiếm $\sim$90\% tổng độ trễ khung hình), trong khi lõi FPGA chỉ mất 13.7~ms! Đây là minh chứng rất rõ cho hiệu quả của việc tăng tốc 8 PE lane.

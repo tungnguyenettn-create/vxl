@@ -1,0 +1,249 @@
+\chapter{Kiến trúc Tổng thể \texttt{person\_cnn\_accelarator} và Phân bổ Bộ nhớ}
+\label{ch:arch}
+
+Từ các bài học rút ra ở Chương~\ref{ch:baseline}, nhóm đã thiết kế lại hoàn toàn bộ tăng tốc CNN trong thư mục \texttt{person\_cnn\_accelarator/} theo kiến trúc \textbf{FSMD v2 (Finite State Machine with Datapath)} bằng Verilog-2001/2005 thuần. Toàn bộ lõi phần cứng gồm \textbf{18 tệp RTL} trong \texttt{rtl/} với tổng cộng đúng \textbf{1,780 dòng mã} (chưa tính wrapper tổng hợp \texttt{person\_cnn\_top\_synth.v} dài 31 dòng) --- nhỏ hơn $6.2\times$ so với Verilog tự sinh của Bambu HLS và gọn gàng hơn hẳn bản phẳng 2,342 dòng của Chisel/Scala.
+
+\section{Phân rã mô-đun hóa 18 khối RTL}
+
+Thay vì nhồi mọi thứ vào một tệp duy nhất, thiết kế được tổ chức thành 5 nhóm chức năng rõ rệt: (1) giao tiếp SPI tách biệt (\texttt{spi\_collector\_oversample}, \texttt{spi\_result\_sender}, \texttt{rx\_buffer}), (2) điều khiển và lập lịch (\texttt{person\_cnn\_top}, \texttt{job\_sched}, \texttt{layer\_cfg}), (3) động cơ tính toán (\texttt{conv\_layer}, \texttt{pe\_array}, \texttt{pe\_lane}, \texttt{requant}, \texttt{pool\_unit}, \texttt{gap\_fc}), (4) bộ nhớ nhúng M9K/logic (\texttt{mem\_bank6}, \texttt{mem\_t1}, \texttt{weight\_rom}, \texttt{bn\_rom}), và (5) khối phụ trợ/kiểm thử (\texttt{requant\_pool\_top}, \texttt{addr\_gen}). Bảng~\ref{tab:rtl_sizes} (trích xuất tự động từ kho mã nguồn) thống kê kích thước từng tệp.
+
+\input{chapters/data_rtl_sizes}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=navy, rounded corners=2.5pt, fill=softbg, align=center, font=\sffamily\scriptsize, line width=0.8pt},
+  spibox/.style={box, draw=teal, fill=softteal, line width=1pt},
+  membox/.style={box, draw=amber!85!black, fill=softamber!40, line width=0.9pt},
+  pebox/.style={box, draw=navy, fill=navy!10, line width=1pt},
+  arr/.style={-{Stealth[length=2.1mm]}, line width=0.85pt, color=navy},
+  sarr/.style={-{Stealth[length=2.1mm]}, line width=0.85pt, color=teal},
+  marr/.style={{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}, line width=0.8pt, color=amber!85!black},
+  lbl/.style={font=\sffamily\tiny, color=slate}
+]
+  % Outer chip frame
+  \draw[draw=navy, line width=1.4pt, dashed, rounded corners=5pt, fill=white] (-0.3,-5.8) rectangle (14.4, 3.6);
+  \node[anchor=north west, font=\sffamily\footnotesize\bfseries, color=navy] at (-0.1, 3.48) {\texttt{person\_cnn\_top} (tích hợp trong \texttt{person\_cnn\_top\_synth} --- 10 chân I/O)};
+
+  % SPI pads on left
+  \node[spibox, minimum width=2.3cm, minimum height=1.5cm] (spirx) at (1.6, 1.55) {\textbf{spi\_collector\_}\\\textbf{oversample}\\{\tiny CRC-4, hdr \texttt{0xA5}}\\2-FF CDC};
+  \node[spibox, minimum width=2.3cm, minimum height=1.5cm] (spitx) at (1.6, -2.1) {\textbf{spi\_result\_}\\\textbf{sender}\\{\tiny 48b one-shot}\\CRC-8 \texttt{0xFF}};
+
+  % RX buffer
+  \node[box, minimum width=2.0cm, minimum height=1.4cm] (rxbuf) at (4.5, 1.55) {\textbf{rx\_buffer}\\{\tiny FSM 7 trạng thái}\\RMW + cache};
+
+  % Top FSM
+  \node[box, draw=navy, fill=navy!8, minimum width=2.4cm, minimum height=1.3cm] (topfsm) at (4.5, -0.35) {\textbf{Top FSM}\\{\tiny \texttt{T\_IDLE..T\_GAP}}\\CS routing\\guard 100 clk};
+
+  % Scheduler + layer_cfg
+  \node[box, minimum width=2.2cm, minimum height=1.3cm] (sched) at (4.5, -3.95) {\textbf{job\_sched}\\{\tiny 136 jobs}\\2-phase fuse};
+  \node[box, minimum width=1.6cm, minimum height=0.9cm] (lcfg) at (4.5, -5.2) {\textbf{layer\_cfg}\\{\tiny L0..L4 const}};
+
+  % Conv engine
+  \draw[draw=navy, fill=softbg, rounded corners=3pt, line width=1.1pt] (6.45, -2.8) rectangle (11.2, 2.5);
+  \node[anchor=north, font=\sffamily\scriptsize\bfseries, color=navy] at (8.82, 2.4) {\texttt{conv\_layer} (Row Engine)};
+  \node[pebox, minimum width=2.0cm, minimum height=1.1cm] (pe) at (7.8, 1.2) {\textbf{pe\_array}\\{\tiny 8$\times$ \texttt{pe\_lane}}\\acc 24b wrap};
+  \node[membox, minimum width=1.8cm, minimum height=0.95cm] (wrom) at (10.1, 1.2) {\textbf{weight\_rom}\\{\tiny $2048+512$}\\10 M9K};
+  \node[pebox, minimum width=2.0cm, minimum height=0.95cm] (rq) at (7.8, -0.25) {\textbf{requant} (shared)\\{\tiny 4 DSP9 = 2$\times$18}\\41b clamp};
+  \node[membox, minimum width=1.8cm, minimum height=0.95cm] (bn) at (10.1, -0.25) {\textbf{bn\_rom}\\{\tiny \texttt{ramstyle=logic}}\\107 kênh};
+  \node[box, minimum width=2.0cm, minimum height=0.9cm] (pool) at (7.8, -1.65) {\textbf{pool + hold}\\{\tiny Max $2\times 2$}\\in DRAIN};
+  \node[box, minimum width=1.8cm, minimum height=0.9cm] (sreg) at (10.1, -1.65) {\textbf{S[0:28]}\\{\tiny 29$\times$16b}\\GAP regs};
+
+  % GAP FC
+  \node[pebox, minimum width=2.2cm, minimum height=1.3cm] (fc) at (8.8, -4.2) {\textbf{gap\_fc}\\{\tiny FC shift-add}\\$D > 2688$};
+
+  % Memories on right
+  \node[membox, minimum width=2.0cm, minimum height=0.95cm] (b0) at (13.0, 1.75) {\textbf{mem\_bank6} \texttt{u\_b0}\\{\tiny $1024\times 9$ (1 M9K)}};
+  \node[membox, minimum width=2.0cm, minimum height=0.95cm] (b1) at (13.0, 0.55) {\textbf{mem\_bank6} \texttt{u\_b1}\\{\tiny $1024\times 9$ (1 M9K)}};
+  \node[membox, minimum width=2.0cm, minimum height=0.95cm] (b2) at (13.0, -0.65) {\textbf{mem\_bank6} \texttt{u\_b2}\\{\tiny $1024\times 9$ (1 M9K)}};
+  \node[membox, minimum width=2.0cm, minimum height=1.05cm] (t1) at (13.0, -2.0) {\textbf{mem\_t1} \texttt{u\_t1}\\{\tiny $4096\times 6$ (3 M9K)}};
+
+  % External pins
+  \draw[sarr] (-1.3, 1.9) node[left, lbl] {\texttt{spi\_sck/mosi}} -- (spirx.west |- 0,1.9);
+  \draw[sarr] (-1.3, 1.2) node[left, lbl] {\texttt{spi\_cs}} -- (0.0, 1.2) |- (spirx.west |- 0,1.2);
+  \draw[sarr] (0.0, 1.2) |- (topfsm.west);
+  \draw[sarr] (spitx.west |- 0,-2.1) -- (-1.3, -2.1) node[left, lbl] {\texttt{spi\_miso/ready}};
+  \draw[sarr] (topfsm.south west) -- ++(-0.5,0) |- node[pos=0.3, left, lbl] {\texttt{tx\_cs}} (spitx.north east);
+  \draw[sarr] (topfsm.north west) -- ++(-0.3,0) |- node[pos=0.6, right, lbl] {\texttt{rx\_cs}} (spirx.south east);
+
+  % Internal arrows
+  \draw[arr] (spirx) -- node[above, lbl] {pixel,x,y} (rxbuf);
+  \draw[arr] (spirx.south east) -- (topfsm.north west);
+  \draw[arr] (rxbuf) -- (topfsm);
+  \draw[arr] (topfsm.east) -- (6.45, -0.35);
+  \draw[arr] (rxbuf.north) -- ++(0,0.45) -| node[pos=0.25, above, lbl] {RMW bank0/1} (b0.north);
+  \draw[arr] (topfsm.south) -- (sched.north);
+  \draw[arr] (lcfg) -- (sched);
+  \draw[arr] (sched.east) -| (7.2, -2.8);
+  \draw[arr] (sched.east) -- ++(0.9,0) |- (fc.west);
+  \draw[arr] (sreg.south) -- ++(0,-0.4) -| (fc.north east);
+  \draw[arr] (fc.west) -| (2.9, -2.4) -- (spitx.east |- 0,-2.4);
+
+  % Conv internal
+  \draw[arr] (wrom) -- (pe);
+  \draw[arr] (pe) -- (rq);
+  \draw[arr] (bn) -- (rq);
+  \draw[arr] (rq) -- (pool);
+  \draw[arr] (pool) -- (sreg);
+
+  % Memories connections
+  \draw[marr] (11.2, 1.75) -- (b0.west);
+  \draw[marr] (11.2, 0.55) -- (b1.west);
+  \draw[marr] (11.2, -0.65) -- (b2.west);
+  \draw[marr] (11.2, -2.0) -- (t1.west);
+
+  % Debug taps note
+  \node[box, draw=slate, fill=white, dashed, align=center, minimum width=3.4cm, minimum height=0.8cm] at (12.4, -4.35) {\tiny Debug taps (\texttt{dbg\_acc\_*}, \texttt{dbg\_q\_*}, \texttt{dbg\_D})\\Tied off trong \texttt{person\_cnn\_top\_synth}};
+\end{tikzpicture}
+\caption{Sơ đồ khối kiến trúc tổng thể \texttt{person\_cnn\_top} với 18 tệp RTL mô-đun hóa, tách riêng đường SPI RX/TX và chia sẻ bộ nhớ M9K hai pha.}
+\label{fig:top_arch}
+\end{figure}
+
+Sự phân rã này mang lại ba lợi ích kỹ thuật tức thì:
+\begin{enumerate}
+  \item \textbf{Cô lập hoàn toàn lỗi theo miền chức năng:} Lỗi giao thức SPI hay CDC không bao giờ lẫn với lỗi số học tích chập; lỗi đóng gói ảnh ở \texttt{rx\_buffer} được bắt ngay ở mức 0 trước khi chạy cả mạng.
+  \item \textbf{Kiểm chứng tiệm cận Functional Coverage:} Từng khối (\texttt{pe\_lane}, \texttt{requant}, \texttt{pool\_unit}, \texttt{rx\_buffer}, \texttt{spi\_collector\_oversample}, \texttt{spi\_result\_sender}) đều có testbench riêng với hàng chục đến hàng trăm nghìn vector kiểm tra.
+  \item \textbf{Dễ dàng tối ưu Quartus:} Gắn thuộc tính \texttt{(* ramstyle = "M9K" *)} hoặc \texttt{(* ramstyle = "logic" *)} cục bộ ngay trong từng module bộ nhớ mà không ảnh hưởng các khối khác.
+\end{enumerate}
+
+\section{Chiến lược Fuse theo hàng và Tái sử dụng Bộ nhớ Hai pha}
+
+Trên EP4CE6E22C8N chỉ có \textbf{30 khối M9K}. Nếu lưu toàn bộ feature map theo kiểu ping-pong như Bambu HLS/Chisel, ta sẽ tiêu tốn 10--12 M9K riêng cho activation cộng thêm 10 M9K cho ROM trọng số, rất khó đảm bảo biên an toàn $< 60\%$ ($\le 17$ M9K). Giải pháp đột phá của \texttt{person\_cnn\_accelarator} là kết hợp \textbf{tính toán fuse theo hàng} (\textit{row-based layer fusion}) và \textbf{tái sử dụng bộ nhớ qua hai pha} (\textit{two-phase memory aliasing}).
+
+Bốn khối RAM kích hoạt được phân bổ như sau (Hình~\ref{fig:mem_map}):
+\begin{itemize}
+  \item \textbf{Ba ngân hàng \texttt{mem\_bank6} (\texttt{u\_b0}, \texttt{u\_b1}, \texttt{u\_b2}):} Mỗi khối cấu hình $1024\times 9$-bit (1 M9K). Lưu ý ở \texttt{u\_b2}, Quartus tự tối ưu bỏ 3 bit cao không dùng nên báo 6,144 bit thực (1 M9K); \texttt{u\_b0} và \texttt{u\_b1} dùng 8 bit thấp (đóng gói 2 pixel 4-bit mỗi từ trong pha 1, và 1 activation 6-bit mỗi từ trong pha 2).
+  \item \textbf{Một bộ nhớ trung gian \texttt{mem\_t1} (\texttt{u\_t1}):} Cấu hình $4096\times 6$-bit (3 M9K, 24,576 bit) chuyên chứa kết quả sau pool của tầng L1 ($16\times 16\times 16 = 4,096$ phần tử).
+  \item \textbf{Tầng L4 không cần RAM đầu ra:} Kết quả L4 ($29\times 8\times 8$) được cộng dồn trực tiếp vào 29 thanh ghi \texttt{S[0:28]} (16-bit) ngay trong \texttt{conv\_layer.v}.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  mem/.style={draw=navy, rounded corners=2pt, minimum width=2.8cm, minimum height=1.25cm, align=center, font=\sffamily\scriptsize},
+  p1/.style={mem, fill=softteal, draw=teal},
+  p2/.style={mem, fill=softamber!45, draw=amber!85!black},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, color=navy}
+]
+  % Column titles
+  \node[font=\sffamily\small\bfseries, color=navy] at (0, 2.5) {Ngân hàng M9K};
+  \node[font=\sffamily\small\bfseries, color=teal] at (3.9, 2.5) {Pha RX \& Pha 1 (L0 + L1)};
+  \node[font=\sffamily\small\bfseries, color=amber!80!black] at (8.5, 2.5) {Pha 2 (L2 + L3 + L4)};
+  \node[font=\sffamily\small\bfseries, color=slate] at (12.6, 2.5) {Dung lượng thực};
+
+  % Row b0
+  \node[mem, fill=softbg] at (0, 1.4) {\textbf{\texttt{u\_b0}} (\texttt{mem\_bank6})};
+  \node[p1, text width=3.5cm] at (3.9, 1.4) {Ảnh 4-bit đóng gói\\nửa trên: pixel $0..2047$\\{\tiny 2 pixel/từ, $1024\times 8$b}};
+  \node[p2, text width=3.5cm] at (8.5, 1.4) {Ring 4 hàng \textbf{L2}\\địa chỉ logic $0..1023$\\{\tiny $4\times 23\times 16 = 1,472$ từ}};
+  \node[font=\sffamily\scriptsize, color=navy, align=center] at (12.6, 1.4) {1 M9K\\(8,192 b)};
+
+  % Row b1
+  \node[mem, fill=softbg] at (0, -0.05) {\textbf{\texttt{u\_b1}} (\texttt{mem\_bank6})};
+  \node[p1, text width=3.5cm] at (3.9, -0.05) {Ảnh 4-bit đóng gói\\nửa dưới: pixel $2048..4095$\\{\tiny 2 pixel/từ, $1024\times 8$b}};
+  \node[p2, text width=3.5cm] at (8.5, -0.05) {Ring 4 hàng \textbf{L2}\\địa chỉ logic $1024..1471$\\{\tiny (cùng chung địa chỉ bit 10)}};
+  \node[font=\sffamily\scriptsize, color=navy, align=center] at (12.6, -0.05) {1 M9K\\(8,192 b)};
+
+  % Row b2
+  \node[mem, fill=softbg] at (0, -1.5) {\textbf{\texttt{u\_b2}} (\texttt{mem\_bank6})};
+  \node[p1, text width=3.5cm] at (3.9, -1.5) {Ring 4 hàng \textbf{out\_L0}\\$4\times 8\times 32 = 1,024$ từ\\{\tiny đầu vào cho tầng L1}};
+  \node[p2, text width=3.5cm] at (8.5, -1.5) {Ring 4 hàng \textbf{out\_L3}\\$4\times 31\times 8 = 992$ từ\\{\tiny đầu vào cho tầng L4}};
+  \node[font=\sffamily\scriptsize, color=navy, align=center] at (12.6, -1.5) {1 M9K\\(6,144 b)};
+
+  % Row t1
+  \node[mem, fill=softbg] at (0, -2.95) {\textbf{\texttt{u\_t1}} (\texttt{mem\_t1})};
+  \node[p1, text width=3.5cm] at (3.9, -2.95) {\textbf{Ghi} \texttt{T1 = out\_L1}\\$16\times 16\times 16 = 4,096$ từ\\{\tiny tích lũy dần qua 16 cặp hàng}};
+  \node[p2, text width=3.5cm] at (8.5, -2.95) {\textbf{Đọc} \texttt{T1 = out\_L1}\\đầu vào cho tầng L2\\{\tiny giữ nguyên không ghi đè}};
+  \node[font=\sffamily\scriptsize, color=navy, align=center] at (12.6, -2.95) {3 M9K\\(24,576 b)};
+
+  % Summary bar
+  \draw[draw=teal, fill=softteal!60, rounded corners=2pt] (-1.4,-4.2) rectangle (14.0, -3.75);
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] at (6.3, -3.98) {Tổng RAM kích hoạt = 6 M9K (47,104 bits) \;+\; \texttt{weight\_rom} tách 2048+512 = 10 M9K (81,920 bits) \;=\; \textbf{16 / 30 M9K (53\%, 129,024 bits)}};
+\end{tikzpicture}
+\caption{Bản đồ tái sử dụng bộ nhớ hai pha (Two-Phase Memory Aliasing) của \texttt{person\_cnn\_accelarator} thực tế theo Quartus Fitter RAM Summary.}
+\label{fig:mem_map}
+\end{figure}
+
+Nhờ thiết kế khéo léo này, tại bất kỳ thời điểm nào không xảy ra xung đột đọc--ghi:
+\begin{itemize}
+  \item Trong Pha 1: L0 đọc ảnh từ \texttt{u\_b0/u\_b1} và ghi ring 4 hàng vào \texttt{u\_b2}; ngay khi đủ hàng L0 cần thiết, L1 đọc từ \texttt{u\_b2} và ghi \texttt{T1} vào \texttt{u\_t1}.
+  \item Khi Pha 1 kết thúc toàn bộ 16 hàng pooled của L1, ảnh gốc trong \texttt{u\_b0/u\_b1} và ring L0 trong \texttt{u\_b2} không còn cần thiết nữa!
+  \item Trong Pha 2: \texttt{u\_b0/u\_b1} lập tức được tái sử dụng làm ring 4 hàng L2 ($4\times 23\times 16 = 1,472 \le 2,048$ từ), và \texttt{u\_b2} được tái sử dụng làm ring 4 hàng L3 ($4\times 31\times 8 = 992 \le 1,024$ từ). L2 đọc từ \texttt{u\_t1}, ghi vào \texttt{u\_b0/u\_b1}; L3 đọc từ \texttt{u\_b0/u\_b1}, ghi vào \texttt{u\_b2}; L4 đọc từ \texttt{u\_b2} và cộng thẳng vào thanh ghi \texttt{S[0:28]}.
+\end{itemize}
+
+\begin{engnote}[Tối ưu hóa \texttt{weight\_rom} tách đôi 2048 + 512 từ]
+Số từ trọng số đóng gói 8-lane (32-bit mỗi từ) của toàn bộ 5 tầng là:
+\begin{equation}
+  N_w = \sum_{i=0}^{4} g_i \cdot C_{\text{in},i} \cdot 9 = 1\cdot 1\cdot 9 + 2\cdot 8\cdot 9 + 3\cdot 16\cdot 9 + 4\cdot 23\cdot 9 + 4\cdot 31\cdot 9 = 9 + 144 + 432 + 828 + 1,116 = \mathbf{2,529\text{ từ}}.
+\end{equation}
+Nếu khai báo một mảng duy nhất \texttt{reg [31:0] mem [0:4095]}, Quartus sẽ cấp phát tới \textbf{16 khối M9K}! Nhờ tập lệnh \texttt{scripts/pack\_rom.py} tách mảng thành \texttt{lo\_mem[0:2047]} (2,048 từ $\Rightarrow$ \textbf{8 M9K}) và \texttt{hi\_mem[0:511]} (481 từ đệm lên 512 $\Rightarrow$ \textbf{2 M9K}), tổng dung lượng ROM giảm xuống đúng \textbf{10 M9K}, tiết kiệm trọn vẹn 6 M9K! Các bảng nhỏ \texttt{bn\_rom} ($107\times 46$ bit) và \texttt{fcw} ($58\times 4$ bit) đều gắn thuộc tính \texttt{(* ramstyle = "logic" *)} nên tiêu tốn \textbf{0 M9K}.
+\end{engnote}
+
+Bảng~\ref{tab:rom_map} liệt kê địa chỉ cơ sở chính xác của từng tầng trong \texttt{weight\_rom.v} (khớp giữa \texttt{scripts/pack\_rom.py} và hằng số \texttt{layer\_base} trong \texttt{conv\_layer.v}).
+
+\begin{table}[htbp]
+\centering
+\caption{Bản đồ địa chỉ \texttt{weight\_rom} đóng gói 32-bit (8 mã trọng số 4-bit / từ)}
+\label{tab:rom_map}
+\small
+\begin{tabular}{@{}c c c c r r r l@{}}
+\toprule
+\textbf{Tầng} & $C_{\text{in}}$ & $C_{\text{out}}$ & \textbf{Số nhóm $g$} & \textbf{Địa chỉ đầu} & \textbf{Số từ} & \textbf{Địa chỉ cuối} & \textbf{Ngân hàng M9K} \\
+\midrule
+L0 & 1 & 8 & 1 & 0 & 9 & 8 & \texttt{lo\_mem} (0..2047) \\
+L1 & 8 & 16 & 2 & 9 & 144 & 152 & \texttt{lo\_mem} (0..2047) \\
+L2 & 16 & 23 & 3 & 153 & 432 & 584 & \texttt{lo\_mem} (0..2047) \\
+L3 & 23 & 31 & 4 & 585 & 828 & 1,412 & \texttt{lo\_mem} (0..2047) \\
+L4 & 31 & 29 & 4 & 1,413 & 1,116 & 2,528 & Vượt biên 2048 $\to$ \texttt{hi\_mem} \\
+\midrule
+\textbf{Tổng} & --- & 107 & 14 & --- & \textbf{2,529} & --- & \textbf{8 + 2 = 10 M9K} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Máy trạng thái Top-Level (\texttt{person\_cnn\_top.v})}
+
+Khối \texttt{person\_cnn\_top.v} (292 dòng) đóng vai trò điều phối toàn cục giữa giao tiếp SPI đơn CS, bộ đệm nhận ảnh \texttt{rx\_buffer}, bộ lập lịch \texttt{job\_sched}, động cơ tích chập \texttt{conv\_layer} và khối \texttt{gap\_fc}. FSM cấp cao gồm đúng \textbf{6 trạng thái} (Hình~\ref{fig:top_fsm}):
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=navy, fill=softbg, rounded corners=4pt, minimum width=1.95cm, minimum height=1.15cm, align=center, font=\sffamily\footnotesize\bfseries, line width=1pt},
+  sthl/.style={st, draw=teal, fill=softteal},
+  stgap/.style={st, draw=amber!85!black, fill=softamber!45},
+  arr/.style={-{Stealth[length=2.4mm]}, line width=1pt, color=navy},
+  lbl/.style={font=\sffamily\tiny, color=slate, align=center}
+]
+  \node[st] (idle) at (0,0) {\texttt{T\_IDLE}\\{\tiny \texttt{3'd0}}};
+  \node[sthl] (rx) at (2.8,0) {\texttt{T\_RX}\\{\tiny \texttt{3'd1}}};
+  \node[st] (run) at (5.6,0) {\texttt{T\_RUN}\\{\tiny \texttt{3'd2}}};
+  \node[st] (dec) at (8.4,0) {\texttt{T\_DEC}\\{\tiny \texttt{3'd3}}};
+  \node[sthl] (res) at (11.2,0) {\texttt{T\_RES}\\{\tiny \texttt{3'd4}}};
+  \node[stgap] (gap) at (11.2,-2.35) {\texttt{T\_GAP}\\{\tiny \texttt{3'd5}}};
+
+  \draw[arr] (idle) -- node[above, lbl] {\texttt{spi\_hdr\_ok}} (rx);
+  \draw[arr] (rx) edge[loop above] node[above, lbl] {\texttt{spi\_hdr\_ok}\\(restart)} (rx);
+  \draw[arr] (rx) -- node[above, lbl] {\texttt{frame\_ready}} (run);
+  \draw[arr] (run) -- node[above, lbl] {\texttt{all\_done}} (dec);
+  \draw[arr] (dec) -- node[above, lbl] {1 clk\\chốt \texttt{people}} (res);
+  \draw[arr] (res) -- node[right, lbl] {\texttt{spi\_read\_done}} (gap);
+  \draw[arr] (gap) -| node[pos=0.25, below, lbl] {\texttt{gap\_cnt == 99} (100 clk = 2 $\mu$s @ 50 MHz; từ chối mọi SPI)} (idle);
+
+  % Annotations
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, teal, line width=0.9pt] (-0.9,-0.8) -- (3.7,-0.8)
+    node[midway, below=6pt, font=\sffamily\tiny\bfseries, color=teal] {\texttt{img\_phase = 1}: \texttt{rx\_cs = spi\_cs}, \texttt{tx\_cs = 1}};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, navy, line width=0.9pt] (4.7,-0.8) -- (9.3,-0.8)
+    node[midway, below=6pt, font=\sffamily\tiny\bfseries, color=navy] {\texttt{busy = 1} (\texttt{spi\_busy} reg 1 clk)};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, amber!85!black, line width=0.9pt] (10.3,0.75) -- (12.1,0.75)
+    node[midway, above=6pt, font=\sffamily\tiny\bfseries, color=amber!85!black] {\texttt{tx\_cs = spi\_cs}};
+\end{tikzpicture}
+\caption{Máy trạng thái 6 trạng thái của \texttt{person\_cnn\_top.v} và cơ chế định tuyến chân \texttt{spi\_cs} dùng chung.}
+\label{fig:top_fsm}
+\end{figure}
+
+Các cơ chế bảo vệ then chốt ngay ở top-level bao gồm:
+\begin{itemize}
+  \item \textbf{Định tuyến Chip-Select an toàn (\texttt{rx\_cs}, \texttt{tx\_cs}):} Trong \texttt{T\_IDLE} và \texttt{T\_RX} (\texttt{img\_phase = 1}), \texttt{rx\_cs = spi\_cs} và \texttt{tx\_cs = 1}; trong \texttt{T\_RES}, \texttt{tx\_cs = spi\_cs} và \texttt{rx\_cs = 1}; trong \texttt{T\_RUN}, \texttt{T\_DEC} và \texttt{T\_GAP}, cả hai đường đều bị khóa cao (\texttt{1'b1}), đảm bảo gói nhiễu hay xung SPI trong lúc đang tính toán hoàn toàn không thể làm hỏng bộ nhớ hoặc kết quả.
+  \item \textbf{Cờ lỗi dính theo khung (\texttt{frame\_err\_ff}):} Bị xóa khi có \texttt{spi\_frame\_start = spi\_hdr\_ok \&\& spi\_accept}, và bị bật lên \texttt{1} nếu có bất kỳ \texttt{spi\_err\_pulse} nào xảy ra trong \texttt{img\_phase}. Giá trị này được đóng gói thẳng vào gói readback 48-bit gửi về master.
+  \item \textbf{Khoảng bảo vệ \texttt{T\_GAP} (100 chu kỳ):} Sau khi hoàn tất đọc một lần (\texttt{spi\_read\_done}), hệ thống khóa mọi giao dịch SPI trong 100 chu kỳ (\texttt{gap\_cnt = 0..99}, tương đương $2.0~\mu\text{s}$ ở 50~MHz) để triệt tiêu hoàn toàn nguy cơ header của khung tiếp theo bị nhận nhầm từ phần dư xung CS của giao dịch đọc vừa kết thúc.
+  \item \textbf{Tín hiệu \texttt{spi\_busy} đã đăng ký:} Đưa ra ngoài chân FPGA qua flip-flop thay vì tổ hợp trực tiếp nhằm tránh glitch cho ngắt/polling của ESP32 và FT232H.
+\end{itemize}

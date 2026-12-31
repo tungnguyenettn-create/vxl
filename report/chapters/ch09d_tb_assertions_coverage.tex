@@ -1,0 +1,808 @@
+\chapter[Danh mục assertion và ma trận bao phủ RTL--TB]{Danh mục Assertion, Hàm Trợ giúp và Ma trận Bao phủ Chéo RTL -- Testbench}
+\label{ch:tb_assertions}
+
+Chương này trích xuất tự động từ mã nguồn thực tế \textbf{mọi hàm/task trợ giúp và mọi thông điệp kiểm tra (assertion/check)} của 29 tệp testbench/harness quan trọng nhất (gồm cả C++ Verilator, SystemVerilog và ESP32 PC host test), kèm theo \textbf{ma trận bao phủ chéo 19 module RTL $\times$ 8 nhóm testbench}.
+
+\section{Ma trận bao phủ chéo RTL Module $\leftrightarrow$ Testbench}
+Bảng~\ref{tab:cross_cov_matrix} cho biết chính xác từng module RTL đang được kiểm chứng trực tiếp (\textbf{D}), gián tiếp (\textbf{I}), hay chưa có kiểm chứng (\textbf{--}).
+
+\begin{table}[htbp]
+\centering
+\caption{Ma trận bao phủ chéo giữa 19 module RTL và các nhóm testbench}
+\label{tab:cross_cov_matrix}
+\scriptsize
+\begin{tabular}{@{}l c c c c c c c c@{}}
+\toprule
+\textbf{Module RTL} & \textbf{PE/RQ} & \textbf{RX} & \textbf{SPI RX} & \textbf{SPI TX} & \textbf{Layer/Ph} & \textbf{Top/Reg} & \textbf{SPI E2E} & \textbf{Smoke} \\
+\midrule
+person\_cnn\_top & -- & -- & -- & -- & D & D & D & I \\
+person\_cnn\_top\_synth & -- & -- & -- & -- & -- & -- & -- & D \\
+spi\_collector\_oversample & -- & -- & D & -- & I & I & I & I \\
+spi\_result\_sender & -- & -- & -- & D & -- & I & I & I \\
+rx\_buffer & -- & D & -- & -- & I & I & I & I \\
+conv\_layer & -- & -- & -- & -- & I & I & I & I \\
+pe\_array & -- & -- & -- & -- & I & I & I & I \\
+pe\_lane & D & -- & -- & -- & I & I & I & I \\
+requant & D & -- & -- & -- & I & I & I & I \\
+pool\_unit & D & -- & -- & -- & I & I & I & I \\
+requant\_pool\_top & D & -- & -- & -- & -- & -- & -- & -- \\
+job\_sched & -- & -- & -- & -- & I & I & I & I \\
+gap\_fc & -- & -- & -- & -- & I & I & I & I \\
+layer\_cfg & -- & -- & -- & -- & I & I & I & I \\
+mem\_bank6 & -- & -- & -- & -- & I & I & I & I \\
+mem\_t1 & -- & -- & -- & -- & I & I & I & I \\
+weight\_rom & -- & -- & -- & -- & I & I & I & I \\
+bn\_rom & -- & -- & -- & -- & I & I & I & I \\
+addr\_gen & -- & -- & -- & -- & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}{\footnotesize Ký hiệu: \textbf{D} = Direct (kiểm thử trực tiếp DUT); \textbf{I} = Indirect (kiểm thử thông qua module cấp trên); \textbf{--} = Không tham gia.}
+\end{table}
+
+\section{Danh mục chi tiết hàm trợ giúp và assertion trên từng tệp testbench}
+\subsection{\texttt{tb\_common.h} --- Khung C++ dùng chung (115 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_common.h}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L26: static int64\_t sext(uint64\_t v, int bits) \{}
+  \item \texttt{L27: uint64\_t m = (1ULL << bits) - 1;}
+  \item \texttt{L46: int acc\_hits = 0, q\_hits = 0;}
+  \item \texttt{L49: static int g\_fail = 0;}
+  \item \texttt{L51: static bool report\_mismatch(const char* what, int layer, int c, int y, int x,}
+  \item \texttt{L52: int64\_t exp, int64\_t got, long long cyc) \{}
+  \item \texttt{L60: static void load\_layer\_golden(LayerCheck lc[5], const std::string\& name) \{}
+  \item \texttt{L80: static void sample\_taps(T* d, long long cyc, LayerCheck lc[5]) \{}
+  \item \texttt{L82: int L = d->dbg\_acc\_layer;}
+  \item \texttt{L83: int cbase = d->dbg\_acc\_cbase;}
+  \item \texttt{L84: int y = d->dbg\_acc\_y, x = d->dbg\_acc\_x;}
+  \item \texttt{L85: int64\_t vals[8] = \{ sext(d->dbg\_acc\_d0,24), sext(d->dbg\_acc\_d1,24),}
+  \item \texttt{L91: int c = cbase + l;}
+  \item \texttt{L99: int L = d->dbg\_q\_layer;}
+  \item \texttt{L100: int cbase = d->dbg\_q\_cbase;}
+  \item \texttt{L101: int y = d->dbg\_q\_y, x = d->dbg\_q\_x;}
+  \item \texttt{L102: int64\_t vals[8] = \{ (int64\_t)d->dbg\_q\_d0, (int64\_t)d->dbg\_q\_d1,}
+  \item \texttt{L108: int c = cbase + l;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_common.h}}\label{tab:chk_person_cnn_accelarator_tb_tb_common_h}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+53 & \texttt{MISMATCH \%s layer=\%d c=\%d y=\%d x=\%d exp=\%lld got=\%lld cycle=\%lld} \\
+\end{longtable}
+\subsection{\texttt{tb\_runner.h} --- Runner C++ qua SPI (168 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_runner.h}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L7: static void sample\_taps\_mask(T* d, long long cyc, LayerCheck lc[5], unsigned layer\_mask) \{}
+  \item \texttt{L9: int L = d->dbg\_acc\_layer;}
+  \item \texttt{L10: int cbase = d->dbg\_acc\_cbase;}
+  \item \texttt{L11: int y = d->dbg\_acc\_y, x = d->dbg\_acc\_x;}
+  \item \texttt{L12: int64\_t vals[8] = \{ sext(d->dbg\_acc\_d0,24), sext(d->dbg\_acc\_d1,24),}
+  \item \texttt{L18: int c = cbase + l;}
+  \item \texttt{L26: int L = d->dbg\_q\_layer;}
+  \item \texttt{L27: int c = d->dbg\_q\_c;}
+  \item \texttt{L28: int y = d->dbg\_q\_y, x = d->dbg\_q\_x;}
+  \item \texttt{L29: int64\_t val = d->dbg\_q\_data;}
+  \item \texttt{L45: static uint8\_t crc4\_24(uint32\_t pay24) \{}
+  \item \texttt{L46: uint8\_t c = 0x0F;}
+  \item \texttt{L48: int msb = (c >> 3) \& 1;}
+  \item \texttt{L55: static uint32\_t mk\_pkt(int pixel, int x, int y) \{}
+  \item \texttt{L56: uint32\_t b0 = (1u << 6) | ((uint32\_t)(pixel \& 0xF) << 2) | 0x2u;}
+  \item \texttt{L57: uint32\_t b1 = (3u << 6) | (uint32\_t)(x \& 0x3F);}
+  \item \texttt{L58: uint32\_t b2 = (0u << 6) | (uint32\_t)(y \& 0x3F);}
+  \item \texttt{L59: uint32\_t pay = (b0 << 16) | (b1 << 8) | b2;}
+\end{itemize}
+\subsection{\texttt{tb\_pe\_lane.cpp} --- Unit TB pe\_lane (C++) (41 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_pe\_lane.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L8: static int64\_t ref\_lane(int code, int x, int64\_t acc) \{}
+  \item \texttt{L9: int e = code \& 7, s = (code >> 3) \& 1;}
+  \item \texttt{L10: int64\_t prod = 0;}
+  \item \texttt{L13: int64\_t v = (acc + prod) \& 0xFFFFFF;}
+  \item \texttt{L18: int main(int argc, char** argv) \{}
+  \item \texttt{L21: uint32\_t s = 12345;}
+  \item \texttt{L23: int fails = 0;}
+  \item \texttt{L25: int code = rnd() \& 0xF;}
+  \item \texttt{L26: int x = (i < 50000) ? (rnd() \& 0xF) : (rnd() \& 0x3F);}
+  \item \texttt{L27: int64\_t acc = (int64\_t)(rnd() \& 0xFFFFFF);}
+  \item \texttt{L30: int64\_t got = (int64\_t)d->acc\_out;   // port is signed 24}
+  \item \texttt{L31: int64\_t exp = ref\_lane(code, x, acc);}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_pe\_lane.cpp}}\label{tab:chk_person_cnn_accelarator_tb_tb_pe_lane_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+33 & \texttt{PE MISMATCH code=\%x x=\%d acc=\%lld exp=\%lld got=\%lld} \\
+\end{longtable}
+\subsection{\texttt{tb\_requant\_pool.cpp} --- Unit TB requant/pool (C++) (81 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_requant\_pool.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L5: static int64\_t wrap41(int64\_t v) \{}
+  \item \texttt{L6: uint64\_t u = (uint64\_t)v \& ((1ULL << 41) - 1);}
+  \item \texttt{L10: static int ref\_requant(int64\_t acc, int64\_t m, int64\_t bq, int sh) \{}
+  \item \texttt{L11: int64\_t total = wrap41(acc * m + bq);}
+  \item \texttt{L13: uint64\_t bits = (uint64\_t)total \& ((1ULL << 41) - 1);}
+  \item \texttt{L14: uint64\_t ovmask = \textasciitilde{}((1ULL << (sh + 6)) - 1);}
+  \item \texttt{L19: int main(int argc, char** argv) \{}
+  \item \texttt{L22: int fails = 0;}
+  \item \texttt{L35: int sh = (L == 0) ? 19 : (L == 1) ? 21 : (L == 2) ? 22 : (L == 3) ? 22 : 23;}
+  \item \texttt{L40: int64\_t a = sext(acc[i], 24);}
+  \item \texttt{L41: int64\_t m = sext(mf[i / (D.H * D.W)], 16);}
+  \item \texttt{L42: int64\_t b = sext(bf[i / (D.H * D.W)], 30);}
+  \item \texttt{L44: int got = rq->q;}
+  \item \texttt{L45: int exp = ref\_requant(a, m, b, sh);}
+  \item \texttt{L59: int a = q[((c * D.H + y) * D.W + x)];}
+  \item \texttt{L60: int b = q[((c * D.H + y) * D.W + x + 1)];}
+  \item \texttt{L61: int cc = q[((c * D.H + y + 1) * D.W + x)];}
+  \item \texttt{L62: int dd = q[((c * D.H + y + 1) * D.W + x + 1)];}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_requant\_pool.cpp}}\label{tab:chk_person_cnn_accelarator_tb_tb_requant_pool_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+47 & \texttt{REQUANT MISMATCH L\%d idx=\%zu exp=\%d got=\%d} \\
+72 & \texttt{POOL/OUT MISMATCH L\%d idx=\%zu exp=\%llu got=\%lld} \\
+\end{longtable}
+\subsection{\texttt{tb\_rx\_proto.cpp} --- Unit TB rx\_buffer (C++) (165 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_rx\_proto.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L10: static int fails = 0;}
+  \item \texttt{L11: static uint16\_t banks[2][1024];}
+  \item \texttt{L12: static uint16\_t rd\_reg;}
+  \item \texttt{L14: static void model\_step(Vrx\_buffer* d, int pos) \{}
+  \item \texttt{L18: int we0 = d->we0, we1 = d->we1;}
+  \item \texttt{L19: int wa = d->wr\_addr;}
+  \item \texttt{L20: uint16\_t wd = d->wr\_data;}
+  \item \texttt{L21: int rb = d->rd\_bank, ra = d->rd\_addr;}
+  \item \texttt{L22: uint16\_t old = banks[rb][ra];}
+  \item \texttt{L30: static void wait\_ready(Vrx\_buffer* d, int maxc) \{}
+  \item \texttt{L34: static void idle(Vrx\_buffer* d, int n) \{}
+  \item \texttt{L39: static void reset(Vrx\_buffer* d) \{}
+  \item \texttt{L50: int gap\_every) \{}
+  \item \texttt{L52: int pos = order[i];}
+  \item \texttt{L66: static int check\_mem(const std::vector<uint8\_t>\& pix, const char* tag) \{}
+  \item \texttt{L67: int bad = 0;}
+  \item \texttt{L69: int word = a >> 1;}
+  \item \texttt{L70: uint16\_t w = banks[word >> 10][word \& 1023];}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_rx\_proto.cpp}}\label{tab:chk_person_cnn_accelarator_tb_tb_rx_proto_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+96 & \texttt{RX1: frame\_ready not set} \\
+102 & \texttt{RX2: frame\_ready not set} \\
+111 & \texttt{RX3: frame\_ready not set} \\
+124 & \texttt{RX4: frame\_ready not set} \\
+132 & \texttt{RX5: completed on last without valid} \\
+135 & \texttt{RX5: frame\_ready not set after valid last} \\
+141 & \texttt{RX6: first frame not ready} \\
+144 & \texttt{RX6: second frame not ready} \\
+156 & \texttt{RX7: ready after reset} \\
+159 & \texttt{RX7: frame\_ready not set after reset} \\
+\end{longtable}
+\subsection{\texttt{tb\_proto\_top.cpp} --- Top SPI proto (C++) (127 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_proto\_top.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L13: static void step() \{}
+  \item \texttt{L18: static void run(int n) \{ for (int i = 0; i < n; i++) step(); \}}
+  \item \texttt{L20: static uint8\_t crc4(uint32\_t pay24) \{}
+  \item \texttt{L21: uint8\_t c = 0x0F;}
+  \item \texttt{L23: int msb = (c >> 3) \& 1;}
+  \item \texttt{L29: static uint32\_t mk\_packet(int pixel, int x, int y) \{}
+  \item \texttt{L30: uint32\_t b0 = (1u << 6) | ((uint32\_t)(pixel \& 0xF) << 2) | 0x2u;}
+  \item \texttt{L31: uint32\_t b1 = (3u << 6) | (uint32\_t)(x \& 0x3F);}
+  \item \texttt{L32: uint32\_t b2 = (0u << 6) | (uint32\_t)(y \& 0x3F);}
+  \item \texttt{L33: uint32\_t pay = (b0 << 16) | (b1 << 8) | b2;}
+  \item \texttt{L37: static void spi\_send\_bits(uint64\_t w, int nbits) \{}
+  \item \texttt{L51: static void send\_image(const std::vector<uint64\_t>\& pix) \{}
+  \item \texttt{L57: static bool wait\_busy\_high(int maxc) \{}
+  \item \texttt{L61: static bool wait\_ready(int maxc) \{}
+  \item \texttt{L67: static void read\_result() \{}
+  \item \texttt{L81: static void reset\_dut() \{}
+  \item \texttt{L90: int main(int argc, char** argv) \{}
+  \item \texttt{L98: int fails = 0;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_proto\_top.cpp}}\label{tab:chk_person_cnn_accelarator_tb_tb_proto_top_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+114 & \texttt{proto: frame B never started compute} \\
+121 & \texttt{proto: people wrong} \\
+\end{longtable}
+\subsection{\texttt{tb\_layer.cpp} --- Per-layer tap check (C++) (13 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_layer.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L4: int main(int argc, char** argv) \{}
+  \item \texttt{L7: int layer = atoi(arg\_val(argc, argv, "+LAYER=", "-1").c\_str());}
+\end{itemize}
+\subsection{\texttt{tb\_phase1.cpp} --- Phase 1 fuse check (C++) (11 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_phase1.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L4: int main(int argc, char** argv) \{}
+\end{itemize}
+\subsection{\texttt{tb\_phase2.cpp} --- Phase 2 fuse check (C++) (11 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_phase2.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L4: int main(int argc, char** argv) \{}
+\end{itemize}
+\subsection{\texttt{tb\_top.cpp} --- Full-network check (C++) (12 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_top.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L4: int main(int argc, char** argv) \{}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_top.cpp}}\label{tab:chk_person_cnn_accelarator_tb_tb_top_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+10 & \texttt{FAIL: \%lld cycles >= 800000} \\
+\end{longtable}
+\subsection{\texttt{tb\_regress.cpp} --- Regression 1,946 ảnh (C++) (57 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/tb\_regress.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L5: int main(int argc, char** argv) \{}
+  \item \texttt{L8: int start = atoi(arg\_val(argc, argv, "+START=", "0").c\_str());}
+  \item \texttt{L9: int nlimit = atoi(arg\_val(argc, argv, "+N=", "0").c\_str());}
+  \item \texttt{L23: int end = (int)list.size();}
+  \item \texttt{L26: int fails = 0, tested = 0;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_regress.cpp}}\label{tab:chk_person_cnn_accelarator_tb_tb_regress_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+13 & \texttt{cannot open tb/image\_list.txt} \\
+37 & \texttt{FAIL \%s D=\%lld pred=\%d cycles=\%lld} \\
+\end{longtable}
+\subsection{\texttt{tb\_all\_golden.cpp} --- Full golden + SPI + cov (C++) (297 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/person\_cnn\_all/tb\_all\_golden.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L40: static void tick() \{ d->clk = 0; d->eval(); d->clk = 1; d->eval(); \}}
+  \item \texttt{L41: static void run(int n) \{ for (int i = 0; i < n; i++) tick(); \}}
+  \item \texttt{L58: static void reset\_dut() \{}
+  \item \texttt{L69: static void spi\_send\_frame(const std::vector<uint64\_t>\& pix);}
+  \item \texttt{L70: static bool spi\_wait\_busy\_low(int maxc);}
+  \item \texttt{L72: static bool run\_stream(const std::vector<uint64\_t>\& pix) \{}
+  \item \texttt{L78: static uint8\_t crc4(uint32\_t pay24) \{}
+  \item \texttt{L79: uint8\_t c = 0x0F;}
+  \item \texttt{L81: int msb = (c >> 3) \& 1;}
+  \item \texttt{L87: static uint8\_t crc8(uint64\_t pay40) \{}
+  \item \texttt{L88: uint8\_t c = 0xFF;}
+  \item \texttt{L90: int msb = (c >> 7) \& 1;}
+  \item \texttt{L96: static uint32\_t mk\_packet(int pixel, int x, int y) \{}
+  \item \texttt{L97: uint32\_t b0 = (1u << 6) | ((uint32\_t)(pixel \& 0xF) << 2) | 0x2u;}
+  \item \texttt{L98: uint32\_t b1 = (3u << 6) | (uint32\_t)(x \& 0x3F);}
+  \item \texttt{L99: uint32\_t b2 = (0u << 6) | (uint32\_t)(y \& 0x3F);}
+  \item \texttt{L100: uint32\_t pay = (b0 << 16) | (b1 << 8) | b2;}
+  \item \texttt{L103: static void spi\_send\_packet(uint32\_t w) \{}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_all\_golden.cpp}}\label{tab:chk_person_cnn_accelarator_tb_person_cnn_all_tb_all_golden_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+201 & \texttt{[ERROR] \%s: bad golden sizes pix=\%zu fc=\%zu} \\
+211 & \texttt{[ERROR] \%s: image\_list D=\%lld fc[31]=\%d} \\
+228 & \texttt{[ERROR] \%s: done=\%d D=\%lld/\%lld people=\%d/\%d fc0=\%lld/\%d fc1=\%lld/\%d} \\
+252 & \texttt{[ERROR] \%s: SPI end-to-end failed} \\
+\end{longtable}
+\subsection{\texttt{tb\_spi\_e2e.cpp} --- SPI E2E matrix (C++) (354 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/spi\_e2e/tb\_spi\_e2e.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L23: static int fails  = 0;}
+  \item \texttt{L24: static int checks = 0;}
+  \item \texttt{L30: static void tick() \{}
+  \item \texttt{L34: static void run(int n) \{ for (int i = 0; i < n; i++) tick(); \}}
+  \item \texttt{L51: static void check(int id, bool cond, const char* what) \{}
+  \item \texttt{L60: static uint8\_t crc4(uint32\_t pay24) \{}
+  \item \texttt{L61: uint8\_t c = 0x0F;}
+  \item \texttt{L63: int msb = (c >> 3) \& 1;}
+  \item \texttt{L71: static uint8\_t crc8(uint64\_t pay40) \{}
+  \item \texttt{L72: uint8\_t c = 0xFF;}
+  \item \texttt{L74: int msb = (c >> 7) \& 1;}
+  \item \texttt{L81: static uint32\_t mk\_packet(int pixel, int x, int y) \{}
+  \item \texttt{L82: uint32\_t b0 = (1u << 6) | ((uint32\_t)(pixel \& 0xF) << 2) | 0x2u;}
+  \item \texttt{L83: uint32\_t b1 = (3u << 6) | (uint32\_t)(x \& 0x3F);}
+  \item \texttt{L84: uint32\_t b2 = (0u << 6) | (uint32\_t)(y \& 0x3F);}
+  \item \texttt{L85: uint32\_t pay = (b0 << 16) | (b1 << 8) | b2;}
+  \item \texttt{L90: static void spi\_send\_bits(uint64\_t w, int nbits) \{}
+  \item \texttt{L104: static void spi\_send\_header(uint8\_t h) \{ spi\_send\_bits(h, 8); \}}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_spi\_e2e.cpp}}\label{tab:chk_person_cnn_accelarator_tb_spi_e2e_tb_spi_e2e_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+55 & \texttt{[ERROR] test \%d: \%s} \\
+195 & \texttt{[ERROR] result\_ready never asserted} \\
+232 & \texttt{A0: read before result was not zero} \\
+233 & \texttt{A0: all-zero readback passed CRC} \\
+240 & \texttt{A: result\_ready never asserted} \\
+241 & \texttt{A: busy still high at result} \\
+243 & \texttt{A: CRC-8 mismatch} \\
+244 & \texttt{A: result mismatch} \\
+245 & \texttt{A: person mismatch} \\
+246 & \texttt{A: frame\_err set on clean frame} \\
+249 & \texttt{A: result\_ready still set after read} \\
+252 & \texttt{A: second readback was not zero} \\
+254 & \texttt{A: result\_ready reasserted} \\
+260 & \texttt{B: top started on a bad header} \\
+261 & \texttt{B: result appeared after bad header} \\
+264 & \texttt{B: clean frame after bad header never finished} \\
+272 & \texttt{C: frame with lost first pixel never finished} \\
+274 & \texttt{C: lost first pixel did not set frame\_err} \\
+277 & \texttt{C: clean retransmit never finished} \\
+285 & \texttt{D: frame with lost middle packet never finished} \\
+287 & \texttt{D: middle loss did not set frame\_err} \\
+290 & \texttt{D: clean retransmit never finished} \\
+299 & \texttt{E: result appeared without the last packet} \\
+301 & \texttt{E: resync frame never finished} \\
+309 & \texttt{F: compute never started} \\
+312 & \texttt{F: result never appeared after burst} \\
+320 & \texttt{G: result never appeared} \\
+323 & \texttt{G: header in T\_RES cleared result\_ready} \\
+325 & \texttt{G: clean result wrong} \\
+329 & \texttt{G: frame inside the 100-clk guard was accepted} \\
+\end{longtable}
+\subsection{\texttt{tb\_spi\_result\_sender.cpp} --- Unit TB SPI TX (C++) (246 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/spi\_result\_sender/tb\_spi\_result\_sender.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L10: static int fails  = 0;}
+  \item \texttt{L11: static int checks = 0;}
+  \item \texttt{L13: static void tick() \{}
+  \item \texttt{L18: static void run(int n) \{}
+  \item \texttt{L22: static uint8\_t crc8(uint32\_t r, int p, int fe) \{}
+  \item \texttt{L23: uint64\_t v = ((uint64\_t)r << 8) | ((uint64\_t)(p \& 1) << 7) |}
+  \item \texttt{L25: uint8\_t c = 0xFF;}
+  \item \texttt{L27: int msb = (c >> 7) \& 1;}
+  \item \texttt{L34: static uint64\_t packet(uint32\_t r, int p, int fe) \{}
+  \item \texttt{L39: static void report(int id, const char* what, uint64\_t got, uint64\_t exp) \{}
+  \item \texttt{L45: static void give\_result(uint32\_t r, int p, int fe) \{}
+  \item \texttt{L56: static void pulse\_frame\_start() \{}
+  \item \texttt{L63: static uint64\_t spi\_read\_raw(int nbits, int half, uint32\_t nr = 0, int np = 0,}
+  \item \texttt{L64: int nfe = 0, bool inject = false) \{}
+  \item \texttt{L68: uint64\_t got = 0;}
+  \item \texttt{L93: static void spi\_read(uint64\_t exp, int id, int half) \{}
+  \item \texttt{L94: uint64\_t got = spi\_read\_raw(48, half);}
+  \item \texttt{L104: int main(int argc, char** argv) \{}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_spi\_result\_sender.cpp}}\label{tab:chk_person_cnn_accelarator_tb_spi_result_sender_tb_spi_result_sender_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+41 & \texttt{[ERROR] test \%d: \%s got=\%012llx exp=\%012llx} \\
+100 & \texttt{[ERROR] test \%d: result\_ready kept after complete read} \\
+124 & \texttt{[ERROR] test 1: reset ready=\%d miso=\%d} \\
+132 & \texttt{[ERROR] test 2: result\_ready not set} \\
+137 & \texttt{[ERROR] test 2: miso not 0 while CS high} \\
+151 & \texttt{[ERROR] test 4: result\_ready set after one-shot read} \\
+160 & \texttt{[ERROR] test 5: frame\_start did not clear ready} \\
+191 & \texttt{[ERROR] test 9: abort cleared result\_ready} \\
+204 & \texttt{[ERROR] test 10: ready set without a result} \\
+209 & \texttt{[ERROR] test 10: all-zero readback passed CRC} \\
+\end{longtable}
+\subsection{\texttt{smoke.cpp} --- Smoke synthesis\_ready (C++) (129 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/synth\_ready\_smoke/smoke.cpp}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L16: static void tick() \{ d->clk = 0; d->eval(); d->clk = 1; d->eval(); \}}
+  \item \texttt{L17: static void run(int n) \{ for (int i = 0; i < n; i++) tick(); \}}
+  \item \texttt{L30: static uint8\_t crc4(uint32\_t v) \{}
+  \item \texttt{L31: uint8\_t c = 0x0F;}
+  \item \texttt{L33: int m = (c >> 3) \& 1; c = (uint8\_t)((c << 1) \& 0x0F);}
+  \item \texttt{L38: static uint8\_t crc8(uint64\_t v) \{}
+  \item \texttt{L39: uint8\_t c = 0xFF;}
+  \item \texttt{L41: int m = (c >> 7) \& 1; c = (uint8\_t)((c << 1) \& 0xFF);}
+  \item \texttt{L46: static uint32\_t pkt(int p, int x, int y) \{}
+  \item \texttt{L47: uint32\_t b0 = (1u << 6) | ((uint32\_t)(p \& 0xF) << 2) | 0x2u;}
+  \item \texttt{L48: uint32\_t b1 = (3u << 6) | (uint32\_t)(x \& 0x3F);}
+  \item \texttt{L49: uint32\_t b2 = (uint32\_t)(y \& 0x3F);}
+  \item \texttt{L50: uint32\_t pay = (b0 << 16) | (b1 << 8) | b2;}
+  \item \texttt{L53: static void send\_packet(uint32\_t w) \{}
+  \item \texttt{L64: static void send\_header() \{}
+  \item \texttt{L75: int main(int argc, char** argv) \{}
+  \item \texttt{L83: int expP = (expD > 2688) ? 1 : 0;}
+  \item \texttt{L97: bool saw = false, done = false;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{smoke.cpp}}\label{tab:chk_person_cnn_accelarator_tb_synth_ready_smoke_smoke_cpp}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+90 & \texttt{[ERROR] idle state wrong} \\
+103 & \texttt{[ERROR] busy never fell} \\
+106 & \texttt{[ERROR] result\_ready never set} \\
+\end{longtable}
+\subsection{\texttt{tb\_common.svh} --- Khung SV dùng chung (101 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_common.svh}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L8: function integer L\_C(input integer L);}
+  \item \texttt{L14: function integer L\_H(input integer L);}
+  \item \texttt{L20: function integer L\_W(input integer L);}
+  \item \texttt{L23: function integer L\_OH(input integer L);}
+  \item \texttt{L26: function integer L\_OW(input integer L);}
+  \item \texttt{L29: function integer L\_POOL(input integer L);}
+  \item \texttt{L34: function integer ACC\_BASE(input integer L);}
+  \item \texttt{L43: function integer Q\_BASE(input integer L);}
+\end{itemize}
+\subsection{\texttt{tb\_runner.svh} --- Runner SV qua SPI (256 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_runner.svh}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L39: task report\_mismatch;}
+  \item \texttt{L59: task load\_layer\_golden;}
+  \item \texttt{L73: task sample\_taps\_mask;}
+  \item \texttt{L128: task tick;}
+  \item \texttt{L137: task spi\_send\_bits;}
+  \item \texttt{L158: task run\_top;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_runner.svh}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_runner_svh}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+49 & \texttt{MISMATCH \%0s layer=\%0d c=\%0d y=\%0d x=\%0d exp=\%0d got=\%0d cycle=\%0d} \\
+\end{longtable}
+\subsection{\texttt{tb\_pe\_lane.sv} --- Unit TB pe\_lane (SV) (78 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_pe\_lane.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L23: function signed [23:0] ref\_lane;}
+  \item \texttt{L45: task next\_rnd;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_pe\_lane.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_pe_lane_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+65 & \texttt{PE MISMATCH code=\%0x x=\%0d acc=\%0d exp=\%0d got=\%0d} \\
+\end{longtable}
+\subsection{\texttt{tb\_requant\_pool.sv} --- Unit TB requant/pool (SV) (139 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_requant\_pool.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L58: task load\_layer;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_requant\_pool.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_requant_pool_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+94 & \texttt{REQUANT MISMATCH L\%0d idx=\%0d exp=\%0d got=\%0d} \\
+114 & \texttt{POOL/OUT MISMATCH L\%0d idx=\%0d exp=\%0d got=\%0d} \\
+124 & \texttt{POOL/OUT MISMATCH L\%0d idx=\%0d exp=\%0d got=\%0d} \\
+\end{longtable}
+\subsection{\texttt{tb\_rx\_proto.sv} --- Unit TB rx\_buffer (SV) (253 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_rx\_proto.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L55: function integer ord\_val;}
+  \item \texttt{L64: task model\_step;}
+  \item \texttt{L85: task wait\_ready;}
+  \item \texttt{L93: task idle;}
+  \item \texttt{L102: task reset\_dut;}
+  \item \texttt{L116: task feed;}
+  \item \texttt{L139: function integer check\_mem;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_rx\_proto.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_rx_proto_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+182 & \texttt{RX1: frame\_ready not set} \\
+188 & \texttt{RX2: frame\_ready not set} \\
+194 & \texttt{RX3: frame\_ready not set} \\
+207 & \texttt{RX4: frame\_ready not set} \\
+215 & \texttt{RX5: completed on last without valid} \\
+218 & \texttt{RX5: frame\_ready not set after valid last} \\
+224 & \texttt{RX6: first frame not ready} \\
+227 & \texttt{RX6: second frame not ready} \\
+239 & \texttt{RX7: ready after reset} \\
+242 & \texttt{RX7: frame\_ready not set after reset} \\
+\end{longtable}
+\subsection{\texttt{tb\_proto\_top.sv} --- Top SPI proto (SV) (139 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_proto\_top.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L19: task spi\_bits10;}
+  \item \texttt{L38: task send\_image;}
+  \item \texttt{L46: task wait\_busy\_high;}
+  \item \texttt{L53: task wait\_ready2;}
+  \item \texttt{L60: task read\_result;}
+  \item \texttt{L77: task reset\_dut2;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_proto\_top.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_proto_top_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+116 & \texttt{proto: frame B never started compute} \\
+127 & \texttt{proto: people wrong} \\
+\end{longtable}
+\subsection{\texttt{tb\_regress.sv} --- Regression 1,946 ảnh (SV) (76 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_regress.sv}
+
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_regress.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_regress_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+26 & \texttt{cannot open tb/image\_list.txt} \\
+48 & \texttt{FAIL \%0s D=\%0d pred=\%0d cycles=\%0d} \\
+\end{longtable}
+\subsection{\texttt{tb\_all\_golden.sv} --- Full golden + SPI + cov (SV) (256 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_all\_golden.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L34: task spi\_bits10;}
+  \item \texttt{L53: task spi\_send\_frame;}
+  \item \texttt{L61: task reset\_dut3;}
+  \item \texttt{L71: task spi\_wait\_busy\_low;}
+  \item \texttt{L85: task spi\_read\_result;}
+  \item \texttt{L109: task run\_spi;}
+  \item \texttt{L124: task run\_stream;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_all\_golden.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_all_golden_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+148 & \texttt{cannot open tb/image\_list.txt} \\
+163 & \texttt{[ERROR] \%0s: image\_list D=\%0d fc[31]=\%0d} \\
+177 & \texttt{[ERROR] \%0s: done=\%0d D=\%0d/\%0d people=\%0d/\%0d fc0=\%0d/\%0d fc1=\%0d/\%0d} \\
+212 & \texttt{[ERROR] \%0s: SPI end-to-end failed} \\
+\end{longtable}
+\subsection{\texttt{tb\_spi\_e2e.sv} --- SPI E2E matrix (SV) (318 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/sv/tb\_spi\_e2e.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L21: task check;}
+  \item \texttt{L34: task spi\_bits;}
+  \item \texttt{L54: task send\_frame;}
+  \item \texttt{L66: task send\_refused\_burst;}
+  \item \texttt{L75: task wait\_busy\_high;}
+  \item \texttt{L82: task wait\_ready;}
+  \item \texttt{L89: task read48\_raw;}
+  \item \texttt{L110: task read48\_abort;}
+  \item \texttt{L132: task decode;}
+  \item \texttt{L142: task read\_result\_now;}
+  \item \texttt{L149: task read\_result\_wait;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_spi\_e2e.sv}}\label{tab:chk_person_cnn_accelarator_tb_sv_tb_spi_e2e_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+29 & \texttt{[ERROR] test \%0d: \%0s} \\
+154 & \texttt{[ERROR] result\_ready never asserted} \\
+180 & \texttt{A0: read before result was not zero} \\
+182 & \texttt{A0: all-zero readback passed CRC} \\
+189 & \texttt{A: result\_ready never asserted} \\
+190 & \texttt{A: busy still high at result} \\
+192 & \texttt{A: CRC-8 mismatch} \\
+193 & \texttt{A: result mismatch} \\
+194 & \texttt{A: person mismatch} \\
+195 & \texttt{A: frame\_err set on clean frame} \\
+197 & \texttt{A: result\_ready still set after read} \\
+199 & \texttt{A: second readback was not zero} \\
+200 & \texttt{A: result\_ready reasserted} \\
+208 & \texttt{B: top started on a bad header} \\
+209 & \texttt{B: result appeared after bad header} \\
+213 & \texttt{B: clean frame after bad header never finished} \\
+224 & \texttt{C: frame with lost first pixel never finished} \\
+226 & \texttt{C: lost first pixel did not set frame\_err} \\
+230 & \texttt{C: clean retransmit never finished} \\
+241 & \texttt{D: frame with lost middle packet never finished} \\
+243 & \texttt{D: middle loss did not set frame\_err} \\
+247 & \texttt{D: clean retransmit never finished} \\
+258 & \texttt{E: result appeared without the last packet} \\
+261 & \texttt{E: resync frame never finished} \\
+270 & \texttt{F: compute never started} \\
+274 & \texttt{F: result never appeared after burst} \\
+283 & \texttt{G: result never appeared} \\
+286 & \texttt{G: header in T\_RES cleared result\_ready} \\
+288 & \texttt{G: clean result wrong} \\
+291 & \texttt{G: frame inside the 100-clk guard was accepted} \\
+\end{longtable}
+\subsection{\texttt{tb\_spi\_collector\_oversample.sv} --- Unit TB SPI RX (SV) (575 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/spi\_collector\_oversample/tb\_spi\_collector\_oversample.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L114: task spi\_begin;}
+  \item \texttt{L121: task spi\_bit;}
+  \item \texttt{L132: task spi\_extra\_edge;}
+  \item \texttt{L142: task spi\_end;}
+  \item \texttt{L150: task spi\_word;}
+  \item \texttt{L162: task spi\_header;}
+  \item \texttt{L172: task spi\_word\_partial;}
+  \item \texttt{L184: task spi\_word\_extra;}
+  \item \texttt{L228: task send\_pkt;}
+  \item \texttt{L240: task do\_reset;}
+  \item \texttt{L253: task clear\_caps;}
+  \item \texttt{L264: task chk\_hdr;}
+  \item \texttt{L280: task chk\_beat;}
+  \item \texttt{L311: task chk\_err;}
+  \item \texttt{L335: task chk\_no\_beat;}
+  \item \texttt{L350: task chk\_no\_err;}
+  \item \texttt{L365: task chk\_err\_count;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_spi\_collector\_oversample.sv}}\label{tab:chk_person_cnn_accelarator_tb_spi_collector_oversample_tb_spi_collector_oversample_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+270 & \texttt{[ERROR] time=\%0t test \%0d: hdr\_ok count got \%0d exp 1} \\
+297 & \texttt{[ERROR] time=\%0t test \%0d: no pixel\_valid} \\
+324 & \texttt{[ERROR] time=\%0t test \%0d: no err\_pulse, exp code \%0d} \\
+327 & \texttt{[ERROR] time=\%0t test \%0d: err\_code got \%0d exp \%0d} \\
+342 & \texttt{[ERROR] time=\%0t test \%0d: unexpected pixel\_valid} \\
+357 & \texttt{[ERROR] time=\%0t test \%0d: unexpected err\_code \%0d} \\
+372 & \texttt{[ERROR] time=\%0t test \%0d: err\_count got \%0d exp \%0d} \\
+397 & \texttt{[ERROR] time=\%0t test 1: reset outputs not clear} \\
+535 & \texttt{[ERROR] time=\%0t test 14: beat\_count got \%0d exp 64} \\
+\end{longtable}
+\subsection{\texttt{tb\_spi\_result\_sender.sv} --- Unit TB SPI TX (SV) (379 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/spi\_result\_sender/tb\_spi\_result\_sender.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L92: task give\_result;}
+  \item \texttt{L114: task pulse\_frame\_start;}
+  \item \texttt{L128: task spi\_read\_raw;}
+  \item \texttt{L152: task spi\_read;}
+  \item \texttt{L174: task spi\_read\_inject;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_spi\_result\_sender.sv}}\label{tab:chk_person_cnn_accelarator_tb_spi_result_sender_tb_spi_result_sender_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+162 & \texttt{[ERROR] time=\%0t test \%0d: packet got=\%012h exp=\%012h} \\
+168 & \texttt{[ERROR] time=\%0t test \%0d: result\_ready kept after complete read} \\
+210 & \texttt{[ERROR] time=\%0t test \%0d: in-flight packet got=\%012h exp=\%012h} \\
+216 & \texttt{[ERROR] time=\%0t test \%0d: pending result did not keep ready} \\
+245 & \texttt{[ERROR] time=\%0t test 1: reset state ready=\%0d miso=\%0d} \\
+254 & \texttt{[ERROR] time=\%0t test 2: result\_ready not set} \\
+259 & \texttt{[ERROR] time=\%0t test 2: miso not 0 while CS high} \\
+270 & \texttt{[ERROR] time=\%0t test 4: reread got=\%012h} \\
+275 & \texttt{[ERROR] time=\%0t test 4: result\_ready set after one-shot read} \\
+283 & \texttt{[ERROR] time=\%0t test 5: frame\_start did not clear ready} \\
+289 & \texttt{[ERROR] time=\%0t test 5: read after frame\_start got=\%012h} \\
+314 & \texttt{[ERROR] time=\%0t test 9: abort cleared result\_ready} \\
+324 & \texttt{[ERROR] time=\%0t test 10: read while not ready got=\%012h} \\
+329 & \texttt{[ERROR] time=\%0t test 10: ready set without a result} \\
+334 & \texttt{[ERROR] time=\%0t test 10: all-zero readback passed CRC} \\
+\end{longtable}
+\subsection{\texttt{tb\_person\_cnn\_spi.sv} --- SPI E2E self-check (SV) (478 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/tb/person\_cnn\_spi/tb\_person\_cnn\_spi.sv}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L118: task spi\_send\_bits;}
+  \item \texttt{L139: task spi\_send\_packet;}
+  \item \texttt{L147: task send\_frame;}
+  \item \texttt{L165: task send\_refused\_burst;}
+  \item \texttt{L174: task spi\_read\_result;}
+  \item \texttt{L196: task spi\_read\_abort;}
+  \item \texttt{L219: task wait\_busy\_high;}
+  \item \texttt{L231: task wait\_ready;}
+  \item \texttt{L243: task check\_packet;}
+  \item \texttt{L282: task check\_result;}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{tb\_person\_cnn\_spi.sv}}\label{tab:chk_person_cnn_accelarator_tb_person_cnn_spi_tb_person_cnn_spi_sv}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+258 & \texttt{[ERROR] time=\%0t test \%0d: CRC-8 got=\%02h exp=\%02h} \\
+264 & \texttt{[ERROR] time=\%0t test \%0d: D got=\%0d exp=\%0d} \\
+270 & \texttt{[ERROR] time=\%0t test \%0d: person got=\%0d exp=\%0d} \\
+276 & \texttt{[ERROR] time=\%0t test \%0d: frame\_err got=\%0d exp=\%0d} \\
+320 & \texttt{[ERROR] time=\%0t test 0: read before result was not zero} \\
+325 & \texttt{[ERROR] time=\%0t test 0: all-zero readback passed CRC} \\
+336 & \texttt{[ERROR] time=\%0t test 1: result\_ready never rose} \\
+341 & \texttt{[ERROR] time=\%0t test 1: busy still high at result} \\
+349 & \texttt{[ERROR] time=\%0t test 1: result\_ready not cleared} \\
+355 & \texttt{[ERROR] time=\%0t test 1: second readback not zero} \\
+365 & \texttt{[ERROR] time=\%0t test 2: top started on a bad header} \\
+379 & \texttt{[ERROR] time=\%0t test 3: lost first pixel did not set frame\_err} \\
+393 & \texttt{[ERROR] time=\%0t test 4: middle loss did not set frame\_err} \\
+406 & \texttt{[ERROR] time=\%0t test 5: result appeared without last packet} \\
+418 & \texttt{[ERROR] time=\%0t test 6: compute never started} \\
+433 & \texttt{[ERROR] time=\%0t test 7: header in T\_RES cleared result\_ready} \\
+443 & \texttt{[ERROR] time=\%0t test 7: frame inside guard accepted} \\
+457 & \texttt{[ERROR] time=\%0t test 8: aborted read cleared result\_ready} \\
+\end{longtable}
+\subsection{\texttt{test\_proto.c} --- ESP32 protocol unit (C) (98 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/hardware\_test/esp32\_cnn\_spi/host\_test/test\_proto.c}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L15: static int fails;}
+  \item \texttt{L18: int main(void)}
+  \item \texttt{L30: static uint8\_t gold[16384];}
+  \item \texttt{L37: static uint8\_t img\_back[IMG\_PIXELS];}
+  \item \texttt{L38: static uint8\_t seen[IMG\_PIXELS];}
+  \item \texttt{L41: uint8\_t pkt[4];}
+  \item \texttt{L47: int ok = ((sr >> 30) \& 3) == 1 \&\& ((sr >> 24) \& 3) == 2 \&\&   /* byte0 header 01, tail 10 */}
+  \item \texttt{L51: uint8\_t b3[3] = \{ pkt[0], pkt[1], pkt[2] \};}
+  \item \texttt{L69: uint8\_t p0[4], pl[4];}
+  \item \texttt{L76: uint8\_t rb[6];}
+  \item \texttt{L85: uint8\_t c[6];}
+  \item \texttt{L91: uint8\_t n[6] = \{ 0xFF, 0xFF, 0xF3, 0x80, 0x00, 0 \};}
+\end{itemize}
+\begin{longtable}{@{}r p{12.6cm}@{}}
+\caption{Các kiểm tra / điều kiện báo lỗi trong \texttt{test\_proto.c}}\label{tab:chk_person_cnn_accelarator_hardware_test_esp32_cnn_spi_host_test_test_proto_c}\\
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endfirsthead
+\toprule \textbf{Dòng} & \textbf{Thông điệp / Điều kiện kiểm chứng} \\ \midrule\endhead
+\bottomrule\endlastfoot
+16 & \texttt{FAIL:} \\
+33 & \texttt{cannot open golden\_stream.bin (run from project root)} \\
+\end{longtable}
+\subsection{\texttt{sim\_fpga.c} --- ESP32 vs FPGA model (C) (229 dòng)}
+\noindent\textbf{Đường dẫn:} \texttt{person\_cnn\_accelarator/hardware\_test/esp32\_cnn\_spi/host\_test/sim\_fpga.c}
+
+\noindent\textbf{Hàm / Task chính:} 
+\begin{itemize}\scriptsize
+  \item \texttt{L44: static int mode;}
+  \item \texttt{L45: static int lvl[40];}
+  \item \texttt{L46: static int64\_t now\_ns;}
+  \item \texttt{L47: static int64\_t run\_end\_ns, gap\_end\_ns, t\_cs\_fall = -1, t\_cs\_rise = -1, t\_last\_edge;}
+  \item \texttt{L48: static int errors, headers\_ok, headers\_sent, reads\_done, rejected;}
+  \item \texttt{L49: static int txns\_in\_interval;}
+  \item \texttt{L50: static bool read\_complete;}
+  \item \texttt{L52: static uint8\_t img[IMG\_PIXELS], written[IMG\_PIXELS], tx\_pkt[6];}
+  \item \texttt{L53: static bool frame\_err;}
+  \item \texttt{L59: int64\_t esp\_timer\_get\_time(void) \{ return now\_ns / 1000; \}}
+  \item \texttt{L60: void esp\_rom\_delay\_us(uint32\_t us) \{ now\_ns += (int64\_t)us * 1000; \}}
+  \item \texttt{L62: static void build\_tx(void)}
+  \item \texttt{L70: static void tick(void)}
+  \item \texttt{L76: int gpio\_reset\_pin(int p) \{ (void)p; return 0; \}}
+  \item \texttt{L77: int gpio\_set\_direction(int p, gpio\_mode\_t m) \{ (void)p; (void)m; return 0; \}}
+  \item \texttt{L78: int gpio\_set\_pull\_mode(int p, gpio\_pull\_mode\_t m) \{ (void)p; (void)m; return 0; \}}
+  \item \texttt{L80: int gpio\_get\_level(int p)}
+  \item \texttt{L88: static void cs\_fall(void)}
+\end{itemize}

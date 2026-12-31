@@ -18,7 +18,7 @@ None.
 | Name | Direction | Width | Reset Value | Description |
 |------|-----------|-------|-------------|-------------|
 | `clk` | input | 1 | — | Clock |
-| `rst_n` | input | 1 | — | Async active-low reset |
+| `rst_n` | input | 1 | — | Synchronous active-low reset |
 | `run` | input | 1 | — | Scheduler is enabled (top: RUN state) |
 | `job_done` | input | 1 | — | Current convolution job finished |
 | `fc_done` | input | 1 | — | FC classification finished |
@@ -43,7 +43,7 @@ None.
 
 ## 5. Reset Behavior
 
-Asynchronous, active-low. `state = S_IDLE`, `kind = 0`, `q = 0`, `next_l0 = 0`,
+Synchronous, active-low (`rst_n` sampled on the rising `clk` edge). `state = S_IDLE`, `kind = 0`, `q = 0`, `next_l0 = 0`,
 `pq = 0`, `next_l2 = 0`, `last_l4 = 0`, `all_done = 0`, `job_layer = 0`,
 `job_row = 0`. `job_valid` and `fc_start` are state decodes and are 0 in IDLE.
 

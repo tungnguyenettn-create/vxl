@@ -1,0 +1,14 @@
+Analysis & Synthesis Status : Successful - Sat Dec 12 08:26:34 2026
+Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+Revision Name : person_cnn
+Top-level Entity Name : person_cnn_top_synth
+Family : Cyclone IV E
+Total logic elements : 4,579
+    Total combinational functions : 3,836
+    Dedicated logic registers : 1,545
+Total registers : 1545
+Total pins : 11
+Total virtual pins : 0
+Total memory bits : 129,024
+Embedded Multiplier 9-bit elements : 4
+Total PLLs : 0

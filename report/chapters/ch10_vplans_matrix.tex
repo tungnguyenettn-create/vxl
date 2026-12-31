@@ -1,0 +1,779 @@
+\chapter{Tổng hợp Kế hoạch Kiểm chứng (VPlan) cho 18 Khối RTL}
+\label{ch:vplans}
+
+Nhờ kiến trúc mô-đun hóa của \texttt{person\_cnn\_accelarator}, mỗi khối trong 18 khối RTL đều sở hữu một kế hoạch kiểm chứng (\textit{Verification Plan}) riêng tại \texttt{person\_cnn\_accelarator/doc/vplan/*\_vplan.md} theo đúng cấu trúc 8 mục thống nhất: cấu trúc khối, bảng đầu vào, bảng đầu ra, testbench \& hàm trợ giúp, danh sách ca kiểm thử (phân biệt rõ \texttt{implemented} và \texttt{planned}), các trường hợp góc (\textit{corner cases}), cách xuất waveform (\texttt{+WAVE}/\texttt{+WAVEFILE}), và tiêu chí hoàn thành.
+
+\section{Bức tranh tổng thể độ bao phủ VPlan}
+Bảng~\ref{tab:vplan_summary} và Hình~\ref{fig:vplan_chart} tổng hợp số lượng ca kiểm thử \IMPL\ so với \PLAN\ được trích xuất trực tiếp từ mục 5 của cả 18 tệp VPlan. Trong tổng số \textbf{261 ca kiểm thử} được liệt kê, hiện có \textbf{69 ca đã triển khai (26.4\%)} tập trung chủ yếu ở \texttt{person\_cnn\_top} (20/24), \texttt{spi\_collector\_oversample} (14/21), \texttt{spi\_result\_sender} (14/21) và \texttt{rx\_buffer} (7/12).
+
+\input{chapters/data_vplan_table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar stacked, width=0.92\textwidth, height=10.5cm,
+  bar width=8pt,
+  symbolic y coords={addrgen,bnrom,weightrom,memt1,membank6,layercfg,jobsched,gapfc,pearray,requantpooltop,pelane,poolunit,requant,convlayer,rxbuffer,spiresultsender,spicollectoroversample,personcnntop},
+  yticklabels={addr\_gen,bn\_rom,weight\_rom,mem\_t1,mem\_bank6,layer\_cfg,job\_sched,gap\_fc,pe\_array,requant\_pool\_top,pe\_lane,pool\_unit,requant,conv\_layer,rx\_buffer,spi\_result\_sender,spi\_collector\_oversample,person\_cnn\_top},
+  ytick=data,
+  yticklabel style={font=\ttfamily\tiny, text width=3.6cm, align=right},
+  xmin=0, xmax=28,
+  xlabel={Số lượng ca kiểm thử (Test Cases)},
+  legend pos=south east,
+  legend style={font=\sffamily\footnotesize, draw=rulegray, fill=white},
+  grid=major, grid style={dashed, rulegray!70},
+  title={So sánh số ca kiểm thử \texttt{implemented} vs \texttt{planned} trên 18 khối RTL}
+]
+  \addplot[fill=teal!80, draw=teal!95!black] table[x=impl, y=block] {data/vplan_counts.dat};
+  \addlegendentry{Implemented (69 ca)}
+  \addplot[fill=amber!55, draw=amber!85!black] table[x=plan, y=block] {data/vplan_counts.dat};
+  \addlegendentry{Planned (192 ca)}
+\end{axis}
+\end{tikzpicture}
+\caption{Phân bố ca kiểm thử đã triển khai và hoạch định mở rộng của toàn bộ 18 khối RTL trong \texttt{doc/vplan/}.}
+\label{fig:vplan_chart}
+\end{figure}
+
+\section{Ma trận ca kiểm thử, trường hợp góc và waveform theo từng khối}
+Các mục dưới đây trích xuất đầy đủ danh sách ca kiểm thử (Mục 5), các trường hợp góc cần bao phủ (Mục 6), hướng dẫn xuất waveform (Mục 7) và tiêu chí hoàn thành (Mục 8) từ cả 18 tệp VPlan.
+
+\subsection{VPlan: \texttt{addr\_gen}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{addr\_gen}}\label{tab:vp_addr_gen}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{A1} & \PLAN & y=5,x=7,hw=16,ky=1,kx=1,cin=0,src\_img=0 & iy=5,ix=7; in\_bounds=1; addr=5*16+7=87 \\
+\texttt{A2} & \PLAN & y=0,x=0,hw=16,ky=0,kx=0 & iy=-1,ix=-1; in\_bounds=0 \\
+\texttt{A3} & \PLAN & y=0,x=0,hw=16,ky=1,kx=1 & in\_bounds=1; addr=0 \\
+\texttt{A4} & \PLAN & y=15,x=15,hw=16,ky=1,kx=1 & in\_bounds=1; addr=255 \\
+\texttt{A5} & \PLAN & y=15,x=15,hw=16,ky=2,kx=2 & in\_bounds=0 \\
+\texttt{A6} & \PLAN & y=0,x=7,hw=16,ky=0,kx=1 & in\_bounds=0 (only iy negative) \\
+\texttt{A7} & \PLAN & y=0,x=7,hw=16,ky=1,kx=0 & in\_bounds=0 (only ix negative) \\
+\texttt{A8} & \PLAN & hw=16, cin=0,8,16,23 with src\_img=0 & gstride = 0,256,512,512; addr = gstride + spatial \\
+\texttt{A9} & \PLAN & hw=16, cin=24,31 with src\_img=0 & gstride = 768 \\
+\texttt{A10} & \PLAN & src\_img=1, cin varied & addr = spatial for all cin \\
+\texttt{A11} & \PLAN & hw=8,16,32,64; exhaustive y,x,ky,kx & Every vector equals the reference model \\
+\texttt{A12} & \PLAN & hw=64, y=63,x=63, ky=2,kx=2, cin=24, src\_img=0 & in\_bounds=0; addr is the truncated wrapped value from a[11:0] \\
+\texttt{A13} & \PLAN & hw=127, interior y=63,x=63,ky=2,kx=2 & in\_bounds=1 but addr truncates; flag the out-of-range address \\
+\texttt{A14} & \PLAN & hw=0 with y=0,x=0,ky=1,kx=1 & in\_bounds=0 for every tap \\
+\texttt{A15} & \PLAN & Random legal vectors, 10000 iterations & No mismatch; outputs X-free \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Top/left padding: iy or ix becomes -1; the signed comparison must
+  \item Bottom/right padding: iy or ix becomes hw; the comparison uses
+  \item Only one axis out of bounds must still clear in\_bounds (logical AND of
+  \item spatial is formed from iy[5:0]/ix[5:0]; when out of bounds the address
+  \item Channel group is cin[5:3], so cin=23 and cin=16 share group 2; a
+  \item src\_img=1 must not add gstride; mixing the two layouts silently corrupts
+  \item addr is truncated to 12 bits; full addresses that do not fit 4096 words
+  \item hw up to 127 is representable but hw=64 already produces hw2=4096;
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_addr_gen ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{bn\_rom}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{bn\_rom}}\label{tab:vp_bn_rom}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{BN-01} & \PLAN & layer=0, sweep c=0..31 & m=M0[c], bq=B0[c] from bn\_M\_L0.mem/bn\_B\_L0.mem \\
+\texttt{BN-02} & \PLAN & layer=1, sweep c=0..31 & m=M1[c], bq=B1[c] \\
+\texttt{BN-03} & \PLAN & layer=2, sweep c=0..31 & m=M2[c], bq=B2[c] \\
+\texttt{BN-04} & \PLAN & layer=3, sweep c=0..31 & m=M3[c], bq=B3[c] \\
+\texttt{BN-05} & \PLAN & layer=4, sweep c=0..31 & m=M4[c], bq=B4[c] \\
+\texttt{BN-06} & \PLAN & layer=5, c=0..31 & Same as layer=4 \\
+\texttt{BN-07} & \PLAN & layer=6 and layer=7, selected c & Same as layer=4 \\
+\texttt{BN-08} & \PLAN & Pick channels whose .mem word has the sign bit set & m and bq are negative signed values, not unsigned \\
+\texttt{BN-09} & \PLAN & Change c and layer with no clock edge, sample after \#1 & Output updates combinationally in the same cycle \\
+\texttt{BN-10} & \PLAN & Hold c=31, toggle layer 0->4 & No channel carry between layers; each layer uses its own array \\
+\texttt{BN-11} & \PLAN & Compare all 5 layers x 32 channels against the ten .mem files & 160 multiplier and 160 bias values all match \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Default branch: layer 4, 5, 6, 7 all read the L4 arrays. A test that only
+  \item Signed data: the arrays are declared signed; comparing with an unsigned
+  \item Combinational path: layer and c must be stable in the sampling cycle;
+  \item No reset: arrays depend entirely on \$readmemh; a missing or short file
+  \item c is exactly 5 bits: values 0-31, so no out-of-range channel exists. The
+  \item m is 16-bit and bq is 30-bit; a truncation bug in the consumer is outside
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_bn_rom
+# or, with iverilog:
+cd tb/sv && make run-tb_bn_rom ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_bn_rom.vcd"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{conv\_layer}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{conv\_layer}}\label{tab:vp_conv_layer}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{CV-01} & \IMPL & tb\_top on img0000, run\_top(img,5'h1F,1) & Zero tap mismatches, no missing taps \\
+\texttt{CV-02} & \IMPL & tb\_layer +LAYER=0..4 & Per-layer acc/out matches golden \\
+\texttt{CV-03} & \IMPL & tb\_phase1 (L0+L1) and tb\_phase2 (L2--L4) & Zero mismatches, full coverage \\
+\texttt{CV-04} & \IMPL & tb\_regress, tb\_all\_golden over image list & Zero failures for compared images \\
+\texttt{CV-05} & \PLAN & rst\_n=0 for 2 clocks while start=0 & busy=0, done=0, dst\_we=0 \\
+\texttt{CV-06} & \PLAN & Assert start during ACC of a running job & Job unaffected; no restart \\
+\texttt{CV-07} & \PLAN & L0, row=0, cfg\_cin=1: one start pulse & busy rises; done at accept + 22 clocks \\
+\texttt{CV-08} & \PLAN & L4 row=0 job, then L4 row=1 job & S[0:28] cleared on row 0, accumulated on row 1 \\
+\texttt{CV-09} & \PLAN & Force lane 0 acc=24'sh7FFFFF, row with a real m/bq & dbg\_q\_data=63 for that channel \\
+\texttt{CV-10} & \PLAN & Force lane 0 acc=24'sh800000 & dbg\_q\_data=0 for that channel \\
+\texttt{CV-11} & \PLAN & Force lane 0 acc such that total is exactly 63 at sh=0 and 64 & q=63 for both (63 in-range, 64 clamped) \\
+\texttt{CV-12} & \PLAN & Force hold[c]=40; odd-row q3=40 (tie) then q3=41 & Pooled write 40 on tie, 41 when larger \\
+\texttt{CV-13} & \PLAN & L2 (cfg\_cout=23, groups=3) full row & No dst\_we for channels 23--31 \\
+\texttt{CV-14} & \PLAN & row=0, x=0 border taps for L0/L1 & Out-of-bounds taps add zero; matches reference \\
+\texttt{CV-15} & \PLAN & L1 ring rows (row[5:1]\&3 = 0/3); L2 even/odd x & Addresses match reference; L2 dst\_bank follows a3[10] \\
+\texttt{CV-16} & \PLAN & Pooled odd row/odd column; check dst\_rd\_en & Asserted one cycle before data use; write = max \\
+\texttt{CV-17} & \PLAN & L4 job (cfg\_pool=0) & dst\_we=0; S[c3] increments by q3 \\
+\texttt{CV-18} & \PLAN & Monitor dst\_we; check \$isunknown(dst\_data/addr) & No unknown when writing \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Reset is synchronous and hold[] is not reset: clock reset in the TB and
+  \item start is honored only in IDLE; a pulse while busy must be ignored.
+  \item Partial final group: cfg\_cout < 8*cfg\_groups (L2/L4); channels at or above
+  \item Requant boundaries via forced acc: total=63 is legal at sh=0, >=64
+  \item 24-bit wrap happens in pe\_array; requant clamps, so a wrap shows as a
+  \item Pooling ties need the odd-row read-modify-write to select the true maximum,
+  \item Border taps (row=0, x=0) contribute zero; L2 bank is a3[10]
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_top ARGS="+WAVE=1 +IMG=img0000"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{gap\_fc}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{gap\_fc}}\label{tab:vp_gap_fc}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{GF-01} & \PLAN & Assert rst\_n=0, then release without start & done=0, running=0, acc\_fc0=0, acc\_fc1=0, people=0 \\
+\texttt{GF-02} & \PLAN & Assert start for one cycle & running=1 next cycle; s\_c walks 0,1,...,28 then clamps to 28 \\
+\texttt{GF-03} & \PLAN & Measure start to done & done asserts exactly 30 clocks after start; running is low then \\
+\texttt{GF-04} & \PLAN & Serve img0000\_fc.mem[0..28] on s\_data & acc\_fc0=-14976, acc\_fc1=-11776, D=3200, people=1 \\
+\texttt{GF-05} & \PLAN & Serve a negative-D vector (for example img0001, golden D -77760) & D=-77760, people=0; signed comparison holds \\
+\texttt{GF-06} & \PLAN & Force D=2688 exactly & people=0 \\
+\texttt{GF-07} & \PLAN & Force D=2689 & people=1 \\
+\texttt{GF-08} & \PLAN & Force D=-1 and D=0 & people=0 for both \\
+\texttt{GF-09} & \PLAN & Exercise weight codes 4'h0, 4'h1, 4'h7, 4'h8, 4'h9, 4'hF & e=0 yields 0 even with the sign bit; e=7 shifts by 0; sign bit negates \\
+\texttt{GF-10} & \PLAN & Hold done=1, then issue a new start & done clears, accumulators restart from 0 \\
+\texttt{GF-11} & \PLAN & Observe s\_c at c=29 & s\_c=5'd28 (clamped), no index 29 \\
+\texttt{GF-12} & \PLAN & Apply start while running=1 & Restarts cleanly from c=0 \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Threshold equality: people uses strict >, so D == 2688 is class 0. No
+  \item Signed arithmetic: a0, a1, D, and T are signed. An unsigned compare or
+  \item First-product discard: because products are registered, cycle 1's accumulator
+  \item Product code zero: the sign bit is ignored when code[2:0] == 0; a signed
+  \item Shift range: e = code[2:0] in 1..7 maps to shifts 6..0; there is no shift
+  \item s\_c clamp: during the drain cycle c=29 but the source must still drive
+  \item start dominates the running state; asserting it mid-classification restarts
+  \item done is level, not a pulse; the top's job\_sched relies on fc\_done and
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_gap_fc
+# or, with iverilog:
+cd tb/sv && make run-tb_gap_fc ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_gap_fc.vcd"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{job\_sched}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{job\_sched}}\label{tab:vp_job_sched}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{JS-01} & \PLAN & Assert rst\_n=0 for several clocks, then release & state=S\_IDLE, job\_layer=0, job\_row=0, all\_done=0, job\_valid=0, fc\_start=0 \\
+\texttt{JS-02} & \PLAN & Hold run=0 for 100 clocks & FSM stays S\_IDLE, all\_done=0, no job\_valid/fc\_start \\
+\texttt{JS-03} & \PLAN & run=1, ack every job; record the first 8 issues & L0 rows 0,1,2,3,4,5 then L1 rows 0,1 \\
+\texttt{JS-04} & \PLAN & Continuous run=1 with immediate acks & job\_valid is high for exactly one clock and never in consecutive cycles \\
+\texttt{JS-05} & \PLAN & Hold job\_done=0 for 50 clocks after a job\_valid & FSM stays in S\_WAIT; no new job is issued \\
+\texttt{JS-06} & \PLAN & Run the full schedule, counting issues by layer & 32 L0 + 32 L1 + 16 L2 + 16 L3 + 8 L4 = 104 jobs \\
+\texttt{JS-07} & \PLAN & After the final L4 row, observe fc\_start, then pulse fc\_done & Exactly one fc\_start pulse; all\_done=1 after fc\_done \\
+\texttt{JS-08} & \PLAN & Drop run=0 while all\_done=1 & FSM returns to S\_IDLE; all\_done clears \\
+\texttt{JS-09} & \PLAN & Drop run=0 mid-phase-1, then raise run again & First job after restart is L0 row 0; counters restart \\
+\texttt{JS-10} & \PLAN & Inspect job\_row at pq=8 & L4 row 7 is issued exactly once (last\_l4 prevents a repeat) \\
+\texttt{JS-11} & \PLAN & Sample job\_layer/job\_row only when job\_valid=1 & Values are stable on the job\_valid cycle; L0 rows come in even/odd pairs \\
+\texttt{JS-12} & \PLAN & Acknowledge with a delayed job\_done (5-20 cycles) & Schedule order is unchanged; only latency grows \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item run is a level, not a pulse: deasserting it mid-inference abandons the
+  \item job\_done must arrive only in S\_WAIT. A spurious job\_done in another
+  \item all\_done is a level, not a pulse; the top uses it to enter T\_DEC.
+  \item Phase-1 L0 pairing: the even row comes from \{next\_l0,0\} and the odd row is
+  \item The last L4 row is special: it is issued from S\_P2CK when pq==8, not from
+  \item L4 row pq-1 is issued after the L3 pair for pq>0; at pq=0 no L4 job is
+  \item all\_done must not assert before fc\_done; an early assert truncates the
+  \item Unused kind encodings (9-15) fall to default: state <= S\_P2CK; a test can
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_job_sched
+# or, with iverilog:
+cd tb/sv && make run-tb_job_sched ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_job_sched.vcd"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{layer\_cfg}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{layer\_cfg}}\label{tab:vp_layer_cfg}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{L1} & \PLAN & layer=0 & cin=1, cout=8, hw=64, groups=1, pool=1 \\
+\texttt{L2} & \PLAN & layer=1 & cin=8, cout=16, hw=32, groups=2, pool=1 \\
+\texttt{L3} & \PLAN & layer=2 & cin=16, cout=23, hw=16, groups=3, pool=0 \\
+\texttt{L4} & \PLAN & layer=3 & cin=23, cout=31, hw=16, groups=4, pool=1 \\
+\texttt{L5} & \PLAN & layer=4 & cin=31, cout=29, hw=8, groups=4, pool=0 \\
+\texttt{L6} & \PLAN & layer=5, 6, 7 & Each returns 31,29,8,4,0 (default row) \\
+\texttt{L7} & \PLAN & Exhaustive layer=0..7 & All five outputs match exp\_cfg; no X \\
+\texttt{L8} & \PLAN & All rows & groups == ceil(cout/8): 1,2,3,4,4 \\
+\texttt{L9} & \PLAN & All rows & pool=1 only for layers 0,1,3; pool=0 for 2,4,default \\
+\texttt{L10} & \PLAN & Toggle layer 0->1->2->3->4->0 with 1 ns between & Outputs settle to each row; no stale value \\
+\texttt{L11} & \PLAN & Simultaneously toggle layer and sample in the same time step & Output is either the old or new row, never a mixed row; after delta it is the new row \\
+\texttt{L12} & \PLAN & layer=3'bxxx (X on all bits) & case falls to default row 31,29,8,4,0; no X outputs \\
+\texttt{L13} & \PLAN & Width boundary: cout=31 (L3), groups=4 (L3/L4), hw=64 (L0) & Values fit in cout[5:0], groups[2:0], hw[6:0] without truncation \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Invalid indices 5..7 must map to the default row. If the scheduler ever emits
+  \item Layer 2 has cout=23, not 24; layer 4 has cout=29, not 32. These pruned
+  \item Layer 3 pools but keeps hw=16: its output ring is the layer-4 8x8 map, so a
+  \item groups must equal ceil(cout/8), not cout/8: layer 2 would become 2
+  \item cin of one row must equal cout of the previous row (1->8->16->23->31);
+  \item The output is combinational: a layer change propagates in the same delta.
+  \item All outputs are driven in every branch; there must be no latch inference and
+  \item Field widths are exact: hw=64 needs 7 bits, cout=31 needs 6 bits,
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_top ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{mem\_bank6}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{mem\_bank6}}\label{tab:vp_mem_bank6}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{MB6-01} & \PLAN & Write 0x1FF to address 0 with we=1, then read address 0 & dout=9'h1FF exactly one clock after the read address \\
+\texttt{MB6-02} & \PLAN & Sweep addresses 0..1023, write addr[8:0], then sweep-read & Every dout == addr[8:0]; no aliasing \\
+\texttt{MB6-03} & \PLAN & Data patterns 0x000, 0x1FF, 0x155, 0x0AA, walking-one across all 9 bits & All bits stored and returned without inversion \\
+\texttt{MB6-04} & \PLAN & Hold we=0 and change addr/din; read back & Contents unchanged \\
+\texttt{MB6-05} & \PLAN & Same cycle: write new value to address A and read address A & dout returns the old value, pre-write \\
+\texttt{MB6-06} & \PLAN & Present a new rd\_addr every clock for 16 cycles & Data appears exactly one cycle after each address; one word/clock \\
+\texttt{MB6-07} & \PLAN & Read an address never written & dout is X \\
+\texttt{MB6-08} & \PLAN & Write all 1024 locations, then read all 1024 back-to-back & No lost updates, no stale data \\
+\texttt{MB6-09} & \PLAN & Re-write an address while continuously reading it & Each read returns the value written two cycles earlier \\
+\texttt{MB6-10} & \PLAN & End-of-bank addresses 1023 -> 0 wrap in stimulus sequence & Correct address decoding, no out-of-range access \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Same-address read/write in one cycle: the nonblocking order gives
+  \item No read enable: dout always reflects the previous rd\_addr; consumers must
+  \item No reset and no initialization: X propagation after reset is expected, and a
+  \item Address width is exactly 10 bits: software-style addresses above 1023 wrap.
+  \item The ninth bit is data, not parity: patterns must exercise bit 8.
+  \item In person\_cnn\_top, bank 0/1 write data is \{3'b000,dst\_data\} in compute
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_mem_bank6
+# or, with iverilog:
+cd tb/sv && make run-tb_mem_bank6 ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_mem_bank6.vcd"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{mem\_t1}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{mem\_t1}}\label{tab:vp_mem_t1}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{T1-01} & \PLAN & Write 6'h3F to address 0, read address 0 & dout=6'h3F one clock after the read address \\
+\texttt{T1-02} & \PLAN & Write 6'h2A to address 4095, read address 4095 & Correct data at the top address \\
+\texttt{T1-03} & \PLAN & Sweep addresses 0..4095 writing addr[5:0], then sweep-read & Every dout == addr[5:0] \\
+\texttt{T1-04} & \PLAN & Data patterns 6'h00, 6'h3F, 6'h15, 6'h2A, walking-one & Every bit stored and returned \\
+\texttt{T1-05} & \PLAN & Hold we=0 while changing addr/din & Contents unchanged \\
+\texttt{T1-06} & \PLAN & Same cycle write and read the same address & dout returns the old value \\
+\texttt{T1-07} & \PLAN & New rd\_addr every clock for 16 cycles & Data appears exactly one cycle later, one word/clock \\
+\texttt{T1-08} & \PLAN & Read an unwritten address & dout is X \\
+\texttt{T1-09} & \PLAN & Write 4096 locations, then stream all reads & No lost writes, no stale data \\
+\texttt{T1-10} & \PLAN & Address wrap 4095 -> 0 and wrap 0 -> 4095 in a sequence & Correct 12-bit decode \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Same-address read/write collision: read-before-write is observable; callers
+  \item Free-running read port: dout is meaningful only one cycle after a valid
+  \item No reset/initialization: X after reset until the first write.
+  \item 12-bit addressing: exactly 4096 entries, matching the T1 activation count
+  \item 6-bit data is an unsigned activation at this level; tests must exercise all
+  \item Top-level read mux: t1\_rd selects dst\_rd\_addr when dst\_rd\_en is set and
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_mem_t1
+# or, with iverilog:
+cd tb/sv && make run-tb_mem_t1 ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_mem_t1.vcd"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{pe\_array}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{pe\_array}}\label{tab:vp_pe_array}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{PA-01} & \IMPL & Full-network tb\_top over img0000; taps sampled per issue & dbg\_acc\_d0..d7 match golden acc\_L* \\
+\texttt{PA-02} & \IMPL & tb\_layer/tb\_phase1/tb\_phase2 on multiple images & Tap coverage per layer, zero missing \\
+\texttt{PA-03} & \PLAN & rst\_n=0 for 2 clocks, codes=32'hFFFFFFFF, en=1 & acc\_flat == 192'd0 \\
+\texttt{PA-04} & \PLAN & Load lane 0 with +4032, then clear=1, en=1 one clock & All lanes 0 \\
+\texttt{PA-05} & \PLAN & codes=32'h11111111, x=63, en=1 for 1 clock & Every lane +4032 (0x000FC0) \\
+\texttt{PA-06} & \PLAN & codes=32'h9876\_5432, x=63, en=1 for 1 clock & Lanes 0..7 = 2016,1008,504,252,126,63,0,-4032 \\
+\texttt{PA-07} & \PLAN & codes=32'h11111111, x=63, en=1 for 4161 clocks & Every lane 24'shFFFFFFC0 (-64) \\
+\texttt{PA-08} & \PLAN & codes=32'h99999999, x=63, en=1 for 4161 clocks & Every lane 24'sd64 \\
+\texttt{PA-09} & \PLAN & Accumulate, then en=0, clear=0 for 5 clocks & acc\_flat held \\
+\texttt{PA-10} & \PLAN & x=0, arbitrary codes, en=1 & No change \\
+\texttt{PA-11} & \PLAN & codes=32'h00000000, en=1 for 10 clocks & No change \\
+\texttt{PA-12} & \PLAN & \$isunknown(acc\_flat) after reset and after updates & Always false \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item clear and en asserted together: clear must win, otherwise a caller that
+  \item Synchronous reset vs. the project-wide asynchronous-reset convention: the RTL
+  \item 24-bit wrap in both directions: the array never saturates, and conv\_layer
+  \item Per-lane slice isolation: a wrong generate index would replicate or swap
+  \item Zero-weight codes and x = 0: the accumulators must not drift.
+  \item Fully driven inputs from reset: no undriven lane should latch X.
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_pe_array ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{pe\_lane}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{pe\_lane}}\label{tab:vp_pe_lane}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{PE-01} & \IMPL & 100000 randomized vectors (tb/sv/tb\_pe\_lane.sv:54) & acc\_out == ref\_lane for all \\
+\texttt{PE-02} & \IMPL & Random vectors include x[5:4] != 0 for indices 50000..99999 & Match reference \\
+\texttt{PE-03} & \PLAN & code=4'h0, x=6'd63, acc\_in=24'sd5 & acc\_out=5 \\
+\texttt{PE-04} & \PLAN & code=4'h8, x=6'd63, acc\_in=24'sd5 & acc\_out=5 \\
+\texttt{PE-05} & \PLAN & code=4'h1, x=6'd63, acc\_in=0 & 4032 (0x000FC0) \\
+\texttt{PE-06} & \PLAN & code=4'h9, x=6'd63, acc\_in=0 & -4032 (0xFFF040) \\
+\texttt{PE-07} & \PLAN & code=4'h7, x=6'd63, acc\_in=0 & 63 \\
+\texttt{PE-08} & \PLAN & code=4'h1, x=6'd63, acc\_in=24'sh7FFFFF & 0x800FBF (-8384577) \\
+\texttt{PE-09} & \PLAN & code=4'h9, x=6'd63, acc\_in=24'sh800000 & 0x7FF040 (+8384576) \\
+\texttt{PE-10} & \PLAN & code=4'h1, x=6'd0, acc\_in=24'sh7FFFFF & 0x7FFFFF \\
+\texttt{PE-11} & \PLAN & code=4'h2..4'h6, x=6'd63, acc\_in=0 & 2016,1008,504,252,126 \\
+\texttt{PE-12} & \PLAN & code=4'hF, x=6'd63, acc\_in=0 & -126 \\
+\texttt{PE-13} & \PLAN & Any vector, sample acc\_out with \$isunknown & No X/Z bits \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item e == 0 (zero weight) and s == 1, e == 0 (negative-zero code): both must
+  \item sh = 0 (e = 7) and sh = 6 (e = 1): the two shift extremes.
+  \item x = 63 at sh = 6: largest magnitude 4032, exercising the 12-bit mag.
+  \item Positive wrap at 24'sh7FFFFF and negative wrap at 24'sh800000: the
+  \item code[3] = 1 with nonzero e: sign-extension of prod into 24 bits.
+  \item Fully driven combinational inputs: no floating internal node, so no X.
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_pe_lane ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{person\_cnn\_top}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{person\_cnn\_top}}\label{tab:vp_person_cnn_top}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{T01} & \IMPL & Reset low for 4-10 clocks, release; observe pins (tb\_proto\_top.sv:77-98) & busy=0, spi\_busy=0, spi\_result\_ready=0, people=0 \\
+\texttt{T02} & \IMPL & tb\_top +IMG=img0000, mask 0x1F & D=3200 (0x00000C80), people=1, acc\_fc0=-14976, acc\_fc1=-11776; all taps match; cycles<800000 \\
+\texttt{T03} & \IMPL & tb\_phase1 +IMG=img0000, mask 0x03 & All L0/L1 acc and q taps match golden; R\_missing=0 \\
+\texttt{T04} & \IMPL & tb\_phase2 +IMG=img0000, mask 0x1C & All L2/L3/L4 acc and q taps match golden; R\_missing=0 \\
+\texttt{T05} & \IMPL & tb\_layer +IMG=img0000 +LAYER=0..4 & Per-layer full-tap match; R\_missing=0 \\
+\texttt{T06} & \IMPL & Send header 8'h5A plus 4096 packets (tb\_spi\_e2e.sv:202-216) & busy=0, no spi\_result\_ready; a following 0xA5 frame produces D=exp, frame\_err=0, valid CRC \\
+\texttt{T07} & \IMPL & Drop first pixel (tb\_spi\_e2e.sv:218-233) & Frame completes with frame\_err=1; clean retransmit gives D=exp and frame\_err=0 \\
+\texttt{T08} & \IMPL & Drop packet index 1000 (tb\_spi\_e2e.sv:235-250) & frame\_err=1; clean retransmit matches \\
+\texttt{T09} & \IMPL & Drop last packet; re-send header + frame (tb\_spi\_e2e.sv:252-264) & No result from the incomplete frame; repeated header resyncs; resync result matches with frame\_err=0 \\
+\texttt{T10} & \IMPL & After busy rises, send header plus 8-10 packets (tb\_spi\_e2e.sv:266-277, tb\_proto\_top.sv:111-128) & Injected packets ignored; result still D=exp, frame\_err=0 \\
+\texttt{T11} & \IMPL & Clean frame, read 48 bits, then read again (tb\_spi\_e2e.sv:185-200) & First read: valid CRC, result=exp, person=exp, frame\_err=0; second read all zero; spi\_result\_ready=0 after the first complete read \\
+\texttt{T12} & \IMPL & Start a read and abort after 10 bits, then re-read (tb\_spi\_e2e.sv:300-309) & spi\_result\_ready stays set; retry returns the same valid 48-bit packet \\
+\texttt{T13} & \IMPL & Check CRC-8 on every readback (tb\_all\_golden.sv:104, tb\_spi\_e2e.sv:132-139) & crc8(\{result,person,frame\_err,6'b0\}) == rw[7:0]; all-zero readback (A0) fails CRC \\
+\texttt{T14} & \IMPL & Image sweep compares people to D>2688 (tb\_all\_golden.sv:174, tb\_proto\_top.sv:127) & Strict threshold holds for all images; img0000 (3200) is 1, img0001 (-77760) and corner0 (-48992) are 0 \\
+\texttt{T15} & \IMPL & tb\_top / tb\_regress measure inference cycles (tb\_top.sv:16-18, tb\_regress.sv:46) & PASS only if cycles < 800000; tb\_regress treats >=800000 as a failure \\
+\texttt{T16} & \IMPL & run\_top tap sampling with layer masks (tb\_runner.svh:240-249) & Per enabled layer, acc\_hits equals L\_C*L\_H*L\_W and q\_hits equals L\_C*L\_OH*L\_OW; R\_missing=0 \\
+\texttt{T17} & \IMPL & tb\_regress over tb/image\_list.txt with +START/+N/+KIND & Every selected image matches its image\_list D and people, and cycles < 800k \\
+\texttt{T18} & \IMPL & Two frames A/B (img0000, img0001) with readback between (tb\_proto\_top.sv:100-128) & A: D=3200, people 1; B: D=-77760, people 0; busy=0 after each \\
+\texttt{T19} & \IMPL & Full sweep plus SPI readback on corners and every 128th image (tb\_all\_golden.sv:203-214) & res\_crc\_ok, res\_result=image\_list D, res\_person=image\_list people, res\_ferr=0 \\
+\texttt{T20} & \IMPL & Header during T\_RES, frame inside T\_GAP, frame after 100 clocks (tb\_spi\_e2e.sv:279-298) & Header does not clear spi\_result\_ready; a frame inside the guard is refused; the frame after the guard completes \\
+\texttt{T21} & \PLAN & Sweep a golden D exactly 2688 and 2689 (needs new vector or injection) & people=0 at 2688, 1 at 2689 \\
+\texttt{T22} & \PLAN & Assert rst\_n=0 while busy=1; release and send a new frame & tstate returns to T\_IDLE; stale result is discarded; new frame produces the correct D \\
+\texttt{T23} & \PLAN & Corrupt one pixel packet's CRC-4 at the top level; complete the frame & frame\_err=1; no hang; clean retransmit returns frame\_err=0 \\
+\texttt{T24} & \PLAN & Send a second frame immediately after T\_GAP expires, with no idle padding & Second frame accepted and classified correctly \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Repeated header during T\_RX: spi\_hdr\_ok restarts the frame and clears
+  \item Lost last packet: frame\_ready never rises, so the top stays in T\_RX; a
+  \item Sticky frame\_err\_ff: any error pulse during receive invalidates readback
+  \item spi\_result\_ready stays asserted across an aborted read and across a header
+  \item The 100-clock T\_GAP refuses all input; accepting a frame early would
+  \item busy includes T\_DEC; the falling edge used as the result interrupt must
+  \item Overlapping rx\_buffer writes and conv\_layer reads use one shared bank read
+  \item weight\_rom/bn\_rom/mem\_bank6/mem\_t1 have no reset; X before the first
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_top ARGS="+IMG=img0000"
+# default VCD: tb/sv/waves/tb_top.vcd
+cd tb/sv && make vlwave-tb_top ARGS="+IMG=img0000 +WAVEFILE=/tmp/top.vcd"
+cd tb/sv && make vlwave-tb_layer ARGS="+IMG=img0000 +LAYER=3"
+cd tb/sv && make vlwave-tb_spi_e2e ARGS="+IMG=corner0"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{pool\_unit}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{pool\_unit}}\label{tab:vp_pool_unit}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{PO-01} & \IMPL & Pooled layers 0, 1, 3 of img0000, all 2x2 windows & py == out\_arr[qidx] \\
+\texttt{PO-02} & \IMPL & Full pooled-output sweep per layer (tb/sv/tb\_requant\_pool.sv:102) & Zero mismatches \\
+\texttt{PO-03} & \PLAN & a=63,b=0,c=0,d=0 & 63 \\
+\texttt{PO-04} & \PLAN & a=0,b=63,c=0,d=0 & 63 \\
+\texttt{PO-05} & \PLAN & a=0,b=0,c=63,d=0 & 63 \\
+\texttt{PO-06} & \PLAN & a=0,b=0,c=0,d=63 & 63 \\
+\texttt{PO-07} & \PLAN & a=10,b=10,c=10,d=10 & 10 \\
+\texttt{PO-08} & \PLAN & a=63,b=63,c=0,d=0 & 63 \\
+\texttt{PO-09} & \PLAN & a=0,b=0,c=63,d=63 & 63 \\
+\texttt{PO-10} & \PLAN & a=5,b=5,c=6,d=4 & 6 \\
+\texttt{PO-11} & \PLAN & a=1,b=2,c=3,d=4 & 4 \\
+\texttt{PO-12} & \PLAN & a=4,b=3,c=2,d=1 & 4 \\
+\texttt{PO-13} & \PLAN & a=0,b=0,c=0,d=0 & 0 \\
+\texttt{PO-14} & \PLAN & a=63,b=63,c=63,d=63 & 63 \\
+\texttt{PO-15} & \PLAN & a=32,b=31,c=31,d=31 & 32 \\
+\texttt{PO-16} & \PLAN & \$isunknown(y) on all vectors & False \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Ties at every level: > vs >= does not change the maximum, but a corrupted
+  \item Each operand position must be able to win, proving no input is swapped or
+  \item Value 0 and value 63 are the unsigned extremes; the comparison must be
+  \item 2x2 windows: the golden sweep covers realistic spatial adjacency, while the
+  \item Fully driven 6-bit inputs: no floating node, so no X.
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_requant_pool ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{requant\_pool\_top}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{requant\_pool\_top}}\label{tab:vp_requant_pool_top}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{RPT-01} & \IMPL & All layers 0--4 of img0000; q checked per pixel, pooled py per window (tb/sv/tb\_requant\_pool.sv:75) & q == ref\_requant; py == out\_arr \\
+\texttt{RPT-02} & \IMPL & Same sweep with sh = 19,21,22,22,23 and layer pool flags 1,1,0,1,0 & Match golden \\
+\texttt{RPT-03} & \PLAN & acc=0,m=0,bq=0,sh=0, pa=pb=pc=pd=0 & q=0, py=0 \\
+\texttt{RPT-04} & \PLAN & acc=1,m=1,bq=64,sh=0, pa=63,pb=0,pc=0,pd=0 & q=63, py=63 \\
+\texttt{RPT-05} & \PLAN & acc=-1,m=1,bq=0,sh=0, pa=0,pb=0,pc=0,pd=63 & q=0, py=63 \\
+\texttt{RPT-06} & \PLAN & acc=1,m=1,bq=0,sh=0, pa=pb=pc=pd=0 & q=1, py=0 \\
+\texttt{RPT-07} & \PLAN & q\_independence: sweep acc/m/bq/sh, fixed pa..pd & py constant \\
+\texttt{RPT-08} & \PLAN & py\_independence: sweep pa..pd, fixed acc/m/bq/sh & q constant \\
+\texttt{RPT-09} & \PLAN & acc=24'sh7FFFFF,m=16'sh7FFF,bq=0,sh=23; pa=pb=pc=pd=63 & q=63, py=63 \\
+\texttt{RPT-10} & \PLAN & acc=24'sh800000,m=16'sh7FFF,bq=0,sh=23; pa=0,pb=63,pc=0,pd=63 & q=0, py=63 \\
+\texttt{RPT-11} & \PLAN & \$isunknown(q), \$isunknown(py) on all vectors & False \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item The two halves are independent. Any coupling (for example a shared temporary or
+  \item Simultaneous extremes (q = 63, py = 63) and mixed extremes
+  \item q boundary at 63/64 and negative-to-zero are inherited from requant;
+  \item Fully driven inputs: the wrapper adds no state, so no node should ever be X.
+  \item Test-only module: it must remain a transparent sum of the two submodules with
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_requant_pool ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{requant}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{requant}}\label{tab:vp_requant}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{REQ-01} & \IMPL & All pixels of layers 0--4 of img0000 (tb/sv/tb\_requant\_pool.sv:83) & q == ref\_requant for every pixel \\
+\texttt{REQ-02} & \IMPL & Same loop with sh = 19, 21, 22, 22, 23 & Match reference \\
+\texttt{REQ-03} & \PLAN & acc=0, m=0, bq=0, sh=0 & q=0 \\
+\texttt{REQ-04} & \PLAN & acc=1, m=1, bq=62, sh=0 & q=63 \\
+\texttt{REQ-05} & \PLAN & acc=1, m=1, bq=63, sh=0 & q=63 \\
+\texttt{REQ-06} & \PLAN & acc=1, m=1, bq=64, sh=0 & q=63 \\
+\texttt{REQ-07} & \PLAN & acc=0, m=0, bq=-1, sh=0 & q=0 \\
+\texttt{REQ-08} & \PLAN & acc=-1, m=1, bq=1, sh=0 & q=0 \\
+\texttt{REQ-09} & \PLAN & acc=-1, m=1, bq=0, sh=0 & q=0 \\
+\texttt{REQ-10} & \PLAN & acc=24'sh7FFFFF, m=16'sh7FFF, bq=0, sh=23 & q=63 \\
+\texttt{REQ-11} & \PLAN & acc=24'sh800000, m=16'sh7FFF, bq=0, sh=23 & q=0 \\
+\texttt{REQ-12} & \PLAN & acc=24'sh7FFFFF, m=16'sh8000, bq=0, sh=23 & q=0 \\
+\texttt{REQ-13} & \PLAN & acc=24'sh000FFF, m=1, bq=0, sh=12 & q=0 \\
+\texttt{REQ-14} & \PLAN & acc=24'sh001000, m=1, bq=0, sh=12 & q=1 \\
+\texttt{REQ-15} & \PLAN & acc=0, m=0, bq=30'sh1FFFFFFF, sh=0 & q=63 \\
+\texttt{REQ-16} & \PLAN & acc=0, m=0, bq=30'sh20000000, sh=23 & q=0 \\
+\texttt{REQ-17} & \PLAN & acc=0, m=0, bq=528482304 (63<<23), sh=23 & q=63 \\
+\texttt{REQ-18} & \PLAN & acc=1, m=1, bq=0, sh=0 vs sh=23 & q=1 vs q=0 \\
+\texttt{REQ-19} & \PLAN & sweep\_sh over sh=0..23, in-range operands & Matches >>> sh reference \\
+\texttt{REQ-20} & \PLAN & \$isunknown(q) on every directed vector & False \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Negative totals must clamp to 0 before any shift; a signed shift that is
+  \item Overflow is defined as any bit at or above sh + 6; this makes total == 63
+  \item The accumulator split at bit 11/12 must reproduce a full signed product;
+  \item m and bq are signed: min m = -32768 and min bq = -536870912 invert the
+  \item Maximum shift sh = 23 exercises sh[4:3] = 2 and sh[2:0] = 7; design
+  \item All inputs are combinational and fully driven; any X on total would be a
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_requant_pool ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{rx\_buffer}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{rx\_buffer}}\label{tab:vp_rx_buffer}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{RX1} & \IMPL & feed(0,0,0) raster order, pixA[i]=i[3:0], no gaps & frame\_ready sets within 20 cycles; check\_mem 0 mismatches \\
+\texttt{RX2} & \IMPL & feed(0,1,3) raster, pixB[i]=(i*7+3)\&15, idle gaps every 3 pixels & frame\_ready; all 4096 nibbles match \\
+\texttt{RX3} & \IMPL & feed(2,2,0) LCG-shuffled order, pixC[i]=(i*11+5)\&15 & frame\_ready; all nibbles match \\
+\texttt{RX4} & \IMPL & First 1000 shuffled pixels, then feed(0,1,0) starting with input\_first & frame\_ready; memory holds only second frame \\
+\texttt{RX5} & \IMPL & Valid (0,0) pixel with input\_first, then input\_last with pixel\_valid=0; then full feed(0,2,0) & No frame\_ready from bare last; ready after full frame \\
+\texttt{RX6} & \IMPL & Two consecutive full frames, second with pixB & Ready after each frame; memory holds second frame \\
+\texttt{RX7} & \IMPL & 100 raster pixels, reset mid-frame, then full feed(0,2,0) & No ready immediately after reset; ready and correct memory after frame \\
+\texttt{RX8} & \PLAN & Full raster frame with accept=0 for 50 cycles in the middle, then accept=1 & Pixels during accept=0 dropped; frame completes only if the driver retries them; checker records the drop \\
+\texttt{RX9} & \PLAN & One-pixel frame: input\_first=1, input\_last=1, pixel\_valid=1, pixel at (0,0) & Frame flushes and frame\_ready sets; word contains one nibble \\
+\texttt{RX10} & \PLAN & Last pixel at (63,63), then input\_first=1 on the very next beat & Restart wins: the new frame starts; the previous dirty cache/pending read is abandoned (current RTL). Test records this hazard; a required flush would need an RTL change \\
+\texttt{RX11} & \PLAN & pixel\_valid=1 in S\_IDLE with input\_first=0 & Pixel is not accepted, no write, no state change \\
+\texttt{RX12} & \PLAN & pixel/pos\_x/pos\_y driven to X or changing values while pixel\_valid=0 & No acceptance and no memory write \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Two pixels of the same word arriving on consecutive cycles: must merge in the
+  \item A new pixel for a different word while the previous word is still dirty:
+  \item input\_last attached to a pixel whose read is still in flight (S\_RD\_L):
+  \item A frame restart with input\_first while the cache is dirty: the old cache
+  \item accept=0 while pixel\_valid=1: take is false, so the pixel must not
+  \item Bank crossing at word index 1024 (win[10]): we0 and we1 must be
+  \item End-of-stream flush: with an idle stream after input\_last, S\_RD\_L then
+  \item An immediate input\_first on the next beat abandons the previous frame's
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_rx_proto ARGS="+WAVE=1"
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{spi\_collector\_oversample}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{spi\_collector\_oversample}}\label{tab:vp_spi_collector_oversample}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{C1} & \IMPL & Reset, release, accept=1 (...:390) & All outputs 0; err\_count=0 \\
+\texttt{C2} & \IMPL & Header 0xA5, then valid (0,0) pixel 4'h5 (...:399) & One hdr\_ok; beat with input\_first=1; no error \\
+\texttt{C3} & \IMPL & Valid interior (10,20) packet (...:408) & Beat with both frame flags 0; no error \\
+\texttt{C4} & \IMPL & Valid (63,63) packet (...:415) & Beat with input\_last=1; err\_code=11 because pkt\_cnt != 4095 \\
+\texttt{C5} & \IMPL & Valid packet with CRC-4 bit inverted (...:423) & No beat; err\_code=01; err\_count +1 \\
+\texttt{C6} & \IMPL & Valid packet with byte-0 header bit flipped (...:432) & No beat; err\_code=01; err\_count +1 \\
+\texttt{C7} & \IMPL & Valid packet with sync nibble bit flipped (...:441) & No beat; err\_code=01; err\_count +1 \\
+\texttt{C8} & \IMPL & accept=0 during a valid interior packet (...:450) & No beat; err\_code=10; err\_count +1 \\
+\texttt{C10} & \IMPL & CS raised after 16 bits (...:461) & No beat; err\_code=11; err\_count +1 \\
+\texttt{C11} & \IMPL & Header, then 32 bits plus one extra SCK edge (...:469) & Beat once; err\_code=11; count +1 \\
+\texttt{C12} & \IMPL & Header, (0,0), corrupted interior, (63,63), new header + (0,0) (...:479) & Corrupt packet dropped; last beat with err\_code=11; new frame beats with input\_first \\
+\texttt{C13} & \IMPL & Header, then 4096 valid packets raster order (...:502) & 4096 beats; first/last flags; err\_count=0 \\
+\texttt{C14} & \IMPL & Header, 64 valid packets at y=7 (...:518) & 64 beats; no error \\
+\texttt{C15} & \IMPL & Valid (0,0) without header, then header + same packet (...:536) & First rejected err\_code=11; second beats with input\_first \\
+\texttt{C16} & \PLAN & Header, then 300 CRC-corrupt packets & err\_count stops at 8'd255; later errors do not wrap \\
+\texttt{C17} & \PLAN & One full frame at SCK\_HALF = 40000 ps (12.5 MHz) & Same beats and no errors as C13 \\
+\texttt{C18} & \PLAN & Header, 10 packets, repeated header, then (0,0) & hdr\_ok again; pkt\_cnt restarts; (0,0) emits input\_first with no boundary error \\
+\texttt{C19} & \PLAN & Header 0xA5 sent while accept=0 & No hdr\_ok; err\_code=10; err\_count +1 \\
+\texttt{C20} & \PLAN & Header 0x5A (wrong value) in one CS-low interval & No hdr\_ok; err\_code=11; count +1 \\
+\texttt{C21} & \PLAN & Header, then an interior packet (1,1) before (0,0) & Interior beat has no input\_first; later (0,0) raises err\_code=11 \\
+\texttt{C22} & \PLAN & CS abort after 0, 8, 16, and 31 SCK edges & Each abort emits err\_code=11 with no beat \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item A transaction shorter than 32 bits: CS rise in S\_RECV aborts the packet.
+  \item A 32-bit packet with a correct CRC but no preceding header is rejected with
+  \item accept=0 at the 32nd edge: the packet is dropped and reported as refused
+  \item (0,0) when pkt\_cnt != 0 and (63,63) when pkt\_cnt != 4095 each raise a
+  \item err\_count saturation at 255: the increment is gated by err\_count != ERR\_MAX.
+  \item Two-stage synchronizers: SCK high/low phases must each span at least one
+  \item Frame start/end flags come from packet position, not an internal pixel
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+make -C tb/spi_collector_oversample wave
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{spi\_result\_sender}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{spi\_result\_sender}}\label{tab:vp_spi_result_sender}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{S1} & \IMPL & Reset, release & result\_ready=0, miso=0 \\
+\texttt{S2} & \IMPL & give\_result(0xA5A5A5A5,1,0) with CS high & result\_ready=1; miso stays 0 \\
+\texttt{S3} & \IMPL & 48-bit read of that packet & Packet equals mk\_packet, CRC-8 correct; result\_ready clears \\
+\texttt{S4} & \IMPL & Second 48-bit read after S3 & Returns 48'h0; ready stays 0 \\
+\texttt{S5} & \IMPL & pulse\_frame\_start, then read & Ready clears; read returns zeros \\
+\texttt{S6} & \IMPL & result=0, person=0, frame\_err=0 & Packet matches; CRC is not zero \\
+\texttt{S7} & \IMPL & 0xFFFFFFFF, person=1, frame\_err=1 & Packet matches; frame\_err bit is 1 \\
+\texttt{S8} & \IMPL & Walking values 0x1, 0x2, 0x80000000, 0x7FFFFFFF & Every packet matches \\
+\texttt{S9} & \IMPL & Read 10 bits, raise CS, then full read & Abort leaves result\_ready=1; retry returns the same packet \\
+\texttt{S10} & \IMPL & 48-bit read while result\_ready=0 & miso=0 every bit; ready stays 0; all-zero frame fails CRC \\
+\texttt{S11} & \IMPL & Complete a read, then two new results & Each new packet matches \\
+\texttt{S12} & \IMPL & 8 frame\_start -> result -> read cycles & Every packet matches; ready sets/clears each cycle \\
+\texttt{S13} & \IMPL & One read at 2.5 MHz (SV, half=200000 ps); at clk/8 (C++, half=4) & Packet matches at both rates \\
+\texttt{S14} & \IMPL & 32 frame\_start -> result -> read cycles & Every packet matches; no stuck ready \\
+\texttt{S15} & \PLAN & Call spi\_read\_inject: inject a new result after 10 bits & In-flight 48 bits unchanged; after completion ready clears. Current RTL clears res\_pend\_ff in read\_complete, so the injected result is not re-armed; the test documents this \\
+\texttt{S16} & \PLAN & Complete one read; sample read\_done for 4 cycles & Exactly one pulse, on the CS-rise cycle that ends the 48-bit read; no pulse on abort or frame\_start \\
+\texttt{S17} & \PLAN & pulse\_frame\_start while cs=0 and S\_SHIFT is active & In-flight 48 bits still shift out; after the transaction result\_ready=0 and no packet is armed \\
+\texttt{S18} & \PLAN & 48 bits plus one extra SCK rising edge with CS still low & miso stays 0 after bit 47; no second read\_done \\
+\texttt{S19} & \PLAN & Abort after 0, 1, 24, and 47 bits, then retry each & Each retry returns the same packet; ready stays 1 across aborts \\
+\texttt{S20} & \PLAN & result\_valid asserted on the same clk that completes a read & read\_complete has priority: the new result is not latched and is lost; ready clears \\
+\texttt{S21} & \PLAN & Two result\_valid pulses before any read & Only the latest result is packetized \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item A second read must return zeros because tx\_loaded\_ff is cleared; otherwise
+  \item CS rising during S\_SHIFT must abort without consuming the packet; retry
+  \item All-zero payload with CRC\_INIT=8'hFF must produce a nonzero, valid CRC so an
+  \item frame\_start must clear a pending result so a result from the previous image
+  \item A result arriving during an active read is latched in res\_ff but
+  \item sck and cs are asynchronous: the 2-flop synchronizers add latency and the
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+make -C tb/spi_result_sender wave
+\end{Verbatim}
+
+\subsection{VPlan: \texttt{weight\_rom}}
+\begin{longtable}{@{}l c p{5.0cm} p{5.5cm}@{}}
+\caption{Danh sách ca kiểm thử cho \texttt{weight\_rom}}\label{tab:vp_weight_rom}\\
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Trạng thái} & \textbf{Kích thích (Stimulus)} & \textbf{Kết quả kỳ vọng} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{WR-01} & \PLAN & Read address 0 & dout == lo\_mem[0] from w\_packed\_lo.mem \\
+\texttt{WR-02} & \PLAN & Read address 2047 & dout == lo\_mem[2047] \\
+\texttt{WR-03} & \PLAN & Read address 2048 & dout == hi\_mem[0] from w\_packed\_hi.mem \\
+\texttt{WR-04} & \PLAN & Read address 2528 & dout == hi\_mem[480] \\
+\texttt{WR-05} & \PLAN & Sequence 0, 2048, 1, 2049, 2047, 2528 & Each word appears one clock later with the correct bank \\
+\texttt{WR-06} & \PLAN & Present the same address for 100 cycles & dout stable \\
+\texttt{WR-07} & \PLAN & New valid address every clock & One 32-bit word per clock, fixed one-clock latency \\
+\texttt{WR-08} & \PLAN & Read before elapsed initialization (simulation start) & X or undefined; no functional claim \\
+\texttt{WR-09} & \PLAN & Addresses 2529, 3000, 4095 & Values are undefined/unused; test only checks no crash \\
+\texttt{WR-10} & \PLAN & Sweep all 2529 valid addresses and compare against the .mem files & Every word matches exactly \\
+\end{longtable}
+{\footnotesize\textbf{Trường hợp góc (Corner cases):}}
+\begin{itemize}\footnotesize
+  \item Bank boundary 2047 -> 2048 is the highest-risk address decode point; the
+  \item addr[10:0] aliases the low bank and addr[8:0] aliases the high bank, so
+  \item Only 481 of the 512 high-bank entries are loaded by
+  \item The .mem files are shallower than the arrays. iverilog emits
+  \item There is no reset. Simulation depends entirely on the initial \$readmemh;
+  \item Consumers issue the address one cycle ahead (for example conv\_layer), so a
+\end{itemize}
+{\footnotesize\textbf{Lệnh xuất waveform (\texttt{+WAVE}):}}
+\begin{Verbatim}[fontsize=\tiny, numbers=none]
+cd tb/sv && make vlwave-tb_weight_rom
+# or, with iverilog:
+cd tb/sv && make run-tb_weight_rom ARGS="+WAVE +WAVEFILE=tb/sv/waves/tb_weight_rom.vcd"
+\end{Verbatim}
+

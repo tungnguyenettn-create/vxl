@@ -1,0 +1,37 @@
+{\scriptsize
+\begin{longtable}{@{}l r r r r r l@{}}
+\caption{Phân bổ tài nguyên theo thực thể con (Quartus Dec 13, \texttt{person\_cnn.fit.rpt}) và công suất tham chiếu (Dec 12, \texttt{power.rpt})}\label{tab:entity_util}\\
+\toprule
+Thực thể (Entity) & Logic Cells & Regs & Mem (bits) & M9K & DSP9 & Công suất* \\
+\midrule\endfirsthead
+\toprule
+Thực thể (Entity) & Logic Cells & Regs & Mem (bits) & M9K & DSP9 & Công suất* \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{person\_cnn\_top\_synth} & 4082 (1) & 1498 (0) & 129024 & 16 & 4 & 33.92 mW (8.44 mW) \\
+\texttt{person\_cnn\_top:u\_cnn} & 4081 (122) & 1498 (18) & 129024 & 16 & 4 & 25.47 mW (0.53 mW) \\
+\texttt{conv\_layer:u\_conv} & 3142 (1950) & 1072 (879) & 81920 & 10 & 4 & 17.86 mW (10.20 mW) \\
+\texttt{bn\_rom:u\_bn} & 541 (541) & 0 (0) & 0 & 0 & 0 & 0.91 mW (0.91 mW) \\
+\texttt{pe\_array:u\_pes} & 652 (194) & 192 (192) & 0 & 0 & 0 & 2.04 mW (1.26 mW) \\
+\texttt{pe\_lane:lanes[0].u\_pe} & 57 (57) & 0 (0) & 0 & 0 & 0 & 0.10 mW (0.10 mW) \\
+\texttt{pe\_lane:lanes[1].u\_pe} & 58 (58) & 0 (0) & 0 & 0 & 0 & 0.08 mW (0.08 mW) \\
+\texttt{pe\_lane:lanes[2].u\_pe} & 58 (58) & 0 (0) & 0 & 0 & 0 & 0.11 mW (0.11 mW) \\
+\texttt{pe\_lane:lanes[3].u\_pe} & 56 (56) & 0 (0) & 0 & 0 & 0 & 0.09 mW (0.09 mW) \\
+\texttt{pe\_lane:lanes[4].u\_pe} & 57 (57) & 0 (0) & 0 & 0 & 0 & 0.10 mW (0.10 mW) \\
+\texttt{pe\_lane:lanes[5].u\_pe} & 57 (57) & 0 (0) & 0 & 0 & 0 & 0.09 mW (0.09 mW) \\
+\texttt{pe\_lane:lanes[6].u\_pe} & 58 (58) & 0 (0) & 0 & 0 & 0 & 0.08 mW (0.08 mW) \\
+\texttt{pe\_lane:lanes[7].u\_pe} & 57 (57) & 0 (0) & 0 & 0 & 0 & 0.12 mW (0.12 mW) \\
+\texttt{weight\_rom:u\_wrom} & 1 (1) & 1 (1) & 81920 & 10 & 0 & 4.37 mW (0.03 mW) \\
+\texttt{gap\_fc:u\_fc} & 259 (259) & 108 (108) & 0 & 0 & 0 & 1.06 mW (1.06 mW) \\
+\texttt{job\_sched:u\_sched} & 148 (148) & 49 (49) & 0 & 0 & 0 & 1.02 mW (1.02 mW) \\
+\texttt{layer\_cfg:u\_lcfg} & 7 (7) & 0 (0) & 0 & 0 & 0 & 0.03 mW (0.03 mW) \\
+\texttt{mem\_bank6:u\_b0} & 0 (0) & 0 (0) & 8192 & 1 & 0 & 0.54 mW (0.00 mW) \\
+\texttt{mem\_bank6:u\_b1} & 0 (0) & 0 (0) & 8192 & 1 & 0 & 0.54 mW (0.00 mW) \\
+\texttt{mem\_bank6:u\_b2} & 0 (0) & 0 (0) & 6144 & 1 & 0 & 0.52 mW (0.00 mW) \\
+\texttt{mem\_t1:u\_t1} & 0 (0) & 0 (0) & 24576 & 3 & 0 & 1.51 mW (0.00 mW) \\
+\texttt{rx\_buffer:u\_rx} & 81 (81) & 32 (32) & 0 & 0 & 0 & 0.33 mW (0.33 mW) \\
+\texttt{spi\_collector\_oversample:u\_spi\_rx} & 149 (149) & 81 (81) & 0 & 0 & 0 & 0.67 mW (0.67 mW) \\
+\texttt{spi\_result\_sender:u\_spi\_tx} & 176 (176) & 138 (138) & 0 & 0 & 0 & 0.87 mW (0.87 mW) \\
+\end{longtable}
+}
+{\footnotesize *Giá trị công suất lấy từ \texttt{synth/person\_cnn\_top/power.rpt} (bản biên dịch 12/12/2026, tổng nhiệt 92.41 mW, vectorless default toggle rate). Định dạng \texttt{tổng (riêng)}.}

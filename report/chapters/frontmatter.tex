@@ -1,0 +1,117 @@
+% ==================== TRANG BÌA CHÍNH ====================
+\begin{titlepage}
+\begin{tikzpicture}[remember picture, overlay]
+  % Background accent bands
+  \fill[navy] (current page.north west) rectangle ([yshift=-11.2cm]current page.north east);
+  \fill[teal] ([yshift=-11.2cm]current page.north west) rectangle ([yshift=-11.45cm]current page.north east);
+  % Subtle geometric circuit grid on header
+  \begin{scope}[opacity=0.09, white, line width=0.6pt]
+    \foreach \x in {0,1.2,...,22} {
+      \draw ([xshift=\x cm]current page.north west) -- ([xshift=\x cm, yshift=-11.2cm]current page.north west);
+    }
+    \foreach \y in {0,1.2,...,11.2} {
+      \draw ([yshift=-\y cm]current page.north west) -- ([yshift=-\y cm]current page.north east);
+    }
+    \foreach \px/\py in {14/2.4, 16.4/2.4, 16.4/4.8, 18.8/4.8, 15.2/7.2, 17.6/7.2, 17.6/9.6} {
+      \fill ([xshift=\px cm, yshift=-\py cm]current page.north west) circle (3pt);
+    }
+    \draw[line width=1.4pt] ([xshift=14cm, yshift=-2.4cm]current page.north west)
+      -- ([xshift=16.4cm, yshift=-2.4cm]current page.north west)
+      -- ([xshift=16.4cm, yshift=-4.8cm]current page.north west)
+      -- ([xshift=18.8cm, yshift=-4.8cm]current page.north west);
+    \draw[line width=1.4pt] ([xshift=15.2cm, yshift=-7.2cm]current page.north west)
+      -- ([xshift=17.6cm, yshift=-7.2cm]current page.north west)
+      -- ([xshift=17.6cm, yshift=-9.6cm]current page.north west);
+  \end{scope}
+
+  % Header text
+  \node[anchor=north west, text=white, font=\sffamily\small\bfseries] at ([xshift=2.2cm, yshift=-1.6cm]current page.north west)
+    {BÁO CÁO KỸ THUẬT CHUYÊN SÂU \;|\; HARDWARE--SOFTWARE CO-DESIGN};
+
+  \node[anchor=north west, text=softteal, font=\sffamily\footnotesize] at ([xshift=2.2cm, yshift=-2.3cm]current page.north west)
+    {Cyclone IV E EP4CE6E22C8N \;$\bullet$\; Power-of-2 Quantized CNN \;$\bullet$\; SPI Single-CS \;$\bullet$\; ESP32 \& FT232H};
+
+  \node[anchor=north west, text=white, text width=16.2cm, align=left, font=\sffamily\Huge\bfseries] at ([xshift=2.2cm, yshift=-3.9cm]current page.north west)
+    {Thiết kế, Tối ưu hóa và Kiểm chứng\\Bộ tăng tốc CNN Phát hiện Người\\trên FPGA Tài nguyên Thấp};
+
+  \node[anchor=north west, text=softbg, text width=15.6cm, align=left, font=\sffamily\large] at ([xshift=2.2cm, yshift=-8.4cm]current page.north west)
+    {Hành trình từ Golden Model số nguyên, thử nghiệm Bambu HLS \& Chisel/Scala đến kiến trúc FSMD 8-PE-Lane mô-đun hóa, kiểm chứng bao phủ chức năng và triển khai thực tế với ESP32 \& Webcam qua FT232H};
+
+  % Footer bar
+  \fill[navy] (current page.south west) rectangle ([yshift=1.1cm]current page.south east);
+  \node[anchor=center, text=white, font=\sffamily\footnotesize] at ([yshift=0.55cm]current page.south)
+    {Biên soạn bằng XeLaTeX \;|\; Phiên bản báo cáo 1.0 \;|\; Tháng 12 năm 2026};
+\end{tikzpicture}
+
+\vspace*{12.4cm}
+
+% Mini architecture badge strip
+\begin{center}
+\begin{tikzpicture}[
+  box/.style={draw=navy!30, fill=softbg, rounded corners=3pt, minimum width=3.1cm, minimum height=1.8cm, align=center, font=\sffamily\small},
+  num/.style={font=\sffamily\Large\bfseries\color{teal}}
+]
+  \node[box] (b1) at (0,0) {{\color{teal}\Large\bfseries 685,304}\\[2pt]{\footnotesize chu kỳ / ảnh}\\{\scriptsize (13.7 ms @ 50 MHz)}};
+  \node[box, right=0.35cm of b1] (b2) {{\color{teal}\Large\bfseries 6.54$\times$}\\[2pt]{\footnotesize tăng tốc vs 1-lane}\\{\scriptsize (8 PE lane song song)}};
+  \node[box, right=0.35cm of b2] (b3) {{\color{teal}\Large\bfseries 16 / 30}\\[2pt]{\footnotesize khối M9K (53\%)}\\{\scriptsize 4,082 / 6,272 LE (65\%)}};
+  \node[box, right=0.35cm of b3] (b4) {{\color{teal}\Large\bfseries 1,946 / 1,946}\\[2pt]{\footnotesize ảnh khớp bit-exact}\\{\scriptsize + 1,000/1,000 ESP32}};
+\end{tikzpicture}
+\end{center}
+
+\vspace{1.2cm}
+
+\begin{tcolorbox}[enhanced, colback=white, colframe=rulegray, boxrule=0.8pt, arc=3pt, left=14pt, right=14pt, top=10pt, bottom=10pt]
+\sffamily\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\textbf{\color{navy}Dự án mã nguồn:} & \texttt{person\_cnn\_accelarator} (kèm \texttt{golden\_model.ipynb}, \texttt{golden\_model\_hex.ipynb}, \texttt{bambu\_test/}, \texttt{test.scala}) \\
+\textbf{\color{navy}Kiến trúc mạng:} & \texttt{8p-16p-24-32p-32} (sau cắt tỉa: \texttt{[8, 16, 23, 31, 29]}, P2W4--A6--IN4, GAP + 2-class FC) \\
+\textbf{\color{navy}Chip FPGA mục tiêu:} & Intel/Altera Cyclone IV E \textbf{EP4CE6E22C8N} (6,272 LE, 30 M9K, 30 DSP9, 50 MHz board clock) \\
+\textbf{\color{navy}Công cụ tổng hợp:} & Quartus Prime Lite Edition 25.1std.0 Build 1129 \\
+\textbf{\color{navy}Công cụ kiểm chứng:} & Verilator 5.020, Icarus Verilog 12, Python 3, ESP-IDF v5.3.6 (ESP32-WROOM-32), pyftdi/OpenCV (FT232H) \\
+\textbf{\color{navy}Ngưỡng quyết định:} & $D = \text{acc}_{fc1} - \text{acc}_{fc0} > 2688 \Rightarrow \text{person} = 1$ \\
+\textbf{\color{navy}Công suất ước lượng:} & 92.41 mW tổng nhiệt (30.06 mW dynamic, 43.49 mW static, 18.86 mW I/O; PowerPlay 50 MHz) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\vspace{1.2cm}
+\begin{center}
+{\sffamily\large\bfseries\color{navy}Tài liệu Thiết kế, Kiểm chứng và Triển khai Phần cứng}\\
+\vspace{0.3cm}
+{\sffamily\small\color{slate}Dựa trên toàn bộ mã nguồn, kế hoạch kiểm chứng (VPlan), báo cáo tổng hợp Quartus và nhật ký đo thực tế trên bo mạch.}
+\end{center}
+\end{titlepage}
+
+% ==================== TRANG TÓM TẮT (TIẾNG VIỆT) ====================
+\chapter*{Tóm tắt Báo cáo}
+\addcontentsline{toc}{chapter}{Tóm tắt Báo cáo}
+
+Báo cáo này trình bày đầy đủ quá trình nghiên cứu, thiết kế, tái cấu trúc kiến trúc, kiểm chứng chức năng và triển khai phần cứng thực tế cho bộ tăng tốc mạng nơ-ron tích chập lượng tử hóa lũy thừa của 2 (\textit{Power-of-2 Quantized CNN}) phục vụ bài toán phát hiện người (\textit{Human Presence Detection}) trên nền tảng FPGA tài nguyên thấp Intel/Altera Cyclone IV E \textbf{EP4CE6E22C8N}.
+
+Toàn bộ dự án bắt nguồn từ bài báo tham chiếu của Sanjeet, Sahoo và Fujita (IEEE TCAS-II, 2023) về việc thay thế phép nhân tích chập bằng phép dịch bit dựa trên trọng số lũy thừa của 2 kết hợp đầu vào độ chính xác thấp. Nhóm phát triển mở rộng ý tưởng này cho ảnh xám 4-bit ($64\times 64$), tích hợp gấp tham số \textit{BatchNorm} (\textit{BatchNorm Folding}) vào hệ số nhân nguyên 16-bit $M$ và độ lệch 30-bit $B_q$ có làm tròn sẵn, sử dụng \textit{Global Average Pooling} (GAP) kết hợp lớp \textit{Fully Connected} (FC) hai lớp và quy về một ngưỡng quyết định số nguyên duy nhất $D = \text{acc}_{fc1} - \text{acc}_{fc0} > 2688$.
+
+Hành trình kỹ thuật trải qua bốn giai đoạn rõ rệt:
+
+\begin{enumerate}
+  \item \textbf{Xây dựng Mô hình Golden Bit-Exact (\texttt{golden\_model.ipynb}, \texttt{golden\_model\_hex.ipynb}, \texttt{golden\_model\_mem.py}):} Trích xuất trọng số đã cắt tỉa kênh lặp (\texttt{[8, 16, 23, 31, 29]} từ \texttt{8p-16p-24-32p-32}), kiểm chứng đối chiếu từng tầng với PyTorch (mức độ đồng thuận quyết định \textbf{99.89\%} trên 921 ảnh kiểm thử, chỉ lệch 1 ảnh sát biên), kiểm chứng 100\% trùng khớp trên các tệp \texttt{.hex}, và mở rộng sang định dạng \texttt{.mem} mô phỏng chính xác độ rộng thanh ghi phần cứng (bộ tích lũy 24-bit wrap, tổng requant 41-bit) cho \textbf{1,946 vector kiểm thử} (918 ảnh thực, 1,024 ảnh ngẫu nhiên đồng đều, 4 ảnh góc).
+
+  \item \textbf{Thử nghiệm các phương pháp hiện thực hóa đơn giản (Bambu HLS \& Chisel/Scala):} Nhóm xây dựng bản thử nghiệm C bằng Bambu HLS (\texttt{bambu\_test/cnn.c} sinh \texttt{cnn\_top.v} dài 10,978 dòng với 52 module con tự động) và bản RTL bằng Chisel/Scala (\texttt{test.scala} sinh \texttt{PersonCnn.v} phẳng 2,342 dòng với 1 module duy nhất) kết hợp testbench \textit{self-check}. Tuy nhiên, các thiết kế ban đầu chỉ thực hiện tuần tự 1 phép tính mỗi chu kỳ, kiểm tra đơn lẻ từng tầng và dừng lại ở mức xấp xỉ \textbf{4 triệu chu kỳ/ảnh} (theo ghi nhận thực nghiệm ban đầu của nhóm; tính toán giải tích cho 1-lane conv thuần là 4,483,008 chu kỳ), không đạt kỳ vọng về tốc độ, khó bảo trì và thiếu giao tiếp phần cứng thực tế.
+
+  \item \textbf{Tái thiết kế kiến trúc mô-đun hóa \texttt{person\_cnn\_accelarator}:} Nhóm tách hệ thống thành \textbf{18 tệp RTL độc lập} (tổng cộng 1,780 dòng Verilog thuần), triển khai \textbf{8 PE lane song song} không dùng DSP (\texttt{pe\_array.v}/\texttt{pe\_lane.v}) kết hợp bộ tái lượng tử hóa chia sẻ theo thời gian (\textit{time-multiplexed shared requant}, chỉ tốn 4 bộ nhân 9-bit = 2 DSP $18\times 18$), lập lịch \textit{fuse theo hàng} 136 job hai pha (\texttt{job\_sched.v}) và tái sử dụng bộ nhớ hai pha với ring buffer 4 hàng (\texttt{bank0/1/2} và \texttt{T1}). Thiết kế mới đạt đúng \textbf{685,304 chu kỳ/ảnh} trên Verilator (\textbf{13.706 ms} ở 50 MHz), đạt tốc độ tăng tốc \textbf{6.54$\times$} so với 1-lane conv lý thuyết (\textbf{6.75$\times$} so với 1-lane padded và \textbf{5.84$\times$} so với mốc tham khảo 4M chu kỳ), sử dụng \textbf{4,082 / 6,272 LE (65\%)}, \textbf{1,498 thanh ghi (24\%)}, \textbf{16 / 30 M9K (53\%)}, \textbf{4 / 30 DSP9 (13\%)}, và công suất nhiệt ước lượng \textbf{92.41 mW}.
+
+  \item \textbf{Tách SPI, kiểm chứng gần Functional Coverage và kiểm thử phần cứng thực tế:} Giao tiếp SPI được tách rõ ràng thành \texttt{spi\_collector\_oversample.v} (RX, CRC-4, header \texttt{0xA5}) và \texttt{spi\_result\_sender.v} (TX, readback 48-bit một lần, CRC-8 init \texttt{0xFF} nhằm loại bỏ khung toàn 0), nhưng dùng chung một chân \texttt{spi\_cs} qua định tuyến trạng thái top FSM. Nhờ mô-đun hóa, từng phần được xây dựng testbench riêng tiến sát \textit{functional coverage} (kế hoạch VPlan cho toàn bộ 18 khối, 69 ca đã triển khai / 192 ca hoạch định mở rộng, hồi quy 1,946/1,946 ảnh 0 lỗi, SPI e2e C++ 38/38, SV 50/50, collector 55/55, sender 113/113). Trên phần cứng thật, bộ thử nghiệm ESP32-WROOM-32 đạt \textbf{1,000/1,000 frame PASS} trong 176.0 s và \textbf{13/13 ca fault-injection PASS}, đồng thời tích hợp thành công webcam máy tính theo thời gian thực qua cầu nối \textbf{FT232H (MPSSE SPI)}.
+\end{enumerate}
+
+\section*{Abstract (English)}
+\addcontentsline{toc}{chapter}{Abstract (English)}
+
+This technical monograph documents the complete hardware--software co-design, architectural redesign, verification, and physical validation of a power-of-2 quantized convolutional neural network (CNN) accelerator for human presence detection targeting the resource-constrained Intel/Altera Cyclone IV E \textbf{EP4CE6E22C8N} FPGA. Starting from a PyTorch QAT and iteratively pruned model (\texttt{8p-16p-24-32p-32}, pruned to \texttt{[8, 16, 23, 31, 29]}, P2W4--A6--IN4), a bit-exact integer golden model was developed across \texttt{golden\_model.ipynb}, \texttt{golden\_model\_hex.ipynb}, and \texttt{golden\_model\_mem.py}, generating 1,946 golden vectors (918 unique dataset images, 1,024 uniform-random images, and 4 corner vectors).
+
+Initial hardware realizations using Bambu HLS (\texttt{bambu\_test/cnn.c}, emitting a 10,978-line netlist with 52 auto-generated submodules) and Chisel/Scala (\texttt{test.scala}, emitting a single flat 2,342-line Verilog module) relied on single-operation sequential execution and localized self-checking, stopping at roughly 4M cycles/frame (team's early baseline observation; analytical 1-lane conv MAC count is 4,483,008 cycles). To overcome these limitations, the accelerator was completely redesigned as \texttt{person\_cnn\_accelarator} across 18 modular Verilog RTL files (1,780 lines total) featuring 8 parallel multiplierless power-of-2 PE lanes, time-multiplexed shared BatchNorm requantization (4 DSP9 blocks), row-based fused two-phase scheduling (136 jobs), two-phase M9K memory aliasing (16/30 M9K blocks, 4,082/6,272 LEs), and a decoupled single-chip-select SPI front end (\texttt{spi\_collector\_oversample} and \texttt{spi\_result\_sender}) with CRC-4/CRC-8 protection (init \texttt{0xFF} for one-shot readback).
+
+The redesigned architecture achieves exactly \textbf{685,304 cycles/image} (13.706 ms at 50 MHz, 6.54$\times$ speedup over analytical 1-lane unpadded convolution and 6.75$\times$ over padded 8$\times$base), passes \textbf{1,946/1,946} bit-exact golden checks under Verilator (including SPI end-to-end sweeps), closes timing at \textbf{62.06 MHz} under a 20 ns constraint (62.74 MHz in the Dec 12 run; 83.86 MHz noted in an earlier 80 MHz-constrained run), dissipates \textbf{92.41 mW} total thermal power (PowerPlay vectorless estimate), and is validated on real hardware using both an \textbf{ESP32-WROOM-32} SPI master (\textbf{1,000/1,000} regression frames, \textbf{13/13} minimal fault-injection suite) and a live PC webcam connected via \textbf{FT232H MPSSE SPI}.
+
+\clearpage
+\section*{Lưu ý về tính trung thực dữ liệu}
+\begin{engnote}[Nguyên tắc trích dẫn số liệu trong báo cáo]
+Mọi số liệu tài nguyên FPGA, độ trễ chu kỳ, bảng trọng số, kết quả mô phỏng Verilator, độ bao phủ \textit{functional coverage}, cảnh báo Quartus và nhật ký ESP32 trong báo cáo này đều được trích xuất trực tiếp từ các tệp nguồn, tệp báo cáo và tệp log nằm trong kho mã nguồn của dự án. Các con số không có log lưu trữ trực tiếp trong kho (ví dụ: mốc $\sim$4M chu kỳ của đợt thử nghiệm HLS/Scala ban đầu, hoặc lần chạy Quartus ràng buộc 80 MHz đạt 83.86 MHz được tham chiếu lại trong \texttt{synth\_report.md}) đều được chú thích rõ nguồn gốc và phân biệt rành mạch với số liệu đo lường trực tiếp/tính toán giải tích. Mọi hạn chế hoặc phần chưa hoàn tất (như xung đột quy ước reset sync/async, module \texttt{addr\_gen.v} không instantiate, 10 khối chưa có unit testbench độc lập, cảnh báo \texttt{task\_wdt} trên ESP32) đều được ghi nhận đầy đủ và khách quan.
+\end{engnote}

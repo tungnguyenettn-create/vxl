@@ -1,0 +1,62 @@
+\chapter{Kết luận, Đánh giá So sánh và Hướng Phát triển}
+\label{ch:conclusion}
+
+\section{Tổng kết thành tựu và So sánh toàn diện các thế hệ thiết kế}
+
+Báo cáo đã ghi nhận trọn vẹn hành trình kỹ thuật từ bài toán học sâu lượng tử hóa đến hệ thống FPGA hoạt động thực tế trên chip Cyclone IV E \textbf{EP4CE6E22C8N}. Bảng~\ref{tab:final_compare_3gen} đặt lên bàn cân cả ba thế hệ hiện thực hóa phần cứng có mặt trong kho mã nguồn.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng so sánh toàn diện 3 thế hệ hiện thực hóa CNN Power-of-2 trong kho mã nguồn}
+\label{tab:final_compare_3gen}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+\textbf{Tiêu chí} & \textbf{Bambu HLS (\texttt{bambu\_test/})} & \textbf{Chisel/Scala (\texttt{test.scala})} & \textbf{\texttt{person\_cnn\_accelarator} (FSMD v2)} \\
+\midrule
+Ngôn ngữ thiết kế & C (\texttt{cnn.c}, 136 dòng) & Scala/Chisel3 (476 dòng) & Verilog thuần (18 tệp, 1,780 dòng) \\
+Verilog kết quả & 10,978 dòng, 52 module tự sinh & 2,342 dòng, 1 module phẳng & 18 module rõ ràng (+ 31 dòng synth top) \\
+Mức song song & 1 phép toán tuần tự & 1 MAC/cycle (pipeline S0--S15) & \textbf{8 PE lane song song} (0 DSP trong PE) \\
+Requant / DSP & \texttt{int64\_t} tuần tự & Tách $13\times 16 + 12\times 16$ & \textbf{Shared 4 DSP9} (2 DSP18 = 13\%) \\
+Bộ nhớ kích hoạt & 2 ping-pong toàn cục & 2 $\times$ $8192\times 6$b ($\approx 12$ M9K) & \textbf{2-phase alias + ring 4 hàng (6 M9K)} \\
+Tổng M9K (trên 30) & Chưa tổng hợp EP4CE6 & Vượt ngân sách dự kiến & \textbf{16 / 30 M9K (53\%)} \\
+Chu kỳ / ảnh & $\sim$4M+ (mốc ban đầu) & $\sim$4.48M+ (giải tích 1-lane) & \textbf{685,304 cycles} (13.7 ms @ 50 MHz) \\
+Tốc độ tăng tốc & $1.0\times$ (tham chiếu) & $\approx 1.0\times$ & \textbf{6.54$\times$} (vs 1-lane) / \textbf{5.84$\times$} (vs 4M) \\
+Giao tiếp ngoài & Con trỏ mảng C & \texttt{loadEn/Addr/Data} thô & \textbf{SPI Single-CS + CRC-4 / CRC-8 \texttt{0xFF}} \\
+Tài nguyên Quartus & Không có & Không có & \textbf{4,082 LE (65\%), 1,498 Reg (24\%)} \\
+$F_{\max}$ / Công suất & Không có & Không có & \textbf{62.06 MHz} @ 20 ns / \textbf{92.41 mW} \\
+Kiểm chứng & \texttt{tb.c} (vector nhỏ) & \texttt{sim\_main.cpp} (2 ảnh) & \textbf{1,946/1,946 ảnh + 18 VPlan + SPI E2E} \\
+Phần cứng thật & Chưa triển khai & Chưa triển khai & \textbf{ESP32 (1000/1000, 13/13) + FT232H} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Đánh giá mức độ hoàn thành mục tiêu \texttt{GOALS.md}}
+
+\begin{enumerate}
+  \item \textbf{Chu kỳ / ảnh ($< 800,000$):} \PASS\ --- đạt \textbf{685,304 chu kỳ/ảnh}, cố định tuyệt đối trên toàn bộ 1,946 ảnh (dư 14.3\% so với trần 800k).
+  \item \textbf{Ngân sách M9K ($\le 17/30$, $<60\%$):} \PASS\ --- đạt \textbf{16 / 30 khối M9K (53.3\%)}, chừa lại trọn vẹn 14 khối M9K.
+  \item \textbf{Tốc độ tăng tốc ($\ge 6\times$):} \PASS\ --- đạt \textbf{6.54$\times$} so với 1-lane unpadded conv lý thuyết (4,483,008 / 685,304) và \textbf{6.75$\times$} so với 1-lane padded (4,626,432 / 685,304).
+  \item \textbf{Tần số $F_{\max}$:} \PASS\ ở tần số bo mạch 50 MHz (dư +3.887 ns ở bản Dec 13, 62.06 MHz; +4.062 ns ở bản Dec 12, 62.74 MHz). Theo ghi nhận trong \texttt{synth\_report.md}, bản ràng buộc 80 MHz trước đó đã đạt \textbf{83.86 MHz}.
+  \item \textbf{Độ chính xác bit-exact:} \PASS\ --- 1,946/1,946 ảnh khớp hoàn toàn với \texttt{golden\_model\_mem.py} (cả ở chế độ tap từng layer lẫn qua giao tiếp SPI đầu cuối trong \texttt{c0..c3.log}).
+  \item \textbf{Triển khai và kiểm thử phần cứng thực tế:} \PASS\ --- ESP32-WROOM-32 đạt 1,000/1,000 frame liên tiếp (176.0 s) và 13/13 ca bơm lỗi \texttt{MINSUITE}; FT232H chạy live webcam UI ổn định với selftest golden.
+\end{enumerate}
+
+\section{Những hạn chế hiện tại và Bài học kinh nghiệm}
+
+\begin{itemize}
+  \item \textbf{Độ chính xác mô hình AI gốc ($\sim$74.5\% ở v1 $\to$ 76.3\% / AUC 0.8434 ở v2):} Bản v1 bị giới hạn bởi tập dữ liệu nhỏ ban đầu; khi mở rộng sang \texttt{dataset\_full} (217,197 ảnh) ở phiên bản \textbf{v2} (Chương~\ref{ch:v2_domain_expansion}), mô hình tăng vọt từ AUC \textbf{0.8142 $\to$ 0.8434} và độ chính xác \textbf{74.27\% $\to$ 76.27\%} mà \textbf{15/18 module RTL vẫn giữ nguyên 100\% từng byte} (chỉ sửa 10 dòng hằng số instance, vẫn vừa đúng 16 M9K, 4 DSP9, 61.90 MHz, 689,912 chu kỳ/ảnh).
+  \item \textbf{Nút cổ chai truyền ảnh SPI:} Trong thực tế với ESP32 (2.5 MHz, polling không DMA), thời gian gửi 4,096 gói chiếm tới $>90\%$ chu kỳ khung hình (176 ms tổng so với 13.7 ms suy luận FPGA).
+  \item \textbf{Kỹ thuật kiểm chứng và đồng nhất RTL:} Cần thống nhất spec reset đồng bộ/bất đồng bộ, dọn bỏ hoặc waive \texttt{addr\_gen.v}, bổ sung ảnh biên $D=2688/2689$, viết unit TB trực tiếp cho 10 khối còn lại, và sửa cảnh báo \texttt{task\_wdt} trong firmware ESP32.
+  \item \textbf{Bài học về ước lượng hiệu năng sớm:} Sự lệch $9\times$ trong ước lượng cũ của \texttt{eval.json} khẳng định rằng mọi quyết định kiến trúc đều phải dựa trên mô hình chu kỳ chính xác và mô phỏng Verilator thực tế.
+\end{itemize}
+
+\section{Hướng phát triển tương lai}
+
+\begin{enumerate}
+  \item \textbf{Tối ưu hóa giao tiếp tốc độ cao:} Nâng cấp SPI lên \textbf{DMA / Quad-SPI} hoặc sử dụng song song camera DVP gắn trực tiếp lên FPGA (tận dụng 14 khối M9K còn trống và 34.9\% LE còn dư) để đạt trọn tốc độ thực tế 73--90 FPS.
+  \item \textbf{Chồng lấp pipeline (Shadow Double-Buffer) hoặc 16 PE lane:} Thêm thanh ghi bóng 8$\times$24-bit cho pha \texttt{DRAIN} để ẩn 106,496 chu kỳ overhead (đặc biệt ở tầng L0), hoặc nhân đôi lên 16 lane (cần $\sim$450 LE thêm cho PE) nếu mở rộng sang FPGA lớn hơn.
+  \item \textbf{Đóng kín Functional Coverage và Sign-off:} Hoàn thiện 192 ca kiểm thử \PLAN\ trong 18 tệp VPlan, bổ sung đo logic analyzer A1--A5, chạy soak test 50,000 frame (B2), cầu nối UART 1,946 ảnh (F2) và quét tần số SCK (E1).
+  \item \textbf{Cải thiện độ chính xác mô hình:} Áp dụng kỹ thuật tăng cường dữ liệu, cân bằng nhãn (xử lý mẫu xung đột \texttt{img0354}), và huấn luyện lại QAT/pruning với ngân sách kênh tối ưu hơn (tận dụng phần M9K dư).
+  \item \textbf{Chuẩn hóa IP tái sử dụng:} Đóng gói thêm giao diện AXI4-Lite/AXI4-Stream hoặc Avalon-MM để tích hợp trực tiếp vào SoC Nios II / RISC-V / Zynq.
+\end{enumerate}

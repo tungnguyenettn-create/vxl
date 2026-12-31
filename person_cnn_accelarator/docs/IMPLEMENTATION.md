@@ -31,13 +31,15 @@
 
 ## Số liệu đo được (Verilator)
 
-- **685,319 cycles/ảnh**, cố định với mọi ảnh (từ `input_last` tới khi `busy`
-  xuống 0), thấp hơn giới hạn 800,000 và +18.5% so với ước lượng cơ bản
-  578,304 (trong biên ±20%).
+- **685,304 cycles/ảnh** đo bằng `tb_top` với ảnh nạp qua SPI (từ lúc gửi xong
+  ảnh tới khi `spi_busy` xuống 0), thấp hơn giới hạn 800,000 và +18.5% so với
+  ước lượng cơ bản 578,304 (trong biên ±20%). Số cũ 685,319 là phép đo trước
+  khi gộp SPI.
 - Toàn bộ tap `acc`/`out` của 5 layer, `S[0..28]`, `acc_fc0/1`, `D`, `people`
   khớp bit-exact golden.
-- **Hồi quy đầy đủ 1,946 ảnh** (918 dataset + 1,024 random + 4 corner): 0 lỗi,
-  mọi ảnh đúng 685,319 cycles.
+- **Hồi quy 1,946 ảnh** (918 dataset + 1,024 random + 4 corner): 0 lỗi trong
+  lần chạy trước khi gộp SPI. Cần chạy lại toàn bộ sau thay đổi single-CS;
+  lần này mới chạy mẫu 3 ảnh + các corner qua đường SPI.
 
 ## Sai lệch so với GOALS.md
 

@@ -1,0 +1,74 @@
+\chapter{Tích hợp Webcam Thời gian thực qua FT232H (MPSSE SPI)}
+\label{ch:ft232h}
+
+Song song với kiểm thử hồi quy ổn định trên ESP32, nhóm xây dựng một đường ống trình diễn tương tác thời gian thực kết nối \textbf{webcam máy tính (OpenCV)} trực tiếp với FPGA EP4CE6E22C8 thông qua IC cầu nối USB--SPI \textbf{FT232H} chạy ở chế độ \textbf{MPSSE (Multi-Protocol Synchronous Serial Engine)}. Toàn bộ mã nguồn nằm trong hai tệp \texttt{hardware\_test/ft232h\_person\_cnn.py} (177 dòng) và giao diện trực quan \texttt{hardware\_test/ft232h\_person\_cnn\_ui.py} (247 dòng).
+
+\section{Kiến trúc luồng xử lý và Sơ đồ đấu dây}
+
+Hình~\ref{fig:ft232h_pipe} minh họa chuỗi xử lý từ ống kính webcam đến nhãn phân loại hiển thị trên màn hình.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  blk/.style={draw=navy, fill=softbg, rounded corners=3pt, minimum width=2.3cm, minimum height=1.35cm, align=center, font=\sffamily\scriptsize, line width=0.9pt},
+  hl/.style={blk, draw=teal, fill=softteal, line width=1.1pt},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=1pt, color=navy}
+]
+  \node[blk] (cam) at (0,0) {\textbf{Webcam PC}\\OpenCV\\BGR Frame};
+  \node[blk] (prep) at (3.0,0) {\textbf{Tiền xử lý}\\Gray $\to$ Crop vuông\\$64\times 64$ \texttt{INTER\_AREA}\\$\gg 4$ (4-bit)};
+  \node[hl] (ft) at (6.2,0) {\textbf{FT232H}\\MPSSE SPI\\2.5 MHz USB Bulk\\\texttt{TABLE[4096][16]}};
+  \node[hl, fill=navy!10, draw=navy] (fpga) at (9.5,0) {\textbf{EP4CE6E22C8}\\\texttt{person\_cnn\_top}\\13.7 ms @ 50 MHz\\CRC-4 / CRC-8};
+  \node[blk] (ui) at (12.7,0) {\textbf{UI Dashboard}\\PERSON / NO PERSON\\Tỷ lệ $D / 2688$\\Preview $64\times 64$, FPS};
+
+  \draw[arr] (cam) -- (prep);
+  \draw[arr] (prep) -- (ft);
+  \draw[arr] (ft) -- node[above, font=\sffamily\tiny, color=teal] {0xA5 + 4096 pkts} (fpga);
+  \draw[arr] (fpga.south) -- ++(0,-0.65) -| node[pos=0.25, below, font=\sffamily\tiny, color=amber!85!black] {Readback 48-bit (\texttt{D, person, frame\_err, CRC-8})} (ft.south);
+  \draw[arr] (fpga.east) -- (ui.west);
+\end{tikzpicture}
+\caption{Đường ống suy luận thời gian thực từ Webcam máy tính qua FT232H MPSSE SPI tới FPGA EP4CE6E22C8.}
+\label{fig:ft232h_pipe}
+\end{figure}
+
+Bảng~\ref{tab:ft232h_pins} liệt kê ánh xạ chân giữa FT232H (kênh MPSSE ADBUS \texttt{D0..D6}) và header J5 trên FPGA (mức logic 3.3~V, \texttt{DIRECTION = SCK|MOSI|CS|RST}, \texttt{IDLE = CS|RST}).
+
+\begin{table}[htbp]
+\centering
+\caption{Đấu dây FT232H (MPSSE SPI) $\leftrightarrow$ FPGA EP4CE6E22C8}
+\label{tab:ft232h_pins}
+\small
+\begin{tabular}{@{}l c l c l@{}}
+\toprule
+\textbf{Chân FT232H} & \textbf{Bit mask} & \textbf{Hướng} & \textbf{Chân FPGA (J5)} & \textbf{Tín hiệu RTL} \\
+\midrule
+\texttt{D0} & \texttt{0x01} & FT232H $\to$ FPGA & \texttt{PIN\_38} & \texttt{spi\_sck} (2.5 MHz) \\
+\texttt{D1} & \texttt{0x02} & FT232H $\to$ FPGA & \texttt{PIN\_39} & \texttt{spi\_mosi} \\
+\texttt{D2} & \texttt{0x04} & FPGA $\to$ FT232H & \texttt{PIN\_43} & \texttt{spi\_miso} \\
+\texttt{D3} & \texttt{0x08} & FT232H $\to$ FPGA & \texttt{PIN\_42} & \texttt{spi\_cs} (single-CS) \\
+\texttt{D4} & \texttt{0x10} & FPGA $\to$ FT232H & \texttt{PIN\_50} & \texttt{spi\_result\_ready} \\
+\texttt{D5} & \texttt{0x20} & FPGA $\to$ FT232H & \texttt{PIN\_49} & \texttt{spi\_busy} \\
+\texttt{D6} & \texttt{0x40} & FT232H $\to$ FPGA & \texttt{PIN\_51} & \texttt{rst\_n} (active low) \\
+\texttt{GND} & --- & Chung & \texttt{GND} & GND chung (VIOB = 3.3 V) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kỹ thuật tối ưu USB Bulk: Bảng tra trước \texttt{TABLE[4096][16]}}
+
+Trên USB, nếu gọi hàm SPI riêng lẻ cho từng gói trong 4,096 gói pixel (giống cách giao dịch từng lệnh nhỏ), độ trễ USB round-trip ($\sim 1\text{ ms}$ mỗi lệnh!) sẽ khiến một ảnh tốn tới \textbf{hơn 4 giây}! Để khắc phục hoàn toàn nút cổ chai USB, \texttt{ft232h\_person\_cnn.py} sử dụng hai kỹ thuật rất hiệu quả:
+\begin{enumerate}
+  \item \textbf{Ghi trực tiếp lệnh bytecode FTDI MPSSE:} Sử dụng mã lệnh \texttt{0x80} (đặt trạng thái GPIO thấp \texttt{D0..D7}, lặp 6 lần để đảm bảo CS setup/hold/high vượt xa mức 60~ns), \texttt{0x11} (clock data bytes out on $-$ve edge, MSB first), \texttt{0x20} (clock data bytes in on $+$ve edge, đọc đúng 6 byte = 48 SCK), \texttt{0x81} (đọc trạng thái chân \texttt{ready/busy}) và \texttt{0x87} (flush buffer tức thì).
+  \item \textbf{Tiền tính toán bảng \texttt{TABLE[4096][16]}:} Vì chỉ có $4,096$ vị trí pixel và $16$ giá trị pixel 4-bit ($0..15$), script dựng sẵn toàn bộ $65,536$ chuỗi lệnh MPSSE hoàn chỉnh (gồm CS low + \texttt{0x11} + 4 byte CRC-4 + CS high) một lần duy nhất lúc khởi động. Khi gửi một frame ảnh thực tế, Python chỉ cần tra bảng và ghép chuỗi (\texttt{b"".join}) rồi đẩy cả \textbf{header + 4,096 gói} trong một luồng \texttt{ftdi.write\_data()} duy nhất!
+\end{enumerate}
+
+\section{Tự kiểm tra Golden, Khôi phục Lỗi và Giao diện UI}
+
+\begin{itemize}
+  \item \textbf{Self-test tự động khi khởi động:} Trước khi mở webcam, \texttt{ft232h\_person\_cnn.py} tự đọc tệp \texttt{image.h} (lấy từ \texttt{esp32\_cnn\_spi/main/image.h}), gửi ảnh mẫu xuống FPGA và so khớp tuyệt đối cặp \texttt{(D, person)}. Nếu sai lệch, chương trình dừng ngay với thông báo kiểm tra dây nối/bitstream (\texttt{--selftest} cho phép chạy riêng bước này).
+  \item \textbf{Xử lý kết quả cũ và khôi phục lỗi:} Trước mỗi ảnh, gọi \texttt{wait(BUSY, False, 0.2)}; nếu \texttt{READY} đang cao thì đọc xả gói cũ. Khi xảy ra \textbf{3 lỗi liên tiếp} (timeout hoặc \texttt{frame\_err} hoặc CRC-8 sai), host tự động phát xung reset phần cứng qua chân \texttt{D6} (\texttt{rst\_n}).
+  \item \textbf{Giao diện trực quan (\texttt{ft232h\_person\_cnn\_ui.py}):} Hiển thị đồng thời luồng webcam trực tiếp, ảnh xám 4-bit $64\times 64$ thực sự được gửi xuống FPGA (phóng to kiểu \textit{nearest-neighbor} lên $176\times 176$), nhãn kết quả \texttt{PERSON} / \texttt{NO PERSON}, giá trị $D$, thanh đo trực quan tỷ lệ $D / 2688$ (thang 0..$2\times$ ngưỡng với dải màu chuyển từ xanh lá sang đỏ), phím tắt \texttt{f} để lật gương ảnh, và bộ đếm FPS trực tiếp.
+\end{itemize}
+
+\begin{warnbox}[Lưu ý về sai khác bộ lọc nội suy tiền xử lý]
+Trong \texttt{golden\_model\_mem.py} (và \texttt{GOALS.md} mục 2.3), quy trình tiền xử lý chuẩn là \texttt{PIL Image.resize((64, 64), Image.BILINEAR)}. Ngược lại, trong \texttt{ft232h\_person\_cnn.py}, hàm \texttt{prepare()} cắt vuông chính giữa (\textit{center square crop}) và dùng \texttt{cv2.resize(..., cv2.INTER\_AREA)} (vì \texttt{INTER\_AREA} cho chất lượng khử răng cưa tốt hơn khi thu nhỏ ảnh webcam độ phân giải cao). Sự khác biệt này \textbf{không ảnh hưởng} tới phép kiểm tra \texttt{--selftest} (vì nạp thẳng vector packed từ \texttt{image.h}), nhưng cần lưu ý nếu muốn đối chiếu điểm số $D$ trực tiếp từ ảnh webcam chụp thô với script Python.
+\end{warnbox}

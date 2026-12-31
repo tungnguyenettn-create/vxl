@@ -1,0 +1,144 @@
+\chapter{Chiến lược Kiểm chứng Phân cấp và Kết quả Hồi quy 1,946 Ảnh}
+\label{ch:verif}
+
+Khác hẳn giai đoạn thử nghiệm ban đầu (chỉ có \texttt{tb.c} và \texttt{sim\_main.cpp} kiểm tra 2 ảnh ở mức đầu ra cuối), phiên bản \texttt{person\_cnn\_accelarator} xây dựng một \textbf{hạ tầng kiểm chứng đa tầng} (\textit{hierarchical verification suite}) bao gồm cả C++ (Verilator 5.020) và SystemVerilog (Icarus Verilog 12 / Verilator \texttt{--trace}), hướng tới tiệm cận \textit{functional coverage} đầy đủ cho cả đường dữ liệu tính toán lẫn giao thức SPI.
+
+\section{Kiến trúc Testbench Phân cấp (Mức 0 đến Mức 5 + SPI E2E)}
+
+Bảng~\ref{tab:tb_hierarchy} liệt kê toàn bộ các testbench đang hoạt động trong \texttt{person\_cnn\_accelarator/tb/}. Một điểm đáng chú ý là sau khi hợp nhất SPI single-CS, \textbf{toàn bộ các testbench lõi (Mức 0b, 3, 3b, 4, 5) đều nạp ảnh thật qua chân SPI} thay vì ghi tắt vào RAM, nhờ đó kiểm chứng liên tục đường nối đầu cuối.
+
+\begin{table}[htbp]
+\centering
+\caption{Danh mục đầy đủ các testbench phân cấp trong \texttt{person\_cnn\_accelarator/tb/}}
+\label{tab:tb_hierarchy}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}c l l X l@{}}
+\toprule
+\textbf{Mức} & \textbf{Testbench} & \textbf{DUT} & \textbf{Mục tiêu kiểm tra} & \textbf{Kết quả} \\
+\midrule
+1 & \texttt{tb\_pe\_lane} (C++/SV) & \texttt{pe\_lane} & 100,000 vector ngẫu nhiên: giải mã \texttt{e}, shift, dấu, \texttt{e=0}, wrap 24-bit. & \PASS \\
+2 & \texttt{tb\_requant\_pool} & \texttt{requant\_pool\_top} & \texttt{acc*M+Bq} 41-bit wrap, kẹp âm/tràn, max pool $2\times 2$, 5 tầng \texttt{img0000}. & \PASS \\
+0 & \texttt{tb\_rx\_proto} & \texttt{rx\_buffer} & 7 kịch bản stream: raster, gaps, shuffled, last-no-valid, B2B, restart, reset. & \PASS (7/7) \\
+0b & \texttt{tb\_proto\_top} & \texttt{person\_cnn\_top} & 2 khung qua SPI; gói rác bơm trong lúc \texttt{T\_RUN} bị bỏ qua. & \PASS \\
+3 & \texttt{tb\_layer} & \texttt{person\_cnn\_top} & So khớp tap \texttt{acc} và \texttt{out} theo từng tầng riêng lẻ với golden. & \PASS \\
+3b & \texttt{tb\_phase1/2} & \texttt{person\_cnn\_top} & Kiểm chứng riêng pha fuse L0+L1 và pha L2+L3+L4 trên ring buffer. & \PASS \\
+4 & \texttt{tb\_top} & \texttt{person\_cnn\_top} & Toàn mạng: \texttt{D}, \texttt{acc\_fc0/1}, \texttt{people}, mọi tap, giới hạn $<800$k clk. & \PASS \\
+5 & \texttt{tb\_regress} & \texttt{person\_cnn\_top} & Quét \texttt{image\_list.txt} (1,946 ảnh); tự chạy lại đầy đủ tap nếu fail. & \PASS (1,946/1,946) \\
+All & \texttt{tb\_all\_golden} & \texttt{person\_cnn\_top} & Quét 1,946 ảnh kèm coverage bins và SPI end-to-end (4 chunk log). & \PASS (1,946/1,946) \\
+RX & \texttt{tb\_spi\_collector\_oversample} & \texttt{spi\_collector} & Header \texttt{0xA5}, CRC-4, abort, extra SCK, no-hdr, refuse, err\_count. & \PASS (55 checks) \\
+TX & \texttt{tb\_spi\_result\_sender} & \texttt{spi\_result\_sender} & C++ \& SV: CRC-8 \texttt{0xFF}, one-shot, \texttt{D=0} (\texttt{0x39}), partial abort retry. & \PASS (113 checks $\times 2$) \\
+E2E & \texttt{tb/spi\_e2e} (C++) & \texttt{person\_cnn\_top} & Ma trận giao thức SPI single-CS chỉ điều khiển qua SPI pads. & \PASS (38 checks) \\
+E2E & \texttt{tb/person\_cnn\_spi} (SV) & \texttt{person\_cnn\_top} & Ma trận giao thức SPI tương đương, viết bằng SV self-checking. & \PASS (50 checks) \\
+Syn & \texttt{tb/synth\_ready\_smoke} & \texttt{person\_cnn\_top\_synth} & Smoke test trực tiếp gói phẳng \texttt{synthesis\_ready/}. & \PASS \\
+Lint & \texttt{iverilog -g2005} / Verilator & Toàn bộ RTL & Kiểm tra cú pháp, độ rộng bit và kết nối cổng. & \PASS \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cơ chế Debug Taps và Bitmap \texttt{seen}}
+
+Để giải quyết triệt để điểm yếu của self-check cũ (chỉ kiểm tra giá trị cuối $D$, không biết lỗi phát sinh ở tầng nào), \texttt{person\_cnn\_top.v} phơi bày bộ cổng quan sát \texttt{dbg\_acc\_*} (8 lane 24-bit cùng tọa độ \texttt{layer, y, x, cbase, mask}) và \texttt{dbg\_q\_*} (giá trị 6-bit sau requant/pool kèm \texttt{layer, c, y, x}). Khi tổng hợp Quartus, \texttt{person\_cnn\_top\_synth.v} để hở các cổng này để công cụ tối ưu hóa loại bỏ hoàn toàn chi phí logic debug.
+
+Trong mô phỏng, testbench ánh xạ mỗi tap nhận được về chỉ số tuyến tính $idx = c\cdot H\cdot W + y\cdot W + x$ và bật bit tương ứng trong mảng bitmap \texttt{seen}:
+\begin{itemize}
+  \item Bắt ngay \textbf{sai lệch giá trị đầu tiên} (\texttt{MISMATCH layer=... stage=... c=... y=... x=... exp=... got=...}).
+  \item Phát hiện \textbf{bỏ sót hoặc ghi trùng} phần tử (\texttt{coverage\_ok = 1} chỉ khi mọi bit trong bitmap được hit đúng 1 lần!).
+  \item Xác nhận trực tiếp tính đúng đắn của ring buffer 4 hàng và barrier trong \texttt{job\_sched.v} mà không cần mở hàng GB waveform.
+\end{itemize}
+
+\section{Ma trận Kiểm thử Giao thức SPI (14 Kịch bản A--N)}
+
+Bảng~\ref{tab:spi_matrix} tổng hợp 14 kịch bản giao thức trọng tâm được xác nhận bởi \texttt{tb/spi\_e2e} (C++, 38 checks), \texttt{tb/person\_cnn\_spi} (SV, 50 checks) và \texttt{spi\_result\_sender} (113 checks C++/SV).
+
+\begin{table}[htbp]
+\centering
+\caption{Ma trận kiểm thử giao thức SPI single-CS (trích từ \texttt{docs/TEST\_COVERAGE.md})}
+\label{tab:spi_matrix}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}c l c c X@{}}
+\toprule
+\textbf{Mã} & \textbf{Kịch bản kiểm thử} & \textbf{C++ E2E} & \textbf{SV E2E} & \textbf{Kết quả kỳ vọng đã xác nhận} \\
+\midrule
+A & Header sạch + 4,096 gói hợp lệ & Có & Test 1 & \texttt{busy} xuống 0, CRC-8 đúng, \texttt{D/person} khớp, \texttt{frame\_err=0}. \\
+B & Đọc lại lần 2 (one-shot) & Có & Test 1 & Trả toàn 0 (CRC fail); \texttt{result\_ready} giữ mức 0. \\
+C & Header sai (không phải \texttt{0xA5}) & Có & Test 2 & Top không khởi động; khung sạch kế tiếp vẫn chạy đúng. \\
+D & Mất gói pixel đầu tiên & Có & Test 3 & Kết thúc với \texttt{frame\_err=1}; gửi lại sạch khớp golden. \\
+E & Mất gói pixel giữa khung & Có & Test 4 & \texttt{frame\_err=1}; gửi lại sạch khớp golden. \\
+F & Mất gói cuối + resync bằng header & Có & Test 5 & Không xuất kết quả; header lặp lại + full frame khôi phục. \\
+G & Bơm gói khi đang tính (\texttt{T\_RUN}) & Có & Test 6 & Bị bỏ qua; kết quả không đổi. \\
+H & Guard 100 chu kỳ (\texttt{T\_GAP}) & Có & Test 7 & Từ chối header/gói trong 100 clk; sau 100 clk chấp nhận bình thường. \\
+I & Bắt buộc phải có header & Có & Col. T15 & Gói không có header trước đó bị từ chối, top ở \texttt{T\_IDLE}. \\
+J & Tính lại CRC-8 độc lập & Có & Có & Khớp trên 40 bit payload ở mọi lần đọc hợp lệ. \\
+K & Đọc trước khi có kết quả & Có & Test 0 & MISO bằng 0; khung toàn 0 fail CRC-8 (init \texttt{0xFF}). \\
+L & Hủy đọc dở (CS lên sau 10 bit) & Có & Test 8 & \texttt{result\_ready} vẫn giữ 1; đọc lại đủ 48 bit khớp golden. \\
+M & Header lặp khi đang tính/\texttt{T\_RES} & Có & Test 6,7 & Bị bỏ qua; không làm mất kết quả hiện tại. \\
+N & Gói hợp lệ có $D = 0$ & Unit TB & Unit TB & \texttt{spi\_result\_sender} Test 6: \texttt{crc8 = 0x39} (khác toàn 0). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kết quả Hồi quy Toàn bộ 1,946 Ảnh và Functional Coverage}
+
+Cả hai bộ hồi quy lớn là \texttt{tb\_regress} và \texttt{tb\_all\_golden} đã được chạy song song trên 4 nhân CPU (Verilator 5.020; tổng thời gian $\sim$60 phút cho \texttt{tb\_regress} và $\sim$95 phút cho \texttt{tb\_all\_golden}). Hình~\ref{fig:coverage_summary} và Bảng~\ref{tab:all_golden_logs} tổng hợp số liệu \textbf{trực tiếp từ 4 tệp log thật} \texttt{person\_cnn\_accelarator/tb/person\_cnn\_all/logs/c0.log..c3.log}.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp trực tiếp kết quả 4 chunk log của \texttt{tb\_all\_golden} (1,946/1,946 ảnh PASS)}
+\label{tab:all_golden_logs}
+\scriptsize
+\begin{tabular}{@{}l r r r r r r r r@{}}
+\toprule
+\textbf{Log} & \textbf{Phạm vi} & \textbf{Pass/Fail} & \textbf{P=0 / P=1} & \textbf{$D<0 / D>0$} & \textbf{Gần $T$*} & \textbf{Corner/Img/Rnd} & \textbf{SPI Pass} & \textbf{CRC OK} \\
+\midrule
+\texttt{c0.log} & 0..486 & 487 / 0 & 304 / 183 & 297 / 190 & 2 & 0 / 487 / 0 & 487 / 487 & 487 \\
+\texttt{c1.log} & 487..973 & 487 / 0 & 109 / 378 & 106 / 381 & 0 & 0 / 431 / 56 & 487 / 487 & 487 \\
+\texttt{c2.log} & 974..1459 & 486 / 0 & 2 / 484 & 1 / 485 & 0 & 0 / 0 / 486 & 486 / 486 & 486 \\
+\texttt{c3.log} & 1460..1945 & 486 / 0 & 6 / 480 & 4 / 482 & 1 & 4 / 0 / 482 & 486 / 486 & 486 \\
+\midrule
+\textbf{Tổng} & \textbf{0..1945} & \textbf{1,946 / 0} & \textbf{421 / 1,525} & \textbf{408 / 1,538} & \textbf{3} & \textbf{4 / 918 / 1,024} & \textbf{1,946 / 1,946} & \textbf{1,946} \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}{\footnotesize *Số ảnh thỏa $|D - 2688| \le 256$. Tỉ lệ pass: \textbf{100.00\%}. Chú ý: không có ảnh nào đạt $D == 0$ (bin \texttt{Dsign} đạt 2/3; đã bù kiểm thử $D=0$ tại unit TB \texttt{spi\_result\_sender}).}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.88\textwidth, height=5.5cm,
+  bar width=26pt,
+  symbolic x coords={person, dsign, dataset, spi},
+  xticklabels={person (2/2), Dsign (2/3), dataset (3/4), SPI E2E (1/1)},
+  xtick=data,
+  ymin=0, ymax=118,
+  ylabel={Tỷ lệ bao phủ bin (\%)},
+  nodes near coords, every node near coord/.append style={font=\sffamily\footnotesize\bfseries, color=navy},
+  nodes near coords align={vertical},
+  grid=major, grid style={dashed, rulegray!70},
+  title={Độ bao phủ Functional Coverage Bins tổng hợp từ \texttt{c0..c3.log} (1,946 ảnh)}
+]
+  \addplot[fill=teal!80, draw=teal!95!black] coordinates {
+    (person, 100.0)
+    (dsign, 66.7)
+    (dataset, 75.0)
+    (spi, 100.0)
+  };
+\end{axis}
+\end{tikzpicture}
+\caption{Tỷ lệ hit các nhóm coverage bin tổng hợp toàn bộ 4 chunk log của \texttt{tb\_all\_golden}. Bin \texttt{Dsign} đạt 2/3 do không có ảnh dataset/random nào có $D=0$; bin \texttt{dataset} đạt 3/4 do không có nhóm \texttt{other}.}
+\label{fig:coverage_summary}
+\end{figure}
+
+Hồi quy song song cũng được lưu trữ trong các log trước đó (\texttt{logs/regfinal\_0..3.log} và \texttt{logs/regwb\_0..3.log}, đạt 1,946/1,946 PASS ở đúng \textbf{685,319 cycles}) và lần chạy cuối cùng sau merge SPI (\texttt{doc/vplan/README.md}, ngày 2026-12-13, Verilator 5.020: \textbf{1,946/1,946 PASS}, \textbf{685,304 cycles min=max=avg}).
+
+\section{Đánh giá trung thực các khoảng trống kiểm chứng còn lại}
+
+\begin{gapbox}[Các phát hiện xuyên suốt (\textit{cross-cutting findings}) cần giải quyết trước sign-off công nghiệp]
+\begin{enumerate}
+  \item \textbf{Xung đột quy ước Reset:} Tài liệu hướng dẫn ban đầu (\texttt{CLAUDE.md}, \texttt{GOALS.md}) yêu cầu reset bất đồng bộ (\textit{asynchronous active-low}), nhưng toàn bộ RTL hiện hành triển khai reset \textbf{đồng bộ tích cực thấp} (\texttt{always @(posedge clk) if (!rst\_n)}).
+  \item \textbf{Thiếu giá trị biên tuyệt đối $D = 2688 / 2689$:} Không có ảnh nào trong 1,946 vector chạm đúng điểm chuyển ngưỡng nghiêm ngặt \texttt{D > 2688} (sát nhất là 2,656 và 2,880).
+  \item \textbf{Module \texttt{addr\_gen.v} không instantiate:} Không có độ bao phủ trực tiếp lẫn gián tiếp.
+  \item \textbf{10 khối chưa có unit TB độc lập:} \texttt{conv\_layer}, \texttt{pe\_array}, \texttt{job\_sched}, \texttt{gap\_fc}, \texttt{layer\_cfg}, \texttt{mem\_bank6}, \texttt{mem\_t1}, \texttt{weight\_rom}, \texttt{bn\_rom} hiện chỉ được kiểm chứng gián tiếp qua các bài kiểm thử top-level.
+  \item \textbf{Kiểm chứng mức phần cứng/hình thức:} Chưa thực hiện formal verification, phân tích metastability/CDC chuyên sâu (SpyGlass/Questa CDC), kiểm thử multi-master hoặc glitch trên chân \texttt{spi\_cs}.
+\end{enumerate}
+\end{gapbox}

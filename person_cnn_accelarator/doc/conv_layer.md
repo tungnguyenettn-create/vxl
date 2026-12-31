@@ -19,7 +19,7 @@ None.
 | Name | Direction | Width | Reset Value | Description |
 |------|-----------|-------|-------------|-------------|
 | `clk` | input | 1 | — | Clock |
-| `rst_n` | input | 1 | — | Async active-low reset |
+| `rst_n` | input | 1 | — | Synchronous active-low reset |
 | `start` | input | 1 | — | Start one row job (sampled in IDLE) |
 | `layer` | input | `[2:0]` | — | Job layer (0–4) |
 | `row` | input | `[5:0]` | — | Job output row |
@@ -51,7 +51,14 @@ None.
 | `dbg_acc_x` | output | `[5:0]` | — | Debug: job column |
 | `dbg_acc_cbase` | output | `[5:0]` | — | Debug: channel base of current group |
 | `dbg_acc_mask` | output | `[7:0]` | — | Debug: valid lane mask for the group |
-| `dbg_acc_d0`–`dbg_acc_d7` | output | `[23:0]` each | — | Debug: eight lane accumulators (signed) |
+| `dbg_acc_d0` | output | `[23:0]` | — | Debug: lane 0 accumulator (signed) |
+| `dbg_acc_d1` | output | `[23:0]` | — | Debug: lane 1 accumulator (signed) |
+| `dbg_acc_d2` | output | `[23:0]` | — | Debug: lane 2 accumulator (signed) |
+| `dbg_acc_d3` | output | `[23:0]` | — | Debug: lane 3 accumulator (signed) |
+| `dbg_acc_d4` | output | `[23:0]` | — | Debug: lane 4 accumulator (signed) |
+| `dbg_acc_d5` | output | `[23:0]` | — | Debug: lane 5 accumulator (signed) |
+| `dbg_acc_d6` | output | `[23:0]` | — | Debug: lane 6 accumulator (signed) |
+| `dbg_acc_d7` | output | `[23:0]` | — | Debug: lane 7 accumulator (signed) |
 | `dbg_q_v` | output | 1 | — | Debug: quantized output valid |
 | `dbg_q_layer` | output | `[2:0]` | — | Debug: quantized output layer |
 | `dbg_q_c` | output | `[4:0]` | — | Debug: quantized output channel |
@@ -103,7 +110,7 @@ Example transaction (one job):
 
 ## 5. Reset Behavior
 
-Asynchronous, active-low. `state` resets to IDLE and `busy`/`done` are 0.
+Synchronous, active-low (`rst_n` sampled on the rising `clk` edge). `state` resets to IDLE and `busy`/`done` are 0.
 All control registers reset to 0: `x`, `g`, `a_ci`, `a_k`, counters, `iss`,
 `flush`, `valid_d`, `nib_d`, `src_bank_d`, `v1`/`v2`/`v3`, `pix_p`, `codes_p`,
 `valid_p`, `tap_v`/`tap_v_q`/`tap_v_p`, `wgt_base`, `dst_we`, `dst_addr`,

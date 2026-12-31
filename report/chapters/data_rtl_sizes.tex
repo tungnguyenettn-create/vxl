@@ -1,0 +1,32 @@
+\begin{table}[htbp]
+\centering
+\caption{Thống kê kích thước mã nguồn RTL trong \texttt{person\_cnn\_accelarator/rtl/}}\label{tab:rtl_sizes}
+\small
+\begin{tabular}{@{}l r r l@{}}
+\toprule
+Tệp Verilog & Số dòng & Dung lượng (B) & Nhóm chức năng \\
+\midrule
+\texttt{addr\_gen.v} & 26 & 1,171 & Tạo địa chỉ 3x3 (không instantiate) \\
+\texttt{bn\_rom.v} & 40 & 1,660 & Bảng tham số BN (ép \texttt{logic}) \\
+\texttt{conv\_layer.v} & 400 & 15,631 & Động cơ tích chập theo hàng \& requant \\
+\texttt{gap\_fc.v} & 77 & 2,323 & Cộng dồn GAP, FC shift-add \& ngưỡng \\
+\texttt{job\_sched.v} & 164 & 6,503 & Lập lịch fuse 136 job hai pha \\
+\texttt{layer\_cfg.v} & 20 & 826 & Bảng hằng số cấu hình 5 tầng \\
+\texttt{mem\_bank6.v} & 20 & 646 & Ngân hàng RAM M9K $1024\times 9$ \\
+\texttt{mem\_t1.v} & 18 & 502 & RAM kích hoạt M9K $4096\times 6$ \\
+\texttt{pe\_array.v} & 26 & 864 & Mảng 8 PE lane song song \\
+\texttt{pe\_lane.v} & 18 & 776 & Lane tính toán dịch bit power-of-2 \\
+\texttt{person\_cnn\_top.v} & 292 & 11,471 & Tích hợp top-level \& FSM chính \\
+\texttt{pool\_unit.v} & 13 & 326 & Bộ so sánh Max Pooling $2\times 2$ \\
+\texttt{requant.v} & 31 & 1,100 & Nhân BN 16b, cộng $B_q$, kẹp 6-bit \\
+\texttt{requant\_pool\_top.v} & 17 & 551 & Wrapper kiểm thử mức 2 \\
+\texttt{rx\_buffer.v} & 136 & 5,196 & Đệm nhận stream RMW + cache 1 từ \\
+\texttt{spi\_collector\_oversample.v} & 271 & 10,580 & SPI RX oversampling + CRC-4 + header \\
+\texttt{spi\_result\_sender.v} & 188 & 7,129 & SPI TX readback 48-bit + CRC-8 \\
+\texttt{weight\_rom.v} & 23 & 754 & ROM trọng số M9K tách $2048+512\times 32$ \\
+\texttt{person\_cnn\_top\_synth.v} & 31 & 1,209 & Vỏ tổng hợp 10 chân I/O (ngoài \texttt{rtl/}) \\
+\midrule
+\textbf{Tổng (18 tệp \texttt{rtl/})} & \textbf{1,780} & & \\
+\bottomrule
+\end{tabular}
+\end{table}

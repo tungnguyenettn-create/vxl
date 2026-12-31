@@ -1,0 +1,10 @@
+# vsim -c -quiet -L altera_ver -L cycloneive_ver -L altera_lnsim_ver -L altera_mf_ver -lib /tmp/msim_smoke/work tb_person_cnn_spi -do "run 200us; echo SMOKE_STOP; quit -f" 
+# Start time: 20:57:46 on Dec 13,2026
+# ** Warning: Design size of 13872 statements exceeds ModelSim-Intel FPGA Starter Edition recommended capacity.
+# Expect performance to be adversely affected.
+# run 200us
+#  echo SMOKE_STOP
+# SMOKE_STOP
+#  quit -f
+# End time: 20:58:30 on Dec 13,2026, Elapsed time: 0:00:44
+# Errors: 0, Warnings: 1

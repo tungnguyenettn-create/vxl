@@ -15,7 +15,7 @@ None.
 | Name | Direction | Width | Reset Value | Description |
 |------|-----------|-------|-------------|-------------|
 | `clk` | input | 1 | — | Clock |
-| `rst_n` | input | 1 | — | Async active-low reset |
+| `rst_n` | input | 1 | — | Synchronous active-low reset |
 | `clear` | input | 1 | — | Synchronously clears all accumulators (takes priority over `en`) |
 | `en` | input | 1 | — | Accumulate enable |
 | `codes` | input | `[31:0]` | — | Eight 4-bit weight codes, lane `i` at `codes[4*i +: 4]` |
@@ -34,7 +34,7 @@ No handshake. `clear` and `en` are level controls sampled every clock:
 
 ## 5. Reset Behavior
 
-Asynchronous, active-low (`rst_n`). All eight accumulators reset to
+Synchronous, active-low (`rst_n` sampled on the rising `clk` edge). All eight accumulators reset to
 `signed 24'd0`.
 
 ## 6. Timing Characteristics

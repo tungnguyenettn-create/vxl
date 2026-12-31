@@ -6,7 +6,7 @@ Final classifier: sums the 29 level-4 global-average-pooled activations, applies
 two 4-bit-coded fully-connected weight rows, and compares the class difference
 against a threshold to produce the `people` decision. Products are registered
 before the 32-bit accumulation so the 29-tap dot products close timing at
-80 MHz.
+50 MHz.
 
 ## 2. Parameters
 
@@ -17,7 +17,7 @@ None (internal constants: `N = 29`, threshold `T = 2688`).
 | Name | Direction | Width | Reset Value | Description |
 |------|-----------|-------|-------------|-------------|
 | `clk` | input | 1 | — | Clock |
-| `rst_n` | input | 1 | — | Async active-low reset |
+| `rst_n` | input | 1 | — | Synchronous active-low reset |
 | `start` | input | 1 | — | Start a classification |
 | `s_c` | output | `[4:0]` | — | Read index for the activation source (`S[c]`) |
 | `s_data` | input | `[15:0]` | — | Activation for `s_c` |
@@ -43,7 +43,7 @@ None (internal constants: `N = 29`, threshold `T = 2688`).
 
 ## 5. Reset Behavior
 
-Asynchronous, active-low. `active`, `finished`, `c`, `a0`, `a1`, `p0_r`,
+Synchronous, active-low (`rst_n` sampled on the rising `clk` edge). `active`, `finished`, `c`, `a0`, `a1`, `p0_r`,
 `p1_r` reset to 0. `done` and `running` are 0 after reset.
 
 ## 6. Timing Characteristics

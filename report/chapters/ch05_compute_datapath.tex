@@ -1,0 +1,215 @@
+\chapter{Động cơ Tính toán: Tách 8 PE Lane và Shared Requant Pipeline}
+\label{ch:datapath}
+
+Yêu cầu trọng tâm của nhóm khi xây dựng \texttt{person\_cnn\_accelarator} là tăng tốc mạch \textbf{ít nhất 6 lần} so với kiến trúc tuần tự đơn phép toán ban đầu ($\sim$4M chu kỳ) mà không làm phình tài nguyên LE/DSP trên chip EP4CE6E22C8N. Chương này phân tích chi tiết kiến trúc tính toán song song 8 lane (\texttt{pe\_lane.v}, \texttt{pe\_array.v}), bộ tái lượng tử hóa chia sẻ thời gian (\texttt{requant.v}), khối pooling gộp ngay trong giai đoạn DRAIN (\texttt{pool\_unit.v} + \texttt{hold[0:31]}), toàn bộ FSM/pipeline của \texttt{conv\_layer.v}, và mô hình chu kỳ chính xác giải thích con số \textbf{685,304 chu kỳ/ảnh}.
+
+\section{Thiết kế \texttt{pe\_lane.v} và Mảng song song \texttt{pe\_array.v}}
+
+\subsection{Giải mã dịch bit không dùng bộ nhân (\texttt{pe\_lane.v})}
+Mỗi \texttt{pe\_lane} (chỉ 18 dòng Verilog, tổng hợp thành đúng \textbf{56--58 Logic Cells, 0 Register, 0 DSP9} trên EP4CE6!) thực hiện đúng một tích Power-of-2 và cộng dồn vào bộ tích lũy 24-bit có dấu:
+\begin{align}
+  \text{sh} &= (e == 0) \ ? \ 0 : (7 - e), \\
+  \text{mag} &= \{6'b0, x\} \ll \text{sh} \qquad (\le 63 \ll 6 = 4,032), \\
+  \text{prod} &= (e == 0) \ ? \ 0 : \bigl(s \ ? \ -\text{mag} : +\text{mag}\bigr), \\
+  \text{acc\_out} &= \text{acc\_in} + \operatorname{sign\_ext}_{24}(\text{prod}).
+\end{align}
+Phép cộng cuối cùng cố tình giữ đúng độ rộng 24-bit và cho phép quay vòng (\textit{wrap modulo $2^{24}$}), khớp tuyệt đối với hàm \texttt{wrap\_signed(acc, 24)} trong \texttt{golden\_model\_mem.py}. Vì dải giá trị thực tế tối đa ở tầng L4 chỉ nằm trong $[-69,480, +64,901]$ (18 bit có dấu), hiện tượng wrap chỉ có thể xảy ra ở các vector kiểm thử cực trị nhân tạo, nhưng việc đồng bộ luật wrap đảm bảo tính bit-exact 100\% ngay cả khi có tràn.
+
+\subsection{Song song hóa 8 kênh đầu ra (\texttt{pe\_array.v})}
+Thay vì song song hóa theo cửa sổ $3\times 3$ (gây khó khăn trong quản lý 9 cổng đọc RAM song song cho cùng 1 kênh đầu vào), nhóm lựa chọn song song hóa theo \textbf{8 kênh đầu ra (\textit{output-channel parallelism})}:
+\begin{itemize}
+  \item Cùng một pixel đầu vào $x$ (6-bit) được \textbf{phát quảng bá (\textit{broadcast})} đến cả 8 \texttt{pe\_lane} trong cùng một chu kỳ.
+  \item Chỉ cần \textbf{1 cổng đọc activation} duy nhất mỗi chu kỳ và \textbf{1 cổng đọc ROM trọng số 32-bit} chứa 8 mã 4-bit cho 8 kênh đầu ra liên tiếp $c = 8g + l$ ($l = 0..7$).
+  \item Mỗi lane sở hữu một thanh ghi \texttt{acc[i]} 24-bit riêng biệt (tổng cộng $8\times 24 = 192$ flip-flop, khớp đúng báo cáo Quartus \texttt{pe\_array:u\_pes | Reg = 192}).
+  \item Khi \texttt{clear = 1} (trạng thái \texttt{CLR}), cả 8 thanh ghi tích lũy được xóa đồng thời trong 1 chu kỳ; khi \texttt{en = 1}, cả 8 lane cập nhật song song.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  lane/.style={draw=navy, fill=softbg, rounded corners=2pt, minimum width=2.2cm, minimum height=0.82cm, align=center, font=\sffamily\tiny},
+  reg/.style={draw=teal, fill=softteal, rounded corners=1.5pt, minimum width=1.15cm, minimum height=0.72cm, align=center, font=\sffamily\tiny\bfseries},
+  arr/.style={-{Stealth[length=1.9mm]}, line width=0.75pt, color=navy}
+]
+  % Inputs
+  \node[reg, minimum height=1.1cm] (pix) at (-1.5, -1.6) {\texttt{pix\_p}\\6-bit\\(broadcast)};
+  \node[reg, fill=softamber!45, draw=amber!85!black, minimum height=1.1cm] (w) at (-1.5, -3.5) {\texttt{codes\_p}\\32-bit\\(8$\times$4b)};
+
+  % 4 shown lanes + ellipsis + lane 7
+  \foreach \i/\y/\lab in {0/0/Lane 0, 1/-1.05/Lane 1, 2/-2.1/Lane 2, 3/-3.15/Lane 3, 4/-4.75/Lane 7} {
+    \node[lane] (l\i) at (2.2, \y) {\textbf{\lab}: pow2 shift $\pm$};
+    \node[reg] (a\i) at (5.0, \y) {\texttt{acc[\ifnum\i=4 7\else\i\fi]}\\24-bit};
+    \draw[arr] (l\i.east) -- (a\i.west);
+    \draw[arr, color=teal] (pix.east) -- ++(0.65,0) |- ([yshift=4pt]l\i.west);
+    \draw[arr, color=amber!85!black] (w.east) -- ++(0.35,0) |- ([yshift=-4pt]l\i.west);
+  }
+  \node[font=\sffamily\small\bfseries, color=slate] at (2.2, -3.95) {$\vdots$ (Lanes 4, 5, 6)};
+  \node[font=\sffamily\small\bfseries, color=slate] at (5.0, -3.95) {$\vdots$};
+
+  % MUX into shared requant
+  \node[draw=navy, fill=navy!10, trapezium, trapezium angle=72, shape border rotate=270, minimum width=4.6cm, minimum height=0.85cm, font=\sffamily\scriptsize\bfseries, align=center] (mux) at (7.4, -2.35) {MUX\\8:1};
+  \foreach \i in {0,1,2,3,4} {
+    \draw[arr] (a\i.east) -- (mux.west |- a\i.east);
+  }
+  \node[font=\sffamily\tiny\bfseries, color=teal, align=center] at (7.4, -5.0) {\texttt{iss = 0..7}\\(8 cycles)};
+  \draw[arr, dashed, teal] (7.4, -4.8) -- (mux.south);
+
+  % Shared requant
+  \node[draw=teal, line width=1.1pt, fill=softteal, rounded corners=3pt, minimum width=2.5cm, minimum height=1.8cm, align=center, font=\sffamily\scriptsize] (rq) at (10.3, -2.35) {\textbf{Shared Requant}\\$13\times 16$ + $12\times 16$\\(4 DSP9 = 2 DSP18)\\$+B_q$ (41-bit)\\clamp $[0, 63]$};
+  \draw[arr] (mux.east) -- node[above, font=\sffamily\tiny] {\texttt{acc\_iss}} (rq.west);
+
+  % BN ROM feeding requant
+  \node[draw=amber!85!black, fill=softamber!40, rounded corners=2pt, minimum width=2.1cm, minimum height=0.85cm, align=center, font=\sffamily\tiny] (bn) at (10.3, -0.3) {\textbf{\texttt{bn\_rom}}\\$(M, B_q)$ \texttt{logic}};
+  \draw[arr, amber!85!black] (bn.south) -- (rq.north);
+
+  % Pool + hold
+  \node[draw=navy, fill=softbg, rounded corners=2pt, minimum width=2.0cm, minimum height=1.4cm, align=center, font=\sffamily\scriptsize] (pool) at (13.3, -2.35) {\textbf{Pool $2\times 2$}\\\texttt{hold[0:31]}\\+ prefetch\\RAM RMW};
+  \draw[arr] (rq.east) -- node[above, font=\sffamily\tiny] {\texttt{q2/q3}} (pool.west);
+\end{tikzpicture}
+\caption{Kiến trúc mảng 8 \texttt{pe\_lane} song song phát quảng bá pixel $x$ kết hợp bộ tái lượng tử hóa chia sẻ theo thời gian (chỉ tốn 2 DSP $18\times 18$) và pooling gộp ngay trong DRAIN.}
+\label{fig:pe_array_datapath}
+\end{figure}
+
+Một ưu điểm đặc biệt của thiết kế là \textbf{tỷ lệ đệm kênh dư rất thấp}: với cấu hình đã cắt tỉa \texttt{[8, 16, 23, 31, 29]}, số lane sử dụng thực tế trong từng nhóm là: L0 \texttt{(8)}, L1 \texttt{(8, 8)}, L2 \texttt{(8, 8, 7)}, L3 \texttt{(8, 8, 8, 7)}, L4 \texttt{(8, 8, 8, 5)}. Các lane dư ở nhóm cuối chỉ chiếm \textbf{3.2\%} tổng số MAC lý thuyết (4,626,432 vs 4,483,008) và được lọc bỏ hoàn toàn khi ghi bộ nhớ/GAP nhờ điều kiện \texttt{c3\_valid = (c3 < cfg\_cout)}.
+
+\section{Shared Requantization Pipeline (4 DSP9)}
+
+Trong bản kế hoạch ban đầu (\texttt{GOALS.md}), có phương án cân nhắc đặt shadow registers để requant chạy song song với ACC. Tuy nhiên khi hiện thực hóa trên EP4CE6E22C8N, nhóm chọn phương án gọn và sạch timing hơn nhiều: \textbf{chỉ dùng một cặp bộ nhân chia sẻ} ngay trong pha \texttt{DRAIN}, phát lần lượt 8 lane qua \texttt{iss = 0..7}. Do phép tích lũy $24\times 16$ bit không vừa một DSP $18\times 18$ đơn lẻ của Cyclone IV E, thiết kế tách \texttt{acc\_iss} thành hai nửa:
+\begin{align}
+  \text{acc\_lo} &= \{1'b0, \text{acc\_iss}[11:0]\} \quad \text{(13-bit không dấu)}, \\
+  \text{acc\_hi} &= \text{acc\_iss}[23:12] \quad \text{(12-bit có dấu)}, \\
+  p_{1,\text{lo}} &= \text{acc\_lo} \times m_{\text{iss}} \quad \text{(13$\times$16 $\to$ 29-bit, 1 DSP18)}, \\
+  p_{1,\text{hi}} &= \text{acc\_hi} \times m_{\text{iss}} \quad \text{(12$\times$16 $\to$ 28-bit, 1 DSP18)}.
+\end{align}
+Tổng số tài nguyên nhân dùng cho cả bộ tăng tốc CNN chỉ là \textbf{2 DSP $18\times 18$ (= 4 DSP9, chiếm 13\% chip)}! Hai thanh ghi đầu ra \texttt{p1\_lo} và \texttt{p1\_hi} được Quartus tự động đóng gói (\textit{register packing}) thẳng vào bên trong khối DSP (\texttt{mac\_out2}, xem Fitter Netlist Optimizations trong \texttt{utilization.rpt}), giúp đạt timing rất tốt.
+
+Đường ống 4 tầng của pha \texttt{DRAIN} (\texttt{S0 $\to$ S1 $\to$ S2 $\to$ S3}) trong \texttt{conv\_layer.v} diễn ra như sau:
+\begin{itemize}
+  \item \textbf{S0 (issue \texttt{iss = 0..7}):} Chọn \texttt{acc\_iss}, đọc tổ hợp \texttt{bn\_rom(layer, c\_iss)} lấy $(m_{\text{iss}}, bq_{\text{iss}})$, tính hai tích từng phần vào thanh ghi \texttt{p1\_lo}, \texttt{p1\_hi}, chốt \texttt{bq1}, \texttt{c1}, \texttt{a1}, \texttt{v1}.
+  \item \textbf{S1 (cộng + kẹp):} Cộng $\text{lo}_{10b} = p_{1,\text{lo}} + bq_1$ (31-bit), dịch trái 12 bit $p_{1,\text{hi}}$ rồi cộng thành \texttt{total} 41-bit có dấu. Kiểm tra dấu \texttt{neg = total[40]}, kiểm tra tràn bằng \texttt{ovmask = \textasciitilde((1 << (sh+6)) - 1)}, dịch thô bước 8 (\texttt{8 * sh[4:3]}), dịch mịn bước 0..7 (\texttt{sh[2:0]}), xuất \texttt{q2 = neg ? 0 : ovf ? 63 : q\_raw}.
+  \item \textbf{S2 (prefetch pool):} Nếu tầng hiện tại có pooling (\texttt{cfg\_pool = 1}) và đang ở hàng lẻ (\texttt{row[0] = 1}) và cột lẻ (\texttt{x[0] = 1}), phát tín hiệu \texttt{dst\_rd\_en = 1} đọc trước giá trị max tạm của hàng chẵn từ bộ nhớ đích (\texttt{u\_b2} với L0/L3, \texttt{u\_t1} với L1) trước khi vào S3 (do RAM M9K có độ trễ đọc 1 chu kỳ).
+  \item \textbf{S3 (pool + ghi bộ nhớ / GAP):} Kết hợp cặp cột ngang \texttt{pair = max(hold[c3], q3)}. Ở cột chẵn (\texttt{x[0]=0}), lưu \texttt{hold[c3] <= q3}. Ở cột lẻ (\texttt{x[0]=1}): nếu hàng chẵn (\texttt{row[0]=0}) thì ghi \texttt{pair} xuống RAM; nếu hàng lẻ (\texttt{row[0]=1}) thì lấy \texttt{max(dst\_rd\_data, pair)} và ghi kết quả pooling $2\times 2$ cuối cùng xuống RAM. Ở tầng L4 (không pool), cộng thẳng \texttt{S[c3] <= S[c3] + q3}.
+\end{itemize}
+
+\section{FSM của \texttt{conv\_layer.v} và Bản đồ Địa chỉ}
+
+Mỗi lời gọi \texttt{conv\_layer} xử lý trọn vẹn \textbf{một hàng đầu ra} của một tầng (\texttt{layer}, \texttt{row}). FSM nội bộ gồm 5 trạng thái: \texttt{IDLE $\to$ CLR $\to$ ACC $\to$ DRAIN $\to$ DONE}. Trong \texttt{conv\_layer.v}, do bộ nhớ M9K và ROM đều có \textbf{registered read} (độ trễ 1 chu kỳ), việc cấp địa chỉ (\texttt{src\_addr}, \texttt{waddr16}) được phát trước 1 chu kỳ (\textit{look-ahead issue}) và dữ liệu đọc về được ghép qua tầng thanh ghi pipeline (\texttt{pix\_p}, \texttt{codes\_p}, \texttt{tap\_v\_p}).
+
+Bảng~\ref{tab:conv_addr_map} tóm tắt công thức ánh xạ địa chỉ đọc (\texttt{src\_addr}) và địa chỉ ghi (\texttt{addr\_iss}) cho cả 5 tầng. Mọi địa chỉ ring buffer đều dùng \texttt{row[1:0]} (hoặc \texttt{row[5:1] \& 2'b11} cho tầng có pool) để tự động quay vòng qua 4 hàng nhớ.
+
+\begin{table}[htbp]
+\centering
+\caption{Ánh xạ địa chỉ đọc nguồn (\texttt{src}) và ghi đích (\texttt{dst}) bên trong \texttt{conv\_layer.v}}
+\label{tab:conv_addr_map}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}c l c l c@{}}
+\toprule
+\textbf{Tầng} & \textbf{Công thức địa chỉ đọc (\texttt{src\_addr})} & \textbf{Bank đọc} & \textbf{Công thức địa chỉ ghi (\texttt{addr\_iss})} & \textbf{Bank ghi} \\
+\midrule
+L0 & $\text{img\_word} = ((\text{iy} \ll 6) + \text{ix}) \gg 1$ & \texttt{b0}/\texttt{b1} & $((\text{slot}_0 \cdot 8 + c) \cdot 32) + \lfloor x/2 \rfloor$ & \texttt{b2} (2) \\
+L1 & $((\text{iy}[1:0] \cdot 8 + c_i) \cdot 32) + \text{ix}$ & \texttt{b2} (2) & $(c \cdot 256) + (\lfloor \text{row}/2 \rfloor \cdot 16) + \lfloor x/2 \rfloor$ & \texttt{T1} (3) \\
+L2 & $(c_i \cdot 256) + (\text{iy} \cdot 16) + \text{ix}$ & \texttt{T1} (3) & $((\text{row}[1:0] \cdot 23 + c) \cdot 16) + x$ & \texttt{b0}/\texttt{b1} \\
+L3 & $((\text{iy}[1:0] \cdot 23 + c_i) \cdot 16) + \text{ix}$ & \texttt{b0}/\texttt{b1} & $((\text{slot}_{L3} \cdot 31 + c) \cdot 8) + \lfloor x/2 \rfloor$ & \texttt{b2} (2) \\
+L4 & $((\text{iy}[1:0] \cdot 31 + c_i) \cdot 8) + \text{ix}$ & \texttt{b2} (2) & Cộng thẳng \texttt{S[c3] += q3} & Regs \\
+\bottomrule
+\end{tabularx}
+\par\vspace{2pt}{\footnotesize Ghi chú: $\text{slot}_0 = \lfloor \text{row}/2 \rfloor \bmod 4$, $\text{slot}_{L3} = \lfloor \text{row}/2 \rfloor \bmod 4$. Trong \texttt{L0}, \texttt{src\_nib = img\_idx[0]} chọn nibble thấp/cao của từ 8-bit. Trong \texttt{L2/L3}, bit 10 của địa chỉ chọn ngân hàng \texttt{b0} hoặc \texttt{b1}.}
+\end{table}
+
+\section{Mô hình Chu kỳ Chính xác và Đánh giá Tăng tốc ($\ge 6\times$)}
+
+Nhờ FSM hoàn toàn xác định (\textit{deterministic} --- không có nhánh phụ thuộc dữ liệu ảnh), mọi ảnh trong toàn bộ tập kiểm thử 1,946 ảnh đều chạy trong \textbf{đúng một số chu kỳ duy nhất}. Phân tích từng trạng thái của \texttt{conv\_layer.v} cho mỗi \textit{pixel-group} $(x, g)$:
+\begin{equation}
+  C_{\text{pg}}(L) = \underbrace{1}_{\text{CLR}} + \underbrace{(C_{\text{in},L} \cdot 9 + 1)}_{\text{ACC (+1 nạp pipe)}} + \underbrace{(8 + 3)}_{\text{DRAIN (8 iss + 3 flush)}} = C_{\text{in},L}\cdot 9 + 13.
+\end{equation}
+Bảng~\ref{tab:cycle_breakdown} phân rã chính xác từng thành phần chu kỳ và đối chiếu với số đo Verilator thực tế \textbf{685,304 chu kỳ/ảnh} (\texttt{tb\_top} và \texttt{tb\_regress} toàn tập 1,946 ảnh).
+
+\begin{table}[htbp]
+\centering
+\caption{Phân rã số chu kỳ chính xác của \texttt{person\_cnn\_accelarator} theo từng tầng}
+\label{tab:cycle_breakdown}
+\small
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+\textbf{Tầng} & \textbf{Pixel-groups} & $n_{\text{tap}}$ & \textbf{MAC cơ bản} & \textbf{Overhead ($13$/pg)} & \textbf{Tổng conv} & \textbf{Tỷ trọng} \\
+\midrule
+L0 & 4,096 & 9 & 36,864 & 53,248 & 90,112 & 13.15\% \\
+L1 & 2,048 & 72 & 147,456 & 26,624 & 174,080 & 25.40\% \\
+L2 & 768 & 144 & 110,592 & 9,984 & 120,576 & 17.59\% \\
+L3 & 1,024 & 207 & 211,968 & 13,312 & 225,280 & 32.87\% \\
+L4 & 256 & 279 & 71,424 & 3,328 & 74,752 & 10.91\% \\
+\midrule
+\textbf{Tổng Conv} & \textbf{8,192} & --- & \textbf{578,304} & \textbf{106,496} & \textbf{684,800} & 99.93\% \\
+\multicolumn{5}{l}{Scheduler (\texttt{job\_sched}) + \texttt{gap\_fc} (30) + \texttt{T\_DEC} (đo thực tế trừ Conv)} & \textbf{504} & 0.07\% \\
+\midrule
+\multicolumn{5}{l}{\textbf{Tổng đo thực tế Verilator (\texttt{tb\_top}, \texttt{tb\_regress} sau merge SPI)}} & \textbf{685,304} & \textbf{100.00\%} \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}{\footnotesize Lưu ý: Mô hình mô phỏng Python riêng cho \texttt{job\_sched} + \texttt{gap\_fc} cho ra 685,316 chu kỳ (lệch 12 chu kỳ so với mốc đo 685,304 của \texttt{tb\_top}, tương đương 0.002\% do ranh giới đo giữa \texttt{frame\_ready} và \texttt{spi\_busy}). Số đo cũ trước khi gộp SPI là 685,319 chu kỳ.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.92\textwidth, height=6.6cm,
+  ybar stacked, bar width=24pt,
+  symbolic x coords={L0, L1, L2, L3, L4},
+  xtick=data,
+  ymin=0, ymax=260,
+  ylabel={Số chu kỳ (đơn vị: nghìn)},
+  legend pos=north east,
+  legend style={font=\sffamily\footnotesize, draw=rulegray, fill=white},
+  grid=major, grid style={dashed, rulegray!70},
+  nodes near coords, every node near coord/.append style={font=\sffamily\tiny, color=navy},
+  nodes near coords align={vertical},
+  title={Phân rã chu kỳ thực thi: MAC hữu ích vs Overhead (13 chu kỳ/pixel-group)}
+]
+  \addplot[fill=teal!80, draw=teal!95!black, nodes near coords={}] coordinates {(L0,36.864) (L1,147.456) (L2,110.592) (L3,211.968) (L4,71.424)};
+  \addlegendentry{MAC hữu ích (578,304 cycles = 84.4\%)}
+  \addplot[fill=amber!75, draw=amber!90!black] coordinates {(L0,53.248) (L1,26.624) (L2,9.984) (L3,13.312) (L4,3.328)};
+  \addlegendentry{Overhead CLR+ACC+DRAIN (106,496 cycles = 15.5\%)}
+\end{axis}
+\end{tikzpicture}
+\caption{So sánh tỷ trọng chu kỳ MAC hữu ích và overhead pipeline trên 5 tầng. L0 có $n_{\text{tap}}=9$ nên overhead chiếm 59\% thời gian L0; sang L3 ($n_{\text{tap}}=207$) và L4 ($n_{\text{tap}}=279$), hiệu suất MAC đạt trên 94--95.5\%.}
+\label{fig:cycle_breakdown}
+\end{figure}
+
+Đáng chú ý:
+\begin{itemize}
+  \item \textbf{Hiệu suất sử dụng PE trung bình toàn mạng:} $578,304 / 685,304 = \mathbf{84.4\%}$ --- rất cao cho một thiết kế tiết kiệm tài nguyên không dùng shadow double-buffer!
+  \item \textbf{So sánh tốc độ tăng tốc (Speedup):}
+  \begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+  \begin{axis}[
+    xbar, width=0.88\textwidth, height=5.1cm,
+    bar width=14pt,
+    symbolic y coords={fsmd8, base4m, one_unpad, one_pad},
+    yticklabels={FSMD 8-lane (Thực tế), Mốc $\sim$4M (Ban đầu), 1-lane Unpadded, 1-lane Padded (8x)},
+    ytick=data,
+    xmin=0, xmax=5400,
+    xlabel={Số chu kỳ / ảnh (đơn vị: nghìn)},
+    nodes near coords, nodes near coords align={horizontal},
+    every node near coord/.append style={font=\sffamily\scriptsize\bfseries, color=navy},
+    grid=major, grid style={dashed, rulegray!70},
+    title={Đối chiếu số chu kỳ suy luận mỗi ảnh giữa các phương án}
+  ]
+    \addplot[fill=teal!80, draw=teal!90!black] coordinates {(685.304,fsmd8)};
+    \addplot[fill=amber!75, draw=amber!90!black] coordinates {(4000,base4m)};
+    \addplot[fill=navy!55, draw=navy] coordinates {(4483.008,one_unpad)};
+    \addplot[fill=slate!60, draw=slate] coordinates {(4626.432,one_pad)};
+  \end{axis}
+  \end{tikzpicture}
+  \caption{So sánh tốc độ suy luận: \texttt{person\_cnn\_accelarator} (685,304 chu kỳ) nhanh hơn \textbf{6.54$\times$} so với 1-lane conv lý thuyết (4,483,008), \textbf{6.75$\times$} so với 1-lane padded (4,626,432), và \textbf{5.84$\times$} so với mốc $\sim$4M chu kỳ tham khảo ban đầu.}
+  \label{fig:speedup_chart}
+  \end{figure}
+  \item \textbf{Độ trễ suy luận thực tế (không tính truyền SPI):}
+  \begin{itemize}
+    \item Ở xung board \textbf{50.00 MHz}: $685,304 / 50\times 10^6 = \mathbf{13.706\text{ ms}}$ ($\approx 72.96$ FPS lõi).
+    \item Ở $F_{\max}$ Quartus Dec 13 (\textbf{62.06 MHz}): $\mathbf{11.043\text{ ms}}$ ($\approx 90.56$ FPS lõi).
+    \item Ở mục tiêu thiết kế \textbf{80.00 MHz}: $\mathbf{8.566\text{ ms}}$ ($\approx 116.74$ FPS lõi).
+  \end{itemize}
+\end{itemize}
+
+Cần lưu ý rằng trong mô hình trên, nếu muốn tăng tốc thêm trên tầng L0 (nơi overhead chiếm tới 53,248 / 90,112 chu kỳ), có thể bổ sung thanh ghi bóng (\textit{shadow registers}) 8$\times$24-bit để chồng lấp pha \texttt{DRAIN} của pixel-group $k$ lên pha \texttt{ACC} của pixel-group $k+1$ --- ước lượng có thể giảm thêm $\sim$80k chu kỳ (xuống gần $\sim$600k cycles), đổi lại tốn thêm 192 FF và phức tạp hóa kiểm soát RAM. Thiết kế hiện tại đạt 685,304 $<$ 800,000 với biên an toàn 14.3\%, hoàn toàn đáp ứng mục tiêu \texttt{GOALS.md}.

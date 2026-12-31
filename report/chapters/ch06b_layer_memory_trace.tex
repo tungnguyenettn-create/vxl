@@ -1,0 +1,304 @@
+\chapter[Vòng đời bộ nhớ và lịch trình 136 job]{Vòng đời Bộ nhớ, Lịch trình 136 Job và Dấu vết Tầng trên Dữ liệu Golden}
+\label{ch:layer_memory_trace}
+
+Chương này liên kết trực tiếp mã điều phối \texttt{job\_sched.v}, công thức ánh xạ địa chỉ trong \texttt{conv\_layer.v} và các tệp kết quả trung gian thực tế trong thư mục \texttt{golden\_out/} (\texttt{img0} và \texttt{img362}). Ba câu hỏi kỹ thuật được chứng minh bằng số liệu cụ thể: (1) mọi slot của bộ đệm vòng (ring buffer) có thực sự an toàn trước nguy cơ ghi đè ở cả 136 job hay không, (2) biên độ thực tế của bộ tích lũy \texttt{acc} và độ thưa/bão hòa của đầu ra 6-bit trên từng tầng ra sao, và (3) từng kênh GAP trong 29 kênh L4 đóng góp bao nhiêu vào giá trị quyết định $D = a_1 - a_0$.
+
+\section{Chứng minh an toàn ghi đè qua mô phỏng toàn bộ 136 job}
+
+Trong mô phỏng Python bám sát từng trạng thái \texttt{S\_P1CK}, \texttt{S\_ISSUE}, \texttt{S\_AFTER}, \texttt{S\_P2CK} của \texttt{job\_sched.v}, bộ kiểm chứng theo dõi thời điểm đọc cuối cùng (\textit{last-read job index}) của từng hàng logic trên ba bộ đệm vòng 4 hàng: \texttt{u\_b2} (chứa hàng pooled của L0 ở Pha~1 và hàng pooled của L3 ở Pha~2), \texttt{u\_b0/u\_b1} (chứa hàng L2 ở Pha~2). Kết quả kiểm tra tự động xác nhận: \textbf{0 xung đột ghi đè (\textit{0 overwrite hazards})} và \textbf{đúng 578,304 chu kỳ MAC} trên 136 job.
+
+\begin{table}[htbp]
+\centering
+\caption{Phân bố 136 job và 578,304 chu kỳ MAC theo tầng và loại công việc}
+\label{tab:job_summary_136}
+\small
+\begin{tabular}{@{}c c c r r r l@{}}
+\toprule
+\textbf{Pha} & \textbf{Tầng} & \textbf{Số job} & \textbf{MAC / job} & \textbf{Tổng MAC} & \textbf{Tỷ trọng} & \textbf{Bộ nhớ đọc $\to$ ghi} \\
+\midrule
+1 & L0 & 64 & 576 & 36,864 & 6.37\% & u\_b0/u\_b1 (img 4b) $\to$ u\_b2 (ring 4 hàng) \\
+1 & L1 & 32 & 4,608 & 147,456 & 25.50\% & u\_b2 (ring L0) $\to$ u\_t1 (full 16x16) \\
+2 & L2 & 16 & 6,912 & 110,592 & 19.12\% & u\_t1 (full L1) $\to$ u\_b0/u\_b1 (ring L2) \\
+2 & L3 & 16 & 13,248 & 211,968 & 36.65\% & u\_b0/u\_b1 (ring L2) $\to$ u\_b2 (ring L3) \\
+2 & L4 & 8 & 8,928 & 71,424 & 12.35\% & u\_b2 (ring L3) $\to$ gap\_fc (S[0..28]) \\
+\midrule
+--- & \textbf{Tổng} & \textbf{136} & --- & \textbf{578,304} & \textbf{100.00\%} & 0 hazard ghi đè \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:full_136_jobs} liệt kê đầy đủ toàn bộ 136 job theo đúng thứ tự phần cứng phát ra, kèm khoảng hàng nguồn $i_y$ cần đọc, vị trí slot ring buffer bị ghi và số chu kỳ MAC của từng job.
+
+\begingroup\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}r c l c r l l r@{}}
+\caption{Lịch trình chi tiết toàn bộ 136 job của \texttt{job\_sched.v} và ánh xạ bộ nhớ vòng}\label{tab:full_136_jobs}\\
+\toprule
+\textbf{\#} & \textbf{Pha} & \textbf{Kind} & \textbf{Tầng} & \textbf{Hàng} & \textbf{Đọc hàng $i_y$} & \textbf{Ghi đích (bank / slot)} & \textbf{MAC} \\
+\midrule\endfirsthead
+\toprule
+\textbf{\#} & \textbf{Pha} & \textbf{Kind} & \textbf{Tầng} & \textbf{Hàng} & \textbf{Đọc hàng $i_y$} & \textbf{Ghi đích (bank / slot)} & \textbf{MAC} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+0 & 1 & \texttt{K\_L0A} & L0 & 0 & \texttt{0..1} & \texttt{b2 slot 0 (p=0)} & 576 \\
+1 & 1 & \texttt{K\_L0B} & L0 & 1 & \texttt{0..2} & \texttt{b2 slot 0 (p=0)} & 576 \\
+2 & 1 & \texttt{K\_L0A} & L0 & 2 & \texttt{1..3} & \texttt{b2 slot 1 (p=1)} & 576 \\
+3 & 1 & \texttt{K\_L0B} & L0 & 3 & \texttt{2..4} & \texttt{b2 slot 1 (p=1)} & 576 \\
+4 & 1 & \texttt{K\_L0A} & L0 & 4 & \texttt{3..5} & \texttt{b2 slot 2 (p=2)} & 576 \\
+5 & 1 & \texttt{K\_L0B} & L0 & 5 & \texttt{4..6} & \texttt{b2 slot 2 (p=2)} & 576 \\
+6 & 1 & \texttt{K\_L1A} & L1 & 0 & \texttt{0..1} & \texttt{t1 r=0 (ch)} & 4,608 \\
+7 & 1 & \texttt{K\_L1B} & L1 & 1 & \texttt{0..2} & \texttt{t1 r=0 (le)} & 4,608 \\
+8 & 1 & \texttt{K\_L0A} & L0 & 6 & \texttt{5..7} & \texttt{b2 slot 3 (p=3)} & 576 \\
+9 & 1 & \texttt{K\_L0B} & L0 & 7 & \texttt{6..8} & \texttt{b2 slot 3 (p=3)} & 576 \\
+10 & 1 & \texttt{K\_L0A} & L0 & 8 & \texttt{7..9} & \texttt{b2 slot 0 (p=4)} & 576 \\
+11 & 1 & \texttt{K\_L0B} & L0 & 9 & \texttt{8..10} & \texttt{b2 slot 0 (p=4)} & 576 \\
+12 & 1 & \texttt{K\_L1A} & L1 & 2 & \texttt{1..3} & \texttt{t1 r=1 (ch)} & 4,608 \\
+13 & 1 & \texttt{K\_L1B} & L1 & 3 & \texttt{2..4} & \texttt{t1 r=1 (le)} & 4,608 \\
+14 & 1 & \texttt{K\_L0A} & L0 & 10 & \texttt{9..11} & \texttt{b2 slot 1 (p=5)} & 576 \\
+15 & 1 & \texttt{K\_L0B} & L0 & 11 & \texttt{10..12} & \texttt{b2 slot 1 (p=5)} & 576 \\
+16 & 1 & \texttt{K\_L0A} & L0 & 12 & \texttt{11..13} & \texttt{b2 slot 2 (p=6)} & 576 \\
+17 & 1 & \texttt{K\_L0B} & L0 & 13 & \texttt{12..14} & \texttt{b2 slot 2 (p=6)} & 576 \\
+18 & 1 & \texttt{K\_L1A} & L1 & 4 & \texttt{3..5} & \texttt{t1 r=2 (ch)} & 4,608 \\
+19 & 1 & \texttt{K\_L1B} & L1 & 5 & \texttt{4..6} & \texttt{t1 r=2 (le)} & 4,608 \\
+20 & 1 & \texttt{K\_L0A} & L0 & 14 & \texttt{13..15} & \texttt{b2 slot 3 (p=7)} & 576 \\
+21 & 1 & \texttt{K\_L0B} & L0 & 15 & \texttt{14..16} & \texttt{b2 slot 3 (p=7)} & 576 \\
+22 & 1 & \texttt{K\_L0A} & L0 & 16 & \texttt{15..17} & \texttt{b2 slot 0 (p=8)} & 576 \\
+23 & 1 & \texttt{K\_L0B} & L0 & 17 & \texttt{16..18} & \texttt{b2 slot 0 (p=8)} & 576 \\
+24 & 1 & \texttt{K\_L1A} & L1 & 6 & \texttt{5..7} & \texttt{t1 r=3 (ch)} & 4,608 \\
+25 & 1 & \texttt{K\_L1B} & L1 & 7 & \texttt{6..8} & \texttt{t1 r=3 (le)} & 4,608 \\
+26 & 1 & \texttt{K\_L0A} & L0 & 18 & \texttt{17..19} & \texttt{b2 slot 1 (p=9)} & 576 \\
+27 & 1 & \texttt{K\_L0B} & L0 & 19 & \texttt{18..20} & \texttt{b2 slot 1 (p=9)} & 576 \\
+28 & 1 & \texttt{K\_L0A} & L0 & 20 & \texttt{19..21} & \texttt{b2 slot 2 (p=10)} & 576 \\
+29 & 1 & \texttt{K\_L0B} & L0 & 21 & \texttt{20..22} & \texttt{b2 slot 2 (p=10)} & 576 \\
+30 & 1 & \texttt{K\_L1A} & L1 & 8 & \texttt{7..9} & \texttt{t1 r=4 (ch)} & 4,608 \\
+31 & 1 & \texttt{K\_L1B} & L1 & 9 & \texttt{8..10} & \texttt{t1 r=4 (le)} & 4,608 \\
+32 & 1 & \texttt{K\_L0A} & L0 & 22 & \texttt{21..23} & \texttt{b2 slot 3 (p=11)} & 576 \\
+33 & 1 & \texttt{K\_L0B} & L0 & 23 & \texttt{22..24} & \texttt{b2 slot 3 (p=11)} & 576 \\
+34 & 1 & \texttt{K\_L0A} & L0 & 24 & \texttt{23..25} & \texttt{b2 slot 0 (p=12)} & 576 \\
+35 & 1 & \texttt{K\_L0B} & L0 & 25 & \texttt{24..26} & \texttt{b2 slot 0 (p=12)} & 576 \\
+36 & 1 & \texttt{K\_L1A} & L1 & 10 & \texttt{9..11} & \texttt{t1 r=5 (ch)} & 4,608 \\
+37 & 1 & \texttt{K\_L1B} & L1 & 11 & \texttt{10..12} & \texttt{t1 r=5 (le)} & 4,608 \\
+38 & 1 & \texttt{K\_L0A} & L0 & 26 & \texttt{25..27} & \texttt{b2 slot 1 (p=13)} & 576 \\
+39 & 1 & \texttt{K\_L0B} & L0 & 27 & \texttt{26..28} & \texttt{b2 slot 1 (p=13)} & 576 \\
+40 & 1 & \texttt{K\_L0A} & L0 & 28 & \texttt{27..29} & \texttt{b2 slot 2 (p=14)} & 576 \\
+41 & 1 & \texttt{K\_L0B} & L0 & 29 & \texttt{28..30} & \texttt{b2 slot 2 (p=14)} & 576 \\
+42 & 1 & \texttt{K\_L1A} & L1 & 12 & \texttt{11..13} & \texttt{t1 r=6 (ch)} & 4,608 \\
+43 & 1 & \texttt{K\_L1B} & L1 & 13 & \texttt{12..14} & \texttt{t1 r=6 (le)} & 4,608 \\
+44 & 1 & \texttt{K\_L0A} & L0 & 30 & \texttt{29..31} & \texttt{b2 slot 3 (p=15)} & 576 \\
+45 & 1 & \texttt{K\_L0B} & L0 & 31 & \texttt{30..32} & \texttt{b2 slot 3 (p=15)} & 576 \\
+46 & 1 & \texttt{K\_L0A} & L0 & 32 & \texttt{31..33} & \texttt{b2 slot 0 (p=16)} & 576 \\
+47 & 1 & \texttt{K\_L0B} & L0 & 33 & \texttt{32..34} & \texttt{b2 slot 0 (p=16)} & 576 \\
+48 & 1 & \texttt{K\_L1A} & L1 & 14 & \texttt{13..15} & \texttt{t1 r=7 (ch)} & 4,608 \\
+49 & 1 & \texttt{K\_L1B} & L1 & 15 & \texttt{14..16} & \texttt{t1 r=7 (le)} & 4,608 \\
+50 & 1 & \texttt{K\_L0A} & L0 & 34 & \texttt{33..35} & \texttt{b2 slot 1 (p=17)} & 576 \\
+51 & 1 & \texttt{K\_L0B} & L0 & 35 & \texttt{34..36} & \texttt{b2 slot 1 (p=17)} & 576 \\
+52 & 1 & \texttt{K\_L0A} & L0 & 36 & \texttt{35..37} & \texttt{b2 slot 2 (p=18)} & 576 \\
+53 & 1 & \texttt{K\_L0B} & L0 & 37 & \texttt{36..38} & \texttt{b2 slot 2 (p=18)} & 576 \\
+54 & 1 & \texttt{K\_L1A} & L1 & 16 & \texttt{15..17} & \texttt{t1 r=8 (ch)} & 4,608 \\
+55 & 1 & \texttt{K\_L1B} & L1 & 17 & \texttt{16..18} & \texttt{t1 r=8 (le)} & 4,608 \\
+56 & 1 & \texttt{K\_L0A} & L0 & 38 & \texttt{37..39} & \texttt{b2 slot 3 (p=19)} & 576 \\
+57 & 1 & \texttt{K\_L0B} & L0 & 39 & \texttt{38..40} & \texttt{b2 slot 3 (p=19)} & 576 \\
+58 & 1 & \texttt{K\_L0A} & L0 & 40 & \texttt{39..41} & \texttt{b2 slot 0 (p=20)} & 576 \\
+59 & 1 & \texttt{K\_L0B} & L0 & 41 & \texttt{40..42} & \texttt{b2 slot 0 (p=20)} & 576 \\
+60 & 1 & \texttt{K\_L1A} & L1 & 18 & \texttt{17..19} & \texttt{t1 r=9 (ch)} & 4,608 \\
+61 & 1 & \texttt{K\_L1B} & L1 & 19 & \texttt{18..20} & \texttt{t1 r=9 (le)} & 4,608 \\
+62 & 1 & \texttt{K\_L0A} & L0 & 42 & \texttt{41..43} & \texttt{b2 slot 1 (p=21)} & 576 \\
+63 & 1 & \texttt{K\_L0B} & L0 & 43 & \texttt{42..44} & \texttt{b2 slot 1 (p=21)} & 576 \\
+64 & 1 & \texttt{K\_L0A} & L0 & 44 & \texttt{43..45} & \texttt{b2 slot 2 (p=22)} & 576 \\
+65 & 1 & \texttt{K\_L0B} & L0 & 45 & \texttt{44..46} & \texttt{b2 slot 2 (p=22)} & 576 \\
+66 & 1 & \texttt{K\_L1A} & L1 & 20 & \texttt{19..21} & \texttt{t1 r=10 (ch)} & 4,608 \\
+67 & 1 & \texttt{K\_L1B} & L1 & 21 & \texttt{20..22} & \texttt{t1 r=10 (le)} & 4,608 \\
+68 & 1 & \texttt{K\_L0A} & L0 & 46 & \texttt{45..47} & \texttt{b2 slot 3 (p=23)} & 576 \\
+69 & 1 & \texttt{K\_L0B} & L0 & 47 & \texttt{46..48} & \texttt{b2 slot 3 (p=23)} & 576 \\
+70 & 1 & \texttt{K\_L0A} & L0 & 48 & \texttt{47..49} & \texttt{b2 slot 0 (p=24)} & 576 \\
+71 & 1 & \texttt{K\_L0B} & L0 & 49 & \texttt{48..50} & \texttt{b2 slot 0 (p=24)} & 576 \\
+72 & 1 & \texttt{K\_L1A} & L1 & 22 & \texttt{21..23} & \texttt{t1 r=11 (ch)} & 4,608 \\
+73 & 1 & \texttt{K\_L1B} & L1 & 23 & \texttt{22..24} & \texttt{t1 r=11 (le)} & 4,608 \\
+74 & 1 & \texttt{K\_L0A} & L0 & 50 & \texttt{49..51} & \texttt{b2 slot 1 (p=25)} & 576 \\
+75 & 1 & \texttt{K\_L0B} & L0 & 51 & \texttt{50..52} & \texttt{b2 slot 1 (p=25)} & 576 \\
+76 & 1 & \texttt{K\_L0A} & L0 & 52 & \texttt{51..53} & \texttt{b2 slot 2 (p=26)} & 576 \\
+77 & 1 & \texttt{K\_L0B} & L0 & 53 & \texttt{52..54} & \texttt{b2 slot 2 (p=26)} & 576 \\
+78 & 1 & \texttt{K\_L1A} & L1 & 24 & \texttt{23..25} & \texttt{t1 r=12 (ch)} & 4,608 \\
+79 & 1 & \texttt{K\_L1B} & L1 & 25 & \texttt{24..26} & \texttt{t1 r=12 (le)} & 4,608 \\
+80 & 1 & \texttt{K\_L0A} & L0 & 54 & \texttt{53..55} & \texttt{b2 slot 3 (p=27)} & 576 \\
+81 & 1 & \texttt{K\_L0B} & L0 & 55 & \texttt{54..56} & \texttt{b2 slot 3 (p=27)} & 576 \\
+82 & 1 & \texttt{K\_L0A} & L0 & 56 & \texttt{55..57} & \texttt{b2 slot 0 (p=28)} & 576 \\
+83 & 1 & \texttt{K\_L0B} & L0 & 57 & \texttt{56..58} & \texttt{b2 slot 0 (p=28)} & 576 \\
+84 & 1 & \texttt{K\_L1A} & L1 & 26 & \texttt{25..27} & \texttt{t1 r=13 (ch)} & 4,608 \\
+85 & 1 & \texttt{K\_L1B} & L1 & 27 & \texttt{26..28} & \texttt{t1 r=13 (le)} & 4,608 \\
+86 & 1 & \texttt{K\_L0A} & L0 & 58 & \texttt{57..59} & \texttt{b2 slot 1 (p=29)} & 576 \\
+87 & 1 & \texttt{K\_L0B} & L0 & 59 & \texttt{58..60} & \texttt{b2 slot 1 (p=29)} & 576 \\
+88 & 1 & \texttt{K\_L0A} & L0 & 60 & \texttt{59..61} & \texttt{b2 slot 2 (p=30)} & 576 \\
+89 & 1 & \texttt{K\_L0B} & L0 & 61 & \texttt{60..62} & \texttt{b2 slot 2 (p=30)} & 576 \\
+90 & 1 & \texttt{K\_L1A} & L1 & 28 & \texttt{27..29} & \texttt{t1 r=14 (ch)} & 4,608 \\
+91 & 1 & \texttt{K\_L1B} & L1 & 29 & \texttt{28..30} & \texttt{t1 r=14 (le)} & 4,608 \\
+92 & 1 & \texttt{K\_L0A} & L0 & 62 & \texttt{61..63} & \texttt{b2 slot 3 (p=31)} & 576 \\
+93 & 1 & \texttt{K\_L0B} & L0 & 63 & \texttt{62..63} & \texttt{b2 slot 3 (p=31)} & 576 \\
+94 & 1 & \texttt{K\_L1A} & L1 & 30 & \texttt{29..31} & \texttt{t1 r=15 (ch)} & 4,608 \\
+95 & 1 & \texttt{K\_L1B} & L1 & 31 & \texttt{30..31} & \texttt{t1 r=15 (le)} & 4,608 \\
+\midrule
+96 & 2 & \texttt{K\_L2} & L2 & 0 & \texttt{0..1} & \texttt{b0/1 slot 0} & 6,912 \\
+97 & 2 & \texttt{K\_L2} & L2 & 1 & \texttt{0..2} & \texttt{b0/1 slot 1} & 6,912 \\
+98 & 2 & \texttt{K\_L2} & L2 & 2 & \texttt{1..3} & \texttt{b0/1 slot 2} & 6,912 \\
+99 & 2 & \texttt{K\_L3A} & L3 & 0 & \texttt{0..1} & \texttt{b2 slot 0 (p=0)} & 13,248 \\
+100 & 2 & \texttt{K\_L3B} & L3 & 1 & \texttt{0..2} & \texttt{b2 slot 0 (p=0)} & 13,248 \\
+101 & 2 & \texttt{K\_L2} & L2 & 3 & \texttt{2..4} & \texttt{b0/1 slot 3} & 6,912 \\
+102 & 2 & \texttt{K\_L2} & L2 & 4 & \texttt{3..5} & \texttt{b0/1 slot 0} & 6,912 \\
+103 & 2 & \texttt{K\_L3A} & L3 & 2 & \texttt{1..3} & \texttt{b2 slot 1 (p=1)} & 13,248 \\
+104 & 2 & \texttt{K\_L3B} & L3 & 3 & \texttt{2..4} & \texttt{b2 slot 1 (p=1)} & 13,248 \\
+105 & 2 & \texttt{K\_L4M} & L4 & 0 & \texttt{0..1} & \texttt{S[0..28] += r0} & 8,928 \\
+106 & 2 & \texttt{K\_L2} & L2 & 5 & \texttt{4..6} & \texttt{b0/1 slot 1} & 6,912 \\
+107 & 2 & \texttt{K\_L2} & L2 & 6 & \texttt{5..7} & \texttt{b0/1 slot 2} & 6,912 \\
+108 & 2 & \texttt{K\_L3A} & L3 & 4 & \texttt{3..5} & \texttt{b2 slot 2 (p=2)} & 13,248 \\
+109 & 2 & \texttt{K\_L3B} & L3 & 5 & \texttt{4..6} & \texttt{b2 slot 2 (p=2)} & 13,248 \\
+110 & 2 & \texttt{K\_L4M} & L4 & 1 & \texttt{0..2} & \texttt{S[0..28] += r1} & 8,928 \\
+111 & 2 & \texttt{K\_L2} & L2 & 7 & \texttt{6..8} & \texttt{b0/1 slot 3} & 6,912 \\
+112 & 2 & \texttt{K\_L2} & L2 & 8 & \texttt{7..9} & \texttt{b0/1 slot 0} & 6,912 \\
+113 & 2 & \texttt{K\_L3A} & L3 & 6 & \texttt{5..7} & \texttt{b2 slot 3 (p=3)} & 13,248 \\
+114 & 2 & \texttt{K\_L3B} & L3 & 7 & \texttt{6..8} & \texttt{b2 slot 3 (p=3)} & 13,248 \\
+115 & 2 & \texttt{K\_L4M} & L4 & 2 & \texttt{1..3} & \texttt{S[0..28] += r2} & 8,928 \\
+116 & 2 & \texttt{K\_L2} & L2 & 9 & \texttt{8..10} & \texttt{b0/1 slot 1} & 6,912 \\
+117 & 2 & \texttt{K\_L2} & L2 & 10 & \texttt{9..11} & \texttt{b0/1 slot 2} & 6,912 \\
+118 & 2 & \texttt{K\_L3A} & L3 & 8 & \texttt{7..9} & \texttt{b2 slot 0 (p=4)} & 13,248 \\
+119 & 2 & \texttt{K\_L3B} & L3 & 9 & \texttt{8..10} & \texttt{b2 slot 0 (p=4)} & 13,248 \\
+120 & 2 & \texttt{K\_L4M} & L4 & 3 & \texttt{2..4} & \texttt{S[0..28] += r3} & 8,928 \\
+121 & 2 & \texttt{K\_L2} & L2 & 11 & \texttt{10..12} & \texttt{b0/1 slot 3} & 6,912 \\
+122 & 2 & \texttt{K\_L2} & L2 & 12 & \texttt{11..13} & \texttt{b0/1 slot 0} & 6,912 \\
+123 & 2 & \texttt{K\_L3A} & L3 & 10 & \texttt{9..11} & \texttt{b2 slot 1 (p=5)} & 13,248 \\
+124 & 2 & \texttt{K\_L3B} & L3 & 11 & \texttt{10..12} & \texttt{b2 slot 1 (p=5)} & 13,248 \\
+125 & 2 & \texttt{K\_L4M} & L4 & 4 & \texttt{3..5} & \texttt{S[0..28] += r4} & 8,928 \\
+126 & 2 & \texttt{K\_L2} & L2 & 13 & \texttt{12..14} & \texttt{b0/1 slot 1} & 6,912 \\
+127 & 2 & \texttt{K\_L2} & L2 & 14 & \texttt{13..15} & \texttt{b0/1 slot 2} & 6,912 \\
+128 & 2 & \texttt{K\_L3A} & L3 & 12 & \texttt{11..13} & \texttt{b2 slot 2 (p=6)} & 13,248 \\
+129 & 2 & \texttt{K\_L3B} & L3 & 13 & \texttt{12..14} & \texttt{b2 slot 2 (p=6)} & 13,248 \\
+130 & 2 & \texttt{K\_L4M} & L4 & 5 & \texttt{4..6} & \texttt{S[0..28] += r5} & 8,928 \\
+131 & 2 & \texttt{K\_L2} & L2 & 15 & \texttt{14..15} & \texttt{b0/1 slot 3} & 6,912 \\
+132 & 2 & \texttt{K\_L3A} & L3 & 14 & \texttt{13..15} & \texttt{b2 slot 3 (p=7)} & 13,248 \\
+133 & 2 & \texttt{K\_L3B} & L3 & 15 & \texttt{14..15} & \texttt{b2 slot 3 (p=7)} & 13,248 \\
+134 & 2 & \texttt{K\_L4M} & L4 & 6 & \texttt{5..7} & \texttt{S[0..28] += r6} & 8,928 \\
+135 & 2 & \texttt{K\_L4L} & L4 & 7 & \texttt{6..7} & \texttt{S[0..28] += r7} & 8,928 \\
+\end{longtable}
+\endgroup
+
+\section{Phân bố động của bộ tích lũy và độ thưa đầu ra trên \texttt{img0} và \texttt{img362}}
+
+Hai ảnh mẫu tiêu biểu được lưu đầy đủ trong \texttt{golden\_out/} đại diện cho hai tình huống quan trọng: \texttt{img0} (nhãn gốc 0, \textit{no\_person}, nhưng dự đoán nhầm \textit{person} với $D = 3,200$ sát ngưỡng $T = 2,688$) và \texttt{img362} (nhãn gốc 1, \textit{person}, dự đoán đúng rất tự tin với $D = 33,280$). Bảng~\ref{tab:golden_acc_range} và Bảng~\ref{tab:golden_act_sparsity} tóm tắt thống kê chính xác toàn bộ phần tử \texttt{acc} và đầu ra 6-bit \texttt{out} ở từng tầng.
+
+\begin{table}[htbp]
+\centering
+\caption{Khoảng giá trị thực tế và số bit có dấu cần thiết của \texttt{acc} (đọc từ \texttt{golden\_out/})}
+\label{tab:golden_acc_range}
+\scriptsize
+\begin{tabular}{@{}c c r r r r c@{}}
+\toprule
+\textbf{Tầng} & \textbf{Ảnh} & \textbf{Số phần tử} & $\min(\text{acc})$ & $\max(\text{acc})$ & $\max|\text{acc}|$ & \textbf{Bit cần (RTL: 20b)} \\
+\midrule
+L0 & \texttt{img0} & 32,768 & -1,960 & 1,536 & 1,960 & 12 b \\
+L0 & \texttt{img362} & 32,768 & -2,560 & 2,008 & 2,560 & 13 b \\
+L1 & \texttt{img0} & 16,384 & -13,988 & 11,729 & 13,988 & 15 b \\
+L1 & \texttt{img362} & 16,384 & -16,525 & 13,800 & 16,525 & 16 b \\
+L2 & \texttt{img0} & 5,888 & -26,175 & 16,232 & 26,175 & 16 b \\
+L2 & \texttt{img362} & 5,888 & -42,884 & 29,020 & 42,884 & 17 b \\
+L3 & \texttt{img0} & 7,936 & -27,322 & 17,656 & 27,322 & 16 b \\
+L3 & \texttt{img362} & 7,936 & -34,707 & 20,084 & 34,707 & 17 b \\
+L4 & \texttt{img0} & 1,856 & -29,625 & 43,532 & 43,532 & 17 b \\
+L4 & \texttt{img362} & 1,856 & -47,433 & 36,154 & 47,433 & 17 b \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Quan sát rất giá trị từ Bảng~\ref{tab:golden_acc_range}: biên độ lớn nhất của bộ tích lũy đạt tới gần $10^5$ ở các tầng giữa (cần khoảng 17--18 bit có dấu trên hai ảnh mẫu), khẳng định rằng việc chọn \textbf{20-bit có dấu} trong \texttt{pe\_lane.v} cung cấp biên an toàn (headroom) cần thiết cho các ảnh cực đoan và bộ test \texttt{rnd*}/\texttt{corner*} mà không tốn dư tài nguyên thanh ghi.
+
+\begin{table}[htbp]
+\centering
+\caption{Độ thưa ($q=0$), tỷ lệ bão hòa ($q=63$) và giá trị trung bình đầu ra 6-bit từng tầng}
+\label{tab:golden_act_sparsity}
+\scriptsize
+\begin{tabular}{@{}c c r r r r r r@{}}
+\toprule
+\textbf{Tầng} & \textbf{Ảnh} & \textbf{Số phần tử} & \textbf{Min} & \textbf{Max} & \textbf{Mean} & \textbf{Tỷ lệ $q=0$} & \textbf{Tỷ lệ $q=63$} \\
+\midrule
+In (4b) & \texttt{img0} & 4,096 & 0 & 14 & 8.50 & 0.17\% & --- \\
+In (4b) & \texttt{img362} & 4,096 & 0 & 15 & 8.21 & 0.05\% & --- \\
+L0 (6b) & \texttt{img0} & 8,192 & 0 & 46 & 2.41 & 51.83\% & 0.00\% \\
+L0 (6b) & \texttt{img362} & 8,192 & 0 & 52 & 3.51 & 50.72\% & 0.00\% \\
+L1 (6b) & \texttt{img0} & 4,096 & 0 & 63 & 7.46 & 29.25\% & 0.02\% \\
+L1 (6b) & \texttt{img362} & 4,096 & 0 & 63 & 9.37 & 29.54\% & 0.54\% \\
+L2 (6b) & \texttt{img0} & 5,888 & 0 & 45 & 5.32 & 41.92\% & 0.00\% \\
+L2 (6b) & \texttt{img362} & 5,888 & 0 & 63 & 5.50 & 48.79\% & 0.08\% \\
+L3 (6b) & \texttt{img0} & 1,984 & 0 & 55 & 6.46 & 58.32\% & 0.00\% \\
+L3 (6b) & \texttt{img362} & 1,984 & 0 & 63 & 7.61 & 58.01\% & 0.40\% \\
+L4 (6b) & \texttt{img0} & 1,856 & 0 & 38 & 2.67 & 69.67\% & 0.00\% \\
+L4 (6b) & \texttt{img362} & 1,856 & 0 & 56 & 3.61 & 70.53\% & 0.00\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.88\textwidth, height=5.8cm, bar width=14pt,
+  symbolic x coords={L0,L1,L2,L3,L4}, xtick=data,
+  ymin=0, ymax=92, ylabel={Tỷ lệ phần tử bằng 0 (\%)},
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=-1, font=\sffamily\footnotesize, draw=rulegray, fill=white},
+  grid=major, grid style={dashed, rulegray!70},
+  nodes near coords, every node near coord/.append style={font=\sffamily\tiny, rotate=90, anchor=west}
+]
+  \addplot[fill=navy!80, draw=navy] coordinates {(L0,51.83) (L1,29.25) (L2,41.92) (L3,58.32) (L4,69.67)};
+  \addplot[fill=teal!80, draw=teal] coordinates {(L0,50.72) (L1,29.54) (L2,48.79) (L3,58.01) (L4,70.53)};
+  \legend{{\texttt{img0} (FP, $D=3200$)},{\texttt{img362} (TP, $D=33280$)}}
+\end{axis}
+\end{tikzpicture}
+\caption{Tỷ lệ kích hoạt bị ReLU cắt về 0 qua 5 tầng tích chập (dữ liệu thực từ \texttt{golden\_out/}).}
+\label{fig:golden_sparsity}
+\end{figure}
+
+\section{Phân rã đóng góp 29 kênh GAP--FC vào quyết định $D$}
+
+Bảng~\ref{tab:gap_fc_decomp} trình bày toàn bộ 29 kênh sống sót của tầng L4, mã trọng số 4-bit \texttt{fc\_w[0..28]} (lớp 0) và \texttt{fc\_w[29..57]} (lớp 1), tổng không gian $S[c]$ cùng đóng góp chính xác $\Delta_c = p_{1,c} - p_{0,c}$ vào biên độ quyết định $D = a_1 - a_0$. Các giá trị đều đã được kiểm chứng khớp tuyệt đối (\textit{bit-exact assert}) với ba từ cuối của \texttt{img0\_fc.hex} và \texttt{img362\_fc.hex}.
+
+\begingroup\scriptsize\setlength{\tabcolsep}{3.5pt}
+\begin{longtable}{@{}r r c c r r r r r r@{}}
+\caption{Phân rã đóng góp từng kênh GAP--FC trên \texttt{img0} và \texttt{img362}}\label{tab:gap_fc_decomp}\\
+\toprule
+\textbf{$c$} & \textbf{Gốc} & \textbf{$w_0$} & \textbf{$w_1$} & \textbf{$S_0[c]$} & \textbf{$\Delta_0[c]$} & \textbf{$S_{362}[c]$} & \textbf{$\Delta_{362}[c]$} & \textbf{Hiệu $\Delta$} & \textbf{Vai trò} \\
+\midrule\endfirsthead
+\toprule
+\textbf{$c$} & \textbf{Gốc} & \textbf{$w_0$} & \textbf{$w_1$} & \textbf{$S_0[c]$} & \textbf{$\Delta_0[c]$} & \textbf{$S_{362}[c]$} & \textbf{$\Delta_{362}[c]$} & \textbf{Hiệu $\Delta$} & \textbf{Vai trò} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+0 & 0 & -$2^{-1}$ & +$2^{-1}$ & 286 & 36,608 & 335 & 42,880 & 6,272 & ủng hộ mạnh \\
+1 & 1 & -$2^{-1}$ & +$2^{-1}$ & 78 & 9,984 & 303 & 38,784 & 28,800 & ủng hộ mạnh \\
+2 & 2 & +$2^{-1}$ & -$2^{-2}$ & 172 & -16,512 & 140 & -13,440 & 3,072 & ủng hộ mạnh \\
+3 & 4 & -$2^{-1}$ & +$2^{-1}$ & 111 & 14,208 & 196 & 25,088 & 10,880 & ủng hộ mạnh \\
+4 & 5 & +$2^{-1}$ & -$2^{-2}$ & 163 & -15,648 & 87 & -8,352 & 7,296 & ủng hộ mạnh \\
+5 & 7 & +$2^{-1}$ & -$2^{-2}$ & 237 & -22,752 & 233 & -22,368 & 384 & cân bằng \\
+6 & 8 & +$2^{-2}$ & -$2^{-1}$ & 84 & -8,064 & 212 & -20,352 & -12,288 & phản đối mạnh \\
+7 & 9 & -$2^{-2}$ & +$2^{-1}$ & 141 & 13,536 & 299 & 28,704 & 15,168 & ủng hộ mạnh \\
+8 & 10 & +$2^{-2}$ & -$2^{-1}$ & 305 & -29,280 & 380 & -36,480 & -7,200 & phản đối mạnh \\
+9 & 11 & -$2^{-1}$ & +$2^{-1}$ & 61 & 7,808 & 218 & 27,904 & 20,096 & ủng hộ mạnh \\
+10 & 12 & -$2^{-1}$ & +$2^{-2}$ & 167 & 16,032 & 210 & 20,160 & 4,128 & ủng hộ mạnh \\
+11 & 13 & +$2^{-2}$ & -$2^{-1}$ & 190 & -18,240 & 172 & -16,512 & 1,728 & cân bằng \\
+12 & 14 & +$2^{-1}$ & -$2^{-2}$ & 204 & -19,584 & 378 & -36,288 & -16,704 & phản đối mạnh \\
+13 & 15 & +$2^{-2}$ & -$2^{-1}$ & 275 & -26,400 & 115 & -11,040 & 15,360 & ủng hộ mạnh \\
+14 & 16 & -$2^{-1}$ & +$2^{-1}$ & 91 & 11,648 & 70 & 8,960 & -2,688 & cân bằng \\
+15 & 17 & -$2^{-1}$ & +$2^{-1}$ & 136 & 17,408 & 192 & 24,576 & 7,168 & ủng hộ mạnh \\
+16 & 18 & -$2^{-1}$ & +$2^{-1}$ & 84 & 10,752 & 101 & 12,928 & 2,176 & cân bằng \\
+17 & 19 & +$2^{-2}$ & -$2^{-1}$ & 130 & -12,480 & 149 & -14,304 & -1,824 & cân bằng \\
+18 & 20 & -$2^{-1}$ & +$2^{-1}$ & 128 & 16,384 & 225 & 28,800 & 12,416 & ủng hộ mạnh \\
+19 & 21 & +$2^{-1}$ & -$2^{-1}$ & 190 & -24,320 & 392 & -50,176 & -25,856 & phản đối mạnh \\
+20 & 22 & -$2^{-1}$ & +$2^{-1}$ & 70 & 8,960 & 188 & 24,064 & 15,104 & ủng hộ mạnh \\
+21 & 23 & -$2^{-1}$ & +$2^{-1}$ & 205 & 26,240 & 237 & 30,336 & 4,096 & ủng hộ mạnh \\
+22 & 24 & -$2^{-1}$ & +$2^{-2}$ & 397 & 38,112 & 285 & 27,360 & -10,752 & phản đối mạnh \\
+23 & 25 & +$2^{-2}$ & -$2^{-1}$ & 410 & -39,360 & 174 & -16,704 & 22,656 & ủng hộ mạnh \\
+24 & 26 & -$2^{-1}$ & +$2^{-2}$ & 105 & 10,080 & 195 & 18,720 & 8,640 & ủng hộ mạnh \\
+25 & 28 & +$2^{-1}$ & -$2^{-2}$ & 221 & -21,216 & 338 & -32,448 & -11,232 & phản đối mạnh \\
+26 & 29 & +$2^{-1}$ & -$2^{-1}$ & 73 & -9,344 & 602 & -77,056 & -67,712 & phản đối mạnh \\
+27 & 30 & -$2^{-1}$ & +$2^{-1}$ & 157 & 20,096 & 125 & 16,000 & -4,096 & phản đối mạnh \\
+28 & 31 & -$2^{-2}$ & +$2^{-1}$ & 89 & 8,544 & 141 & 13,536 & 4,992 & ủng hộ mạnh \\
+\midrule
+\multicolumn{4}{l}{\textbf{Tổng cộng ($D = a_1 - a_0$)}} & --- & \textbf{3,200} & --- & \textbf{33,280} & \textbf{30,080} & $T=2,688$ \\
+\end{longtable}
+\endgroup
+
+Kiểm tra cộng tổng cho thấy: ở \texttt{img0}, $a_0 = -14{,}976$, $a_1 = -11{,}776 \Rightarrow D = 3{,}200 > 2{,}688$ (nên bộ phân loại xuất \texttt{people = 1}, dương tính giả sát ngưỡng); còn ở \texttt{img362}, $a_0 = -21{,}056$, $a_1 = 12{,}224 \Rightarrow D = 33{,}280 \gg 2{,}688$ (dương tính thật với biên độ hơn $12\times$ ngưỡng). Phân rã theo từng kênh này đặc biệt hữu ích khi gỡ lỗi sai lệch 1~LSB ở cuối pipeline \texttt{gap\_fc.v}, bởi kỹ sư chỉ cần đối chiếu mảng 29 phần tử $S[c]$ trước khi tìm đến phép dịch \texttt{prod(s\_data, fcw)}.

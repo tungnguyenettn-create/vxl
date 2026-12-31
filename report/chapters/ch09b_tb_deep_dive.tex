@@ -1,0 +1,194 @@
+\chapter{Phân tích Chuyên sâu Toàn bộ Hệ thống Testbench (C++ \& SystemVerilog)}
+\label{ch:tb_deep_dive}
+
+Để giải thích trọn vẹn vì sao quá trình kiểm chứng của \texttt{person\_cnn\_accelarator} có thể phát hiện lỗi tận gốc từng chu kỳ và tiến sát \textit{functional coverage} (trái ngược hẳn với 2 script self-check đơn giản ở Chương~\ref{ch:baseline}), chương này mổ xẻ \textbf{ý nghĩa, cấu trúc nội bộ, hàm trợ giúp, kịch bản kích thích, cơ chế chấm điểm và thời gian chạy thực đo} của \textbf{toàn bộ 33 tệp testbench} trong \texttt{person\_cnn\_accelarator/tb/} cùng 2 testbench mô phỏng phần mềm ESP32 trên PC (\texttt{host\_test/}).
+
+\section{Kiến trúc Song song hai Hệ sinh thái: Verilator C++ vs Icarus Verilog / SV}
+
+Một quyết định kỹ thuật rất đáng khen ngợi của dự án là duy trì song song hai bộ testbench tương đương nhau:
+\begin{enumerate}
+  \item \textbf{Bộ C++ (Verilator 5.020):} Đặt tại \texttt{tb/*.cpp}, \texttt{tb/spi\_e2e/}, \texttt{tb/spi\_result\_sender/}, \texttt{tb/person\_cnn\_all/}, \texttt{tb/synth\_ready\_smoke/}. Ưu điểm lớn nhất là tốc độ mô phỏng \textbf{nhanh hơn $\sim$45$\times$} so với trình mô phỏng sự kiện 4 trạng thái Icarus Verilog, nhờ đó cho phép chạy hồi quy đầy đủ 1,946 ảnh trong $\sim$60--95 phút trên 4 nhân CPU.
+  \item \textbf{Bộ SystemVerilog (Icarus Verilog 12 + Verilator \texttt{--timing}):} Đặt tại \texttt{tb/sv/*.sv} cùng các bộ SPI standalone. Ưu điểm là mô phỏng \textbf{4 trạng thái thực (0, 1, X, Z)} giúp phát hiện ngay các lỗi biến chưa khởi tạo hay thiếu tệp \texttt{\$readmemh}, đồng thời hỗ trợ xuất waveform VCD linh hoạt qua \texttt{+WAVE=1} và \texttt{+WAVEFILE=<path>}.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh thời gian chạy thực đo giữa Verilator 5.020 và Icarus Verilog 12 (\texttt{tb/sv/README.md})}
+\label{tab:tb_runtime_cmp}
+\small
+\begin{tabular}{@{}l r r l@{}}
+\toprule
+\textbf{Testbench} & \textbf{Verilator 5.020} & \textbf{iverilog 12} & \textbf{Ghi chú tốc độ / phạm vi} \\
+\midrule
+\texttt{tb\_pe\_lane} (100k vector) & 0.03 s & 1.4 s & Verilator nhanh $\sim 47\times$. \\
+\texttt{tb\_requant\_pool} (5 tầng) & 0.05 s & 1.1 s & Verilator nhanh $\sim 22\times$. \\
+\texttt{tb\_rx\_proto} (7 kịch bản) & 0.05 s & 1.1 s & Verilator nhanh $\sim 22\times$. \\
+\texttt{tb\_top} / \texttt{tb\_layer} (1 ảnh) & 2.4 s & 107--120 s & Verilator nhanh $\sim 45\text{--}50\times$. \\
+\texttt{tb\_proto\_top} (2 khung) & 6.5 s & 270 s & Verilator nhanh $\sim 42\times$. \\
+\texttt{tb\_spi\_e2e} (8 kịch bản) & 37 s & $\sim$35--40 phút (ước) & Gần 14 full frames. \\
+\texttt{tb\_regress +N=1} & 1.8 s & 121 s & Full 1,946 ảnh: $\sim$60 phút (Verilator) vs $\sim$65 giờ (iverilog). \\
+\texttt{tb\_all\_golden} (1 ảnh + SPI) & 6.9 s & 322 s & Full 1,946 ảnh: $\sim$95 phút (Verilator, gồm SPI sample). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Các Tệp Khung Dùng Chung (Shared Verification Harnesses)}
+
+Thay vì sao chép mã đọc \texttt{.mem}, CRC hay kiểm tra bitmap \texttt{seen} sang từng testbench, dự án gom gọn toàn bộ vào 6 tệp header/include dùng chung:
+
+\begin{table}[htbp]
+\centering
+\caption{Vai trò của 6 tệp khung kiểm chứng dùng chung trong \texttt{tb/} và \texttt{tb/sv/}}
+\label{tab:tb_shared_headers}
+\small
+\begin{tabularx}{\textwidth}{@{}l r X@{}}
+\toprule
+\textbf{Tệp khung} & \textbf{Dòng} & \textbf{Ý nghĩa và chức năng chính} \\
+\midrule
+\texttt{tb/tb\_common.h} & 115 & Đọc tệp \texttt{.mem} (hex), mở rộng dấu bù 2, định nghĩa cấu trúc \texttt{LayerCheck} (lưu golden + bitmap \texttt{seen} cho cả \texttt{acc} lẫn \texttt{out}), in định dạng lỗi thống nhất và phân tích tham số dòng lệnh \texttt{+IMG=}, \texttt{+LAYER=}, \texttt{+START=}, \texttt{+N=}. \\
+\texttt{tb/tb\_runner.h} & 168 & Bộ chạy dùng chung cho \texttt{tb\_top}, \texttt{tb\_layer}, \texttt{tb\_phase1}, \texttt{tb\_phase2}, \texttt{tb\_regress}. Chứa hàm \texttt{sample\_taps\_mask()} (lọc theo bitmask từng layer), tính CRC-4, phát gói SPI (\texttt{spi\_send\_bits()}) để nạp ảnh qua chân SPI thật, đếm chu kỳ từ \texttt{frame\_ready} tới khi \texttt{busy} xuống 0. \\
+\texttt{tb/sv/tb\_common.svh} & 101 & Bản SystemVerilog của \texttt{tb\_common.h}: hàm kích thước tầng (\texttt{L\_C}, \texttt{L\_H}, \texttt{L\_W}, \texttt{L\_OH}, \texttt{L\_OW}, \texttt{L\_POOL}), địa chỉ cơ sở \texttt{ACC\_BASE}, \texttt{Q\_BASE}, CRC-4/CRC-8 và đóng gói pixel. \\
+\texttt{tb/sv/tb\_dut.svh} & 49 & Khai báo chuẩn toàn bộ dây nối và instantiate \texttt{person\_cnn\_top} kèm đầy đủ cổng \texttt{dbg\_*} để mọi SV bench tái sử dụng đồng nhất. \\
+\texttt{tb/sv/tb\_runner.svh} & 256 & Bản SV của \texttt{tb\_runner.h}: tác vụ \texttt{report\_mismatch}, \texttt{load\_layer\_golden}, \texttt{sample\_taps\_mask}, \texttt{tick}, \texttt{spi\_send\_bits} và \texttt{run\_top}. \\
+\texttt{tb/sv/tb\_wave.svh} & 28 & Macro \texttt{`TB\_WAVE(mod, default\_path)} bật xuất VCD tại \emph{runtime} khi truyền \texttt{+WAVE=1} và đổi đường dẫn bằng \texttt{+WAVEFILE=<path>} (lưu ý: iverilog 12 bỏ qua lần gọi \texttt{\$dumpfile} thứ hai trong cùng phiên). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Nhóm Testbench Đơn vị Khối Tính toán \& Đệm Ảnh (Mức 0, 1, 2)}
+
+\subsection{Mức 1 --- \texttt{tb\_pe\_lane.cpp} (41 dòng) \& \texttt{tb\_pe\_lane.sv} (78 dòng)}
+\begin{itemize}
+  \item \textbf{Ý nghĩa:} Cô lập và chứng minh tuyệt đối tính đúng đắn của phép tính số học cơ bản nhất trước khi ghép thành mảng 8 lane hay tích chập 5 tầng.
+  \item \textbf{Cơ chế kiểm tra:} Sinh \textbf{100,000 vector ngẫu nhiên} cho bộ ba \texttt{(code[3:0], x[5:0], acc\_in[23:0])}. So khớp đầu ra RTL \texttt{acc\_out} với mô hình tham chiếu \texttt{ref\_lane()} (trong bản SV tự cài hàm quay vòng 24-bit bằng cắt bit \texttt{v = ...; ref\_lane = v;}). Bắt trọn mọi trường hợp: mã dương/âm, \texttt{e=0} dương và âm (\texttt{4'b0000} và \texttt{4'b1000}), dịch tối đa \texttt{63 << 6}, và wrap tràn 24-bit.
+  \item \textbf{Giới hạn trung thực:} Bản SV/C++ dùng 100k vector ngẫu nhiên nên đạt 0 lỗi nhanh trong 0.03 s, nhưng chưa có kiểm tra liệt kê vét cạn theo bin riêng cho biên cực trị \texttt{-8388608} / \texttt{+8388607} (đã ghi \PLAN\ trong \texttt{pe\_lane\_vplan.md}).
+\end{itemize}
+
+\subsection{Mức 2 --- \texttt{tb\_requant\_pool.cpp} (81 dòng) \& \texttt{tb\_requant\_pool.sv} (139 dòng)}
+\begin{itemize}
+  \item \textbf{Ý nghĩa:} Xác minh phép tái lượng tử hóa BatchNorm 41-bit (tách nhân $13\times 16 + 12\times 16$, cộng $B_q$, phát hiện dấu âm trước cờ tràn, dịch thô/mịn) và bộ so sánh cực đại $2\times 2$ trên \texttt{requant\_pool\_top}.
+  \item \textbf{Cơ chế kiểm tra:} Duyệt toàn bộ dữ liệu thực của \texttt{img0000} ở \textbf{cả 5 tầng L0..L4} (đọc \texttt{img0000\_acc\_L*.mem}, \texttt{bn\_M\_L*.mem}, \texttt{bn\_B\_L*.mem} và \texttt{img0000\_out\_L*.mem}). Với từng phần tử, đối chiếu đầu ra \texttt{rq->q} với hàm tham chiếu 41-bit có dấu \texttt{ref\_requant()} (bản SV thực hiện mở rộng dấu rõ ràng \texttt{total = \$signed(\{\{23\{bits[40]\}\}, bits\})}). Sau đó gom cửa sổ $2\times 2$ (với tầng có pool L0, L1, L3) qua \texttt{pool\_unit} và đối chiếu chính xác từng byte với \texttt{img0000\_out\_L*.mem}.
+\end{itemize}
+
+\subsection{Mức 0 --- \texttt{tb\_rx\_proto.cpp} (165 dòng) \& \texttt{tb\_rx\_proto.sv} (253 dòng)}
+\begin{itemize}
+  \item \textbf{Ý nghĩa:} Cô lập \texttt{rx\_buffer.v} kèm một mô hình bộ nhớ RAM đóng gói có độ trễ 1 chu kỳ (\texttt{model\_step()}) nhằm vắt kiệt FSM 7 trạng thái và write cache 1 từ của khối nhận ảnh.
+  \item \textbf{7 kịch bản kiểm thử bắt buộc (\texttt{RX1}--\texttt{RX7}):}
+  \begin{enumerate}
+    \item \texttt{RX1}: Ghi đủ 4,096 pixel theo thứ tự raster liên tục 1 pixel/clock; kiểm tra \texttt{frame\_ready = 1} và khớp toàn bộ 4,096 pixel.
+    \item \texttt{RX2}: Raster kèm khoảng trống \texttt{pixel\_valid = 0} định kỳ (kiểm tra cơ chế resolve read \& flush cache lúc rảnh).
+    \item \texttt{RX3}: \textbf{Hoán vị ngẫu nhiên toàn bộ 4,096 vị trí} (C++ dùng \texttt{std::mt19937/std::shuffle}, bản SV dùng LCG Fisher--Yates) để ép test đọc--sửa--ghi không theo thứ tự.
+    \item \texttt{RX4}: Kiểm tra phối hợp \texttt{input\_first} giữa chừng (restart) và xen kẽ các khoảng trống.
+    \item \texttt{RX5}: Phát \textbf{\texttt{input\_last = 1} khi \texttt{pixel\_valid = 0}}; khẳng định \texttt{frame\_ready} KHÔNG dựng lên sớm, sau đó mới phát pixel cuối hợp lệ và đạt \texttt{frame\_ready = 1}.
+    \item \texttt{RX6}: Chạy \textbf{hai khung liên tiếp} (\textit{back-to-back}) để chắc chắn trạng thái khung trước không rò sang khung sau.
+    \item \texttt{RX7}: Phát \textbf{reset giữa chừng khi đang nhận}, kiểm tra \texttt{frame\_ready = 0} sau reset, rồi gửi lại khung sạch hoàn chỉnh và kiểm tra bộ nhớ.
+  \end{enumerate}
+\end{itemize}
+
+\section{Nhóm Testbench Tầng, Pha Fuse, Toàn chip và Hồi quy (Mức 0b, 3, 3b, 4, 5)}
+
+Tất cả các testbench dưới đây đều tái sử dụng \texttt{tb\_runner.h} / \texttt{tb\_runner.svh} và nạp ảnh qua \textbf{chân SPI thật} thay vì ghi tắt RAM.
+
+\begin{longtable}{@{}l p{2.3cm} p{9.6cm}@{}}
+\caption{Chi tiết cơ chế kiểm tra của nhóm testbench tích hợp lõi CNN}\label{tab:core_tbs_deep}\\
+\toprule
+\textbf{Testbench} & \textbf{Phạm vi / Mask} & \textbf{Ý nghĩa kiểm chứng và logic thực thi} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Testbench} & \textbf{Phạm vi / Mask} & \textbf{Ý nghĩa kiểm chứng và logic thực thi} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{tb\_proto\_top} (.cpp/.sv) & Mức 0b (2 khung SPI) & Xác nhận \texttt{busy=0} sau reset; chạy thành công Frame A qua SPI rồi đọc xả gói 48-bit để thoát \texttt{T\_RES}. Sang Frame B, ngay khi \texttt{busy=1} thì \textbf{bơm các gói rác vào đường SPI} để khẳng định chúng bị bỏ qua hoàn toàn, \texttt{people} và \texttt{D} của Frame B vẫn khớp tuyệt đối golden. \\
+\texttt{tb\_layer} (.cpp/.sv) & Mức 3 (\texttt{+LAYER=0..4}) & Kiểm tra bit-exact từng tầng riêng biệt thông qua \texttt{layer\_mask = 1 << L} (mặc định cả 5 tầng nếu không truyền \texttt{+LAYER}). Đảm bảo mọi tap \texttt{acc} và \texttt{out} của tầng đó đều xuất hiện đúng 1 lần (\texttt{coverage\_ok = 1}). \\
+\texttt{tb\_phase1} (.cpp/.sv) & Mức 3b (\texttt{mask = 0x03}) & Chỉ bật kiểm tra tap cho \textbf{Pha 1 (L0 + L1)}. Mục tiêu là cô lập lỗi giao tiếp ring buffer 4 hàng L0 trên \texttt{u\_b2} và ghi \texttt{T1} trên \texttt{u\_t1} trước khi sang Pha 2. \\
+\texttt{tb\_phase2} (.cpp/.sv) & Mức 3b (\texttt{mask = 0x1C}) & Chỉ bật kiểm tra tap cho \textbf{Pha 2 (L2 + L3 + L4)}. Cô lập lỗi tái sử dụng bộ nhớ hai pha (ghi đè \texttt{u\_b0/u\_b1} làm ring L2, \texttt{u\_b2} làm ring L3) và cộng dồn \texttt{S[0:28]}. \\
+\texttt{tb\_top} (.cpp/.sv) & Mức 4 (\texttt{mask = 0x1F}) & Chạy đầy đủ cả 5 tầng, kiểm tra đồng thời \texttt{D}, \texttt{acc\_fc0}, \texttt{acc\_fc1}, \texttt{people}, toàn bộ bitmap \texttt{seen} và \textbf{ép chặt giới hạn \texttt{cycles < 800,000}} (báo FAIL nếu vượt trần!). \\
+\texttt{tb\_regress} (.cpp/.sv) & Mức 5 (1,946 ảnh) & Duyệt \texttt{tb/image\_list.txt} (hỗ trợ chia mảnh bằng \texttt{+START=} và \texttt{+N=}). Chạy nhanh không bật tap; nếu phát hiện bất kỳ ảnh nào fail thì \textbf{tự động chạy lại ảnh đó với full debug taps} để in tọa độ lỗi đầu tiên! Thống kê \texttt{min/max/avg cycles} (thực đo: đúng \texttt{685,304} cho cả 1,946 ảnh). \\
+\texttt{tb\_all\_golden} (.cpp/.sv) & Full + Coverage + SPI & Quét 1,946 ảnh kiểm tra \texttt{D, people, acc\_fc0, acc\_fc1}; chạy SPI E2E readback trên mọi ảnh góc (\texttt{corner*}) và mỗi ảnh thứ 128 (hoặc toàn bộ với \texttt{+SPI\_ALL=1}). Ghi nhận 4 nhóm coverage bins (\texttt{person}, \texttt{Dsign}, \texttt{dataset}, \texttt{SPI}) và đếm ảnh sát ngưỡng \texttt{|D - 2688| <= 256}. Ghi chú thú vị từ \texttt{tb/sv/README.md}: bản Verilator 5.020 có lỗi tối ưu coroutine làm \texttt{cov\_spi\_run} in nhầm 0 trong bản SV, nên testbench tự tính lại từ \texttt{pass + fail}. \\
+\texttt{synth\_ready\_smoke} (\texttt{smoke.cpp}) & Wrapper tổng hợp & Instantiate trực tiếp \textbf{\texttt{person\_cnn\_top\_synth}} (không có cổng \texttt{dbg\_*}!), gửi \texttt{corner0} qua SPI (header + 4,096 gói) và đọc lại gói 48-bit kiểm tra CRC-8, $D = -48,992$, \texttt{person = 0}, \texttt{frame\_err = 0}. Đảm bảo gói bàn giao \texttt{synthesis\_ready/} hoạt động độc lập 100\%. \\
+\end{longtable}
+
+\section{Nhóm Testbench Đơn vị và Đầu cuối Giao tiếp SPI}
+
+Nhờ tách riêng hai khối SPI, mỗi khối đều có unit testbench riêng mô phỏng chuẩn SPI master Mode 0 trước khi ghép vào toàn chip.
+
+\subsection{\texttt{tb\_spi\_collector\_oversample.sv} (575 dòng --- 55 checks)}
+Testbench này xây dựng đầy đủ bộ hàm tác vụ master (\texttt{spi\_begin}, \texttt{spi\_bit}, \texttt{spi\_extra\_edge}, \texttt{spi\_end}, \texttt{spi\_word}, \texttt{spi\_header}, \texttt{spi\_word\_partial}, \texttt{spi\_word\_extra}, \texttt{send\_pkt}) và bộ hàm chấm điểm (\texttt{chk\_hdr}, \texttt{chk\_beat}, \texttt{chk\_err}, \texttt{chk\_no\_beat}, \texttt{chk\_no\_err}, \texttt{chk\_err\_count}), kèm watchdog chống treo. Toàn bộ \textbf{14 nhóm test thực tế} (đánh số 1--15, không có mục 9) bao gồm:
+
+\begin{table}[htbp]
+\centering
+\caption{Chi tiết 14 nhóm kiểm tra trong \texttt{tb\_spi\_collector\_oversample.sv} (55 checks PASS)}
+\label{tab:tb_col_cases}
+\small
+\begin{tabularx}{\textwidth}{@{}c l X@{}}
+\toprule
+\textbf{Test} & \textbf{Tên kịch bản} & \textbf{Mục đích kiểm chứng} \\
+\midrule
+1 & Reset state & Mọi ngõ ra (\texttt{hdr\_ok, pixel\_valid, flags, err\_*}) đều bằng 0 sạch sau reset. \\
+2 & First pixel \texttt{(0,0)} & Gửi header \texttt{0xA5} rồi gói \texttt{(0,0)}; khẳng định \texttt{input\_first=1, input\_last=0, pixel\_valid=1}. \\
+3 & Interior pixel & Gói nội bộ hợp lệ sinh beat chuẩn, cả hai cờ \texttt{first/last} đều bằng 0. \\
+4 & Last pixel (short frame) & Cố ý gửi sớm gói \texttt{(63,63)} khi chưa đủ 4,096 gói; khẳng định \texttt{input\_last=1} nhưng đồng thời báo \texttt{ERR\_PROTO} (lệch bộ đếm chẩn đoán!). \\
+5 & CRC-4 error & Lật bit trong nibble CRC-4 $\Rightarrow$ không phát beat, báo \texttt{ERR\_PKT (01)}. \\
+6 & Header error & Làm sai các bit định vị cố định của Byte 0/1/2 $\Rightarrow$ báo \texttt{ERR\_PKT (01)}. \\
+7 & Sync nibble error & Lật bit 7 (MSB của \texttt{4'b1010}) $\Rightarrow$ báo \texttt{ERR\_PKT (01)}. \\
+8 & Refused beat (\texttt{accept=0}) & Gói hợp lệ nhưng hạ \texttt{accept=0} $\Rightarrow$ không phát beat, báo \texttt{ERR\_REFUSED (10)}. \\
+10 & Partial packet & Nhả CS sớm (abort không phải header \texttt{0xA5} 8-bit) $\Rightarrow$ báo \texttt{ERR\_PROTO (11)}. \\
+11 & Extra SCK edge & Gửi 33 xung SCK trước khi nhả CS $\Rightarrow$ gói vẫn xử lý đúng nhưng báo \texttt{ERR\_PROTO (11)}. \\
+12 & Resync after loss & Mất 1 gói nội bộ, sau đó gửi lại header + khung mới $\Rightarrow$ khẳng định tự đồng bộ lại sạch sẽ. \\
+13 & Full 64$\times$64 raster & Truyền trọn vẹn 4,096 gói liên tiếp đúng thứ tự; 0 lỗi biên! \\
+14 & Back-to-back interior & Gửi dồn các gói nội bộ với khoảng nghỉ CS tối thiểu. \\
+15 & No-header rejection & Gửi gói pixel hợp lệ khi chưa gửi \texttt{0xA5} $\Rightarrow$ bị từ chối với \texttt{ERR\_PROTO}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{\texttt{tb\_spi\_result\_sender.\{cpp,sv\}} (246 / 379 dòng --- 113 checks mỗi bản)}
+Cả hai bản C++ và SV cùng chạy bộ \textbf{14 kịch bản chuẩn} trên \texttt{spi\_result\_sender.v} (kèm \texttt{spi\_read\_inject} bơm \texttt{result\_valid} giữa chừng giao dịch đọc!):
+
+\begin{table}[htbp]
+\centering
+\caption{Chi tiết 14 nhóm kiểm tra trong \texttt{tb\_spi\_result\_sender.\{cpp,sv\}} (113 checks mỗi bản PASS)}
+\label{tab:tb_tx_cases}
+\small
+\begin{tabularx}{\textwidth}{@{}c l X@{}}
+\toprule
+\textbf{Test} & \textbf{Tên kịch bản} & \textbf{Mục đích kiểm chứng} \\
+\midrule
+1 & Reset state & \texttt{result\_ready=0, miso=0} sau reset. \\
+2 & Ready \& idle MISO & Sau \texttt{result\_valid}, \texttt{result\_ready=1} và \texttt{miso=0} suốt lúc CS cao. \\
+3 & Normal 48-bit read & Đọc đủ 48 xung, kiểm tra khớp tuyệt đối payload + CRC-8 (init \texttt{0xFF}). \\
+4 & One-shot readback & Đọc lần 2 ngay sau $\Rightarrow$ nhận khung toàn 0, \texttt{result\_ready} vẫn giữ 0. \\
+5 & \texttt{frame\_start} clear & Xung \texttt{frame\_start} hủy sạch gói chờ đọc (\texttt{result\_ready=0}, đọc ra 0). \\
+6 & Valid \texttt{D=0} packet & Kiểm chứng $D=0, \text{person}=0, \text{frame\_err}=0$ sinh \textbf{\texttt{crc8 = 0x39}} (khác toàn 0!). \\
+7 & All-ones + \texttt{frame\_err} & Kiểm tra \texttt{result=0xFFFFFFFF, person=1, frame\_err=1} và 6 bit reserved luôn 0. \\
+8 & Walking values & Quét bit dịch chuyển qua toàn bộ 32 bit kết quả nhằm loại trừ lỗi nối chéo/đứt dây. \\
+9 & Abort at bit 10 + retry & Kéo CS lên cao sau đúng 10 xung $\Rightarrow$ \texttt{result\_ready} giữ nguyên 1; đọc lại đủ 48 bit khớp hoàn toàn! \\
+10 & Read while not ready & Đọc khi chưa có kết quả $\Rightarrow$ MISO toàn 0 và khẳng định \textbf{fail CRC-8}! \\
+11 & Result after read & Kết quả mới sau khi đã tiêu thụ gói cũ nạp lại đúng \texttt{tx\_ff}. \\
+12 & Back-to-back cycles & Chuỗi liên tiếp \texttt{frame\_start $\to$ result\_valid $\to$ read} không có khoảng hở thừa. \\
+13 & Nominal 2.5 MHz SCK & Kiểm chứng chính xác ở tốc độ làm việc thực của ESP32/FT232H. \\
+14 & Stress & Nhiều giao dịch liên tiếp kèm bơm \texttt{result\_valid} giữa chừng khi CS đang thấp (\texttt{spi\_read\_inject}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{\texttt{tb\_spi\_e2e.\{cpp,sv\}} (38 checks) và \texttt{tb\_person\_cnn\_spi.sv} (50 checks)}
+Hai testbench đầu cuối này \textbf{chỉ điều khiển duy nhất các chân SPI pads} (\texttt{spi\_sck, spi\_mosi, spi\_cs}) và quan sát \texttt{spi\_miso, spi\_busy, spi\_result\_ready}, không chạm bất kỳ cổng nội bộ hay debug nào! Chúng xác thực toàn bộ 8 kịch bản tích hợp lớn trên \texttt{corner0}:
+\begin{enumerate}
+  \item Đọc khi chưa có kết quả $\to$ trả toàn 0, CRC-8 fail.
+  \item Khung sạch + đọc một lần $\to$ khớp $D = -48,992$, lần đọc thứ 2 trả 0 và \texttt{result\_ready=0}.
+  \item Header sai bị từ chối $\to$ top đứng yên ở \texttt{T\_IDLE}, khung sạch kế tiếp chạy bình thường.
+  \item Mất gói pixel đầu tiên $\to$ vẫn hoàn tất nhưng \texttt{frame\_err=1}; gửi lại sạch thì khớp golden.
+  \item Mất gói pixel giữa khung $\to$ \texttt{frame\_err=1}; gửi lại sạch thì khớp golden.
+  \item Mất gói cuối $\to$ không xuất kết quả; gửi lặp header \texttt{0xA5} + khung mới resync thành công.
+  \item Bơm gói khi đang tính (\texttt{T\_RUN}) $\to$ bị che hoàn toàn, kết quả không đổi.
+  \item Guard 100 chu kỳ (\texttt{T\_GAP}) và header trong \texttt{T\_RES} $\to$ bị từ chối an toàn; hủy đọc dở giữa chừng vẫn retry lại được!
+\end{enumerate}
+
+\section{Testbench Phần mềm trên PC cho Firmware ESP32 (\texttt{host\_test/})}
+
+Trước khi cắm dây nạp vào bo thật, nhóm còn viết thêm 2 công cụ kiểm chứng hoàn toàn bằng C trên PC tại \texttt{hardware\_test/esp32\_cnn\_spi/host\_test/}:
+\begin{itemize}
+  \item \textbf{\texttt{test\_proto.c} (98 dòng):} Kiểm chứng thuần hàm \texttt{cnn\_proto.h}: (1) đối chiếu vector chuẩn công nghiệp CRC-8/SMBUS (\texttt{"123456789"} $\to$ \texttt{0xF4}), (2) tạo lại cả 4,096 gói và so byte-for-byte với luồng golden Python (\texttt{golden\_stream.bin}), (3) giải mã ngược theo đúng bit slice trong tài liệu \texttt{spi\_collector\_oversample.md}, (4) kiểm tra thứ tự raster và 4,096 vị trí phân biệt, (5) kiểm tra gói readback golden (\texttt{golden\_readback.bin}) và phát hiện lật bit.
+  \item \textbf{\texttt{sim\_fpga.c} (229 dòng):} Liên kết trực tiếp \textbf{mã nguồn thật \texttt{main/main.c} không sửa một dòng nào} với bộ header giả lập ESP-IDF (\texttt{stubs/}) và một \textbf{mô hình hành vi FPGA có đồng hồ ảo} (mỗi gọi SPI tính overhead 8~$\mu$s + thời gian truyền ở 2.5~MHz, kiểm tra chặt thời gian CS setup/hold/gap, guard 100 clk, trạng thái \texttt{T\_IDLE..T\_GAP}). Chạy qua \texttt{run\_sim.sh} với \textbf{7 chế độ (mode 0..6)} xác minh đầy đủ logic retry và xả gói cũ của firmware trước khi flash lên phần cứng!
+\end{itemize}

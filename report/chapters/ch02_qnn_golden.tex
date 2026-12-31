@@ -1,0 +1,400 @@
+\chapter{Mô hình Lượng tử hóa và Xây dựng Golden Output}
+\label{ch:golden}
+
+Việc xây dựng mô hình tham chiếu số nguyên chính xác từng bit (\textit{bit-exact integer golden model}) là bước quan trọng nhất quyết định sự thành bại của cả dự án thiết kế vi mạch. Nếu không có một mô hình \textit{golden} khớp tuyệt đối với hành vi phần cứng (bao gồm cả thứ tự làm tròn, độ rộng thanh ghi và luật tràn/bão hòa), quá trình gỡ lỗi RTL và đối chiếu kiểm thử trên FPGA sẽ trở nên bất khả thi.
+
+Chương này phân tích xuyên suốt chuỗi chuyển đổi từ mô hình học sâu PyTorch (\texttt{qnn/}, \texttt{main.py}, \texttt{runs/iter\_p2w4a6\_in4/}) sang hai sổ tay trực quan hóa \texttt{golden\_model.ipynb} và \texttt{golden\_model\_hex.ipynb}, đồng thời trình bày bước chuẩn hóa cuối cùng trong \texttt{golden\_model\_mem.py} phục vụ bộ kiểm thử 1,946 vector của \texttt{person\_cnn\_accelarator}.
+
+\section{Kiến trúc mạng \texttt{8p-16p-24-32p-32} và Cắt tỉa kênh lặp}
+
+Gói mã nguồn \texttt{qnn/} định nghĩa cấu trúc mạng CNN kiểu VGG thu gọn (\texttt{qnn/model.py}, lớp \texttt{QNet}) gồm 5 tầng tích chập $3\times 3$ (stride 1, padding 1, mỗi tầng đi kèm BatchNorm2d và ActQ 6-bit), 3 tầng Max Pooling $2\times 2$ đặt sau L0, L1 và L3, một tầng \textit{Global Average Pooling} (GAP) và một tầng \textit{Fully Connected} (FC) hai đầu ra nhân với hệ số tỉ lệ dương \texttt{fc\_scale}.
+
+Cấu hình chuẩn được định nghĩa trong \texttt{qnn/config.py} với tên thí nghiệm \texttt{iter\_p2w4a6\_in4}:
+\begin{itemize}
+  \item Kích thước ảnh đầu vào: $64\times 64$ ảnh xám, lượng tử \texttt{IN\_BITS = 4} (giá trị nguyên $0..15$).
+  \item Trọng số (Conv và FC): lũy thừa của 2, phạm vi mũ \texttt{W\_EMIN = -7}, \texttt{W\_EMAX = -1}, giá trị $|w| < 2^{-7}$ được gán về $0$.
+  \item Kích hoạt (Activation): \texttt{ABITS = 6} (64 mức nguyên $0..63$), mức cắt (\textit{clip}) bị ép thành lũy thừa của 2 qua STE.
+  \item Quy trình huấn luyện (\texttt{qnn/prune.py}): tuân theo Algorithm~1 trong~\cite{sanjeet2023} --- huấn luyện float $\rightarrow$ với từng tầng $i$ từ L0 đến L4: bật lượng tử trọng số/kích hoạt, hiệu chỉnh \texttt{clip} theo phân vị 99.9\% trên 64 mẫu, đóng băng trọng số và huấn luyện lại các tầng sau 3 epoch, hiệu chỉnh lại thống kê BN, thử loại bỏ các filter có $\sum|w|$ nhỏ nhất miễn là AUC trên tập calibration giảm không quá \texttt{prune\_tol = 0.005}, cuối cùng đóng băng BN/clip của tầng $i$. Sau cùng lượng tử hóa FC và tinh chỉnh \texttt{fc\_scale} + bias trong 1 epoch.
+\end{itemize}
+
+Kết quả đọc từ checkpoint \texttt{runs/iter\_p2w4a6\_in4/model.pt} trong \texttt{golden\_model.ipynb} (Cell~3) cho thấy mạng giữ lại \textbf{107/112 filter} (lược bỏ 5 filter: L2 bỏ `[12]`, L3 bỏ `[21]`, L4 bỏ `[3, 6, 27]`), với \texttt{fc\_scale = 3.066035032272339} và ngưỡng tối ưu \texttt{thr = 0.01921778917312622}. Bảng~\ref{tab:arch_params} tổng hợp đầy đủ kích thước tensor và số tham số sau cắt tỉa.
+
+\begin{table}[htbp]
+\centering
+\caption{Cấu hình kiến trúc mạng \texttt{8p-16p-24-32p-32} sau cắt tỉa và thông số phần cứng tương ứng}
+\label{tab:arch_params}
+\small
+\begin{tabular}{@{}l c c c c c c c c@{}}
+\toprule
+\textbf{Tầng} & \textbf{Đầu vào} & $C_{\text{in}}$ & $C_{\text{out}}$ (gốc) & \textbf{Filter bị bỏ} & \textbf{Pool $2\times 2$} & \textbf{Đầu ra} & \textbf{Nhóm 8-lane} & $SH$ \\
+\midrule
+L0 & $1\times 64\times 64$ & 1 & 8 (8) & \texttt{[]} & Có & $8\times 32\times 32$ & 1 (8) & 19 \\
+L1 & $8\times 32\times 32$ & 8 & 16 (16) & \texttt{[]} & Có & $16\times 16\times 16$ & 2 (8+8) & 21 \\
+L2 & $16\times 16\times 16$ & 16 & 23 (24) & \texttt{[12]} & Không & $23\times 16\times 16$ & 3 (8+8+7) & 22 \\
+L3 & $23\times 16\times 16$ & 23 & 31 (32) & \texttt{[21]} & Có & $31\times 8\times 8$ & 4 (8+8+8+7) & 22 \\
+L4 & $31\times 8\times 8$ & 31 & 29 (32) & \texttt{[3, 6, 27]} & Không & $29\times 8\times 8$ & 4 (8+8+8+5) & 23 \\
+GAP & $29\times 8\times 8$ & 29 & 29 & --- & --- & $S[0..28]$ & --- & --- \\
+FC & $S[0..28]$ & 29 & 2 & --- & --- & $\text{acc}_{fc0}, \text{acc}_{fc1}$ & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  block/.style={draw=navy, fill=softbg, rounded corners=2pt, minimum width=1.65cm, align=center, font=\sffamily\scriptsize},
+  pool/.style={draw=teal, fill=softteal, rounded corners=2pt, minimum width=1.0cm, minimum height=1.2cm, align=center, font=\sffamily\tiny\bfseries},
+  head/.style={draw=amber!90!black, fill=softamber!45, rounded corners=2pt, minimum width=1.35cm, minimum height=1.2cm, align=center, font=\sffamily\scriptsize\bfseries},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.9pt, color=navy}
+]
+  \node[block, minimum height=2.2cm] (in) {Input\\$1\times 64\times 64$\\4-bit};
+  \node[block, minimum height=2.0cm, right=0.32cm of in] (l0) {L0 Conv\\$3\times 3$\\$8$ ch};
+  \node[pool, right=0.22cm of l0] (p0) {Pool\\$2\times 2$\\$32^2$};
+  \node[block, minimum height=1.8cm, right=0.22cm of p0] (l1) {L1 Conv\\$3\times 3$\\$16$ ch};
+  \node[pool, right=0.22cm of l1] (p1) {Pool\\$2\times 2$\\$16^2$};
+  \node[block, minimum height=1.6cm, right=0.22cm of p1] (l2) {L2 Conv\\$3\times 3$\\$23$ ch};
+  \node[block, minimum height=1.6cm, right=0.32cm of l2] (l3) {L3 Conv\\$3\times 3$\\$31$ ch};
+  \node[pool, right=0.22cm of l3] (p3) {Pool\\$2\times 2$\\$8^2$};
+  \node[block, minimum height=1.3cm, right=0.22cm of p3] (l4) {L4 Conv\\$3\times 3$\\$29$ ch};
+  \node[head, right=0.32cm of l4] (gap) {GAP\\(sum)\\$29$};
+  \node[head, right=0.25cm of gap] (fc) {FC\\$29\to 2$\\$D>2688$};
+
+  \draw[arr] (in) -- (l0);
+  \draw[arr] (l0) -- (p0);
+  \draw[arr] (p0) -- (l1);
+  \draw[arr] (l1) -- (p1);
+  \draw[arr] (p1) -- (l2);
+  \draw[arr] (l2) -- (l3);
+  \draw[arr] (l3) -- (p3);
+  \draw[arr] (p3) -- (l4);
+  \draw[arr] (l4) -- (gap);
+  \draw[arr] (gap) -- (fc);
+\end{tikzpicture}
+\caption{Sơ đồ kiến trúc mạng \texttt{8p-16p-24-32p-32} sau cắt tỉa lặp (kèm số kênh giữ lại và kích thước không gian).}
+\label{fig:cnn_arch}
+\end{figure}
+
+Đánh giá gốc của checkpoint trong \texttt{runs/iter\_p2w4a6\_in4/eval.json} đạt \textbf{Accuracy = 74.27\%} (ngưỡng 0), \textbf{Accuracy tuned = 74.38\%} (ngưỡng \texttt{0.0192}), \textbf{AUC = 0.8142}, Recall@FPR5\% = 46.51\%, Recall@FPR1\% = 12.88\% trên tập 921 ảnh (TP=413, TN=272, FP=90, FN=146 ở ngưỡng đã tinh chỉnh).
+
+\section{Phân tích số học trong \texttt{golden\_model.ipynb}}
+
+Notebook \texttt{golden\_model.ipynb} (27 cell) thiết lập toàn bộ công thức quy đổi từ mô hình thực sang mô hình nguyên thuần túy và kiểm chứng từng bước với PyTorch.
+
+\subsection{Lượng tử hóa ảnh đầu vào 4-bit}
+Thay vì lưu toàn bộ 8 bit độ xám, thiết kế chỉ giữ 4 MSB của mỗi pixel:
+\begin{equation}
+  x_q = x_{u8} \gg (8 - 4) = x_{u8} \gg 4 \in \{0, 1, \dots, 15\}.
+\end{equation}
+Giá trị thực tương ứng mà mô hình PyTorch nhìn thấy là $x_q / 15$. Trong mô hình số nguyên, hệ số tỉ lệ $1/15$ được hấp thụ thẳng vào hệ số BatchNorm gấp của tầng L0, nhờ vậy dữ liệu ảnh đầu vào giảm đúng 50\% dung lượng bộ nhớ (chỉ 2,048 byte cho ảnh $64\times 64$ khi đóng gói 2 pixel/byte). Hình~\ref{fig:gm_input} trích trực tiếp từ Cell~5 của \texttt{golden\_model.ipynb} minh họa sự khác biệt giữa ảnh 8-bit, 4-bit (dùng cho golden/FPGA) và 2-bit kèm histogram của ảnh mẫu 0.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{gm_cell05_fig0.png}
+\caption{Trực quan hóa lượng tử ảnh đầu vào từ \texttt{golden\_model.ipynb} (Cell~5): ảnh 8-bit gốc, ảnh 4-bit sử dụng cho phần cứng, ảnh 2-bit để đối chiếu và phân bố histogram 4-bit.}
+\label{fig:gm_input}
+\end{figure}
+
+\subsection{Mã hóa trọng số Power-of-2 (4-bit)}
+Hàm \texttt{pow2\_weight} trong \texttt{qnn/quant.py} ép trọng số về tập $\{0\} \cup \{\pm 2^{-7}, \pm 2^{-6}, \dots, \pm 2^{-1}\}$:
+\begin{equation}
+  w_q = \begin{cases}
+    0, & |w| < 2^{-7}, \\
+    \operatorname{sign}(w)\cdot 2^{\operatorname{clip}(\operatorname{round}(\log_2 |w|), -7, -1)}, & |w| \ge 2^{-7}.
+  \end{cases}
+\end{equation}
+Để lưu trữ gọn gàng trong ROM phần cứng, mỗi trọng số được mã hóa thành \textbf{4-bit} theo khuôn dạng \texttt{[s e2 e1 e0]}:
+\begin{itemize}
+  \item Bit 3 (\texttt{s}): bit dấu (\texttt{0} = dương, \texttt{1} = âm).
+  \item Bits 2..0 (\texttt{e}): số mũ không dấu $e \in \{0..7\}$. Nếu $e=0$ thì trọng số bằng $0$; ngược lại $|w| = 2^{-e}$.
+\end{itemize}
+Với \texttt{FRAC = -W\_EMIN = 7} (tức nhân với $2^7$ để biểu diễn số nguyên), tích giữa pixel $x$ và mã trọng số $(s, e)$ trở thành:
+\begin{equation}
+  p(x, s, e) = \begin{cases}
+    0, & e = 0, \\
+    (-1)^s \cdot \bigl(x \ll (7 - e)\bigr), & e \in \{1..7\}.
+  \end{cases}
+  \label{eq:pow2_prod}
+\end{equation}
+Giá trị biên lớn nhất khi $x = 63$ (activation 6-bit) và $e = 1$ ($|w|=0.5$) là $63 \ll 6 = 4,032$ (12-bit không dấu, 13-bit có dấu). Hoàn toàn không cần bất kỳ bộ nhân phần cứng nào! Bảng~\ref{tab:pow2_encoding} liệt kê đầy đủ bảng giải mã 16 giá trị mã trọng số 4-bit.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng mã hóa và giải mã đầy đủ 16 trạng thái trọng số Power-of-2 4-bit (\texttt{FRAC = 7})}
+\label{tab:pow2_encoding}
+\small
+\begin{tabular}{@{}c c c r r c c c r r@{}}
+\toprule
+\textbf{Mã (Hex)} & \textbf{Nhị phân} & $w$ & $w_{\text{int}}$ & \textbf{Phép toán} & \textbf{Mã (Hex)} & \textbf{Nhị phân} & $w$ & $w_{\text{int}}$ & \textbf{Phép toán} \\
+\midrule
+\texttt{0x0} & \texttt{0000} & $0$ & $0$ & $0$ & \texttt{0x8} & \texttt{1000} & $0$ & $0$ & $0$ \\
+\texttt{0x1} & \texttt{0001} & $+2^{-1}$ & $+64$ & $+(x \ll 6)$ & \texttt{0x9} & \texttt{1001} & $-2^{-1}$ & $-64$ & $-(x \ll 6)$ \\
+\texttt{0x2} & \texttt{0010} & $+2^{-2}$ & $+32$ & $+(x \ll 5)$ & \texttt{0xA} & \texttt{1010} & $-2^{-2}$ & $-32$ & $-(x \ll 5)$ \\
+\texttt{0x3} & \texttt{0011} & $+2^{-3}$ & $+16$ & $+(x \ll 4)$ & \texttt{0xB} & \texttt{1011} & $-2^{-3}$ & $-16$ & $-(x \ll 4)$ \\
+\texttt{0x4} & \texttt{0100} & $+2^{-4}$ & $+8$ & $+(x \ll 3)$ & \texttt{0xC} & \texttt{1100} & $-2^{-4}$ & $-8$ & $-(x \ll 3)$ \\
+\texttt{0x5} & \texttt{0101} & $+2^{-5}$ & $+4$ & $+(x \ll 2)$ & \texttt{0xD} & \texttt{1101} & $-2^{-5}$ & $-4$ & $-(x \ll 2)$ \\
+\texttt{0x6} & \texttt{0110} & $+2^{-6}$ & $+2$ & $+(x \ll 1)$ & \texttt{0xE} & \texttt{1110} & $-2^{-6}$ & $-2$ & $-(x \ll 1)$ \\
+\texttt{0x7} & \texttt{0111} & $+2^{-7}$ & $+1$ & $+(x \ll 0)$ & \texttt{0xF} & \texttt{1111} & $-2^{-7}$ & $-1$ & $-(x \ll 0)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hình~\ref{fig:gm_filter0} trích từ Cell~8 của \texttt{golden\_model.ipynb} trực quan hóa trọng số float, mã lượng tử hóa và chênh lệch của filter 0 ở tầng L0.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{gm_cell08_fig1.png}
+\caption{Trực quan hóa trọng số filter 0, tầng L0 sau khi lượng tử hóa Power-of-2 (\texttt{golden\_model.ipynb}, Cell~8).}
+\label{fig:gm_filter0}
+\end{figure}
+
+\subsection{Dẫn xuất công thức Gấp BatchNorm (Requantization)}
+
+Ở đầu ra của phép tích chập số nguyên tầng $i$, giá trị tích lũy \texttt{acc} biểu diễn đại lượng thực $z = \text{acc} \cdot 2^{-7} \cdot s_{\text{in}}$, trong đó $s_{\text{in}} = 1/15$ ở tầng L0 và $s_{\text{in}} = c_{i-1}/63$ ở các tầng $i \ge 1$ (với $c_i \in \{8, 4, 4, 2, 4\}$ là ngưỡng clip đã ép thành lũy thừa của 2). Áp dụng BatchNorm và lượng tử hóa ReLU 6-bit:
+\begin{equation}
+  y = \gamma \frac{z - \mu}{\sqrt{\sigma^2 + \epsilon}} + \beta, \qquad
+  q = \operatorname{clamp}\!\left(\operatorname{round}\!\left(y \cdot \frac{63}{c_i}\right), 0, 63\right).
+\end{equation}
+Gộp các hằng số theo từng kênh đầu ra thành cặp số thực $(A, B)$:
+\begin{equation}
+  A = \frac{\gamma}{\sqrt{\sigma^2+\epsilon}} \cdot s_{\text{in}} \cdot 2^{-7} \cdot \frac{63}{c_i}, \qquad
+  B = \left(\beta - \frac{\gamma \mu}{\sqrt{\sigma^2+\epsilon}}\right) \cdot \frac{63}{c_i}.
+\end{equation}
+Để tránh phép nhân số thực, chọn hệ số dịch phải nguyên $SH_i$ lớn nhất sao cho toàn bộ $M$ nằm gọn trong thanh ghi có dấu \texttt{M\_BITS = 16} bit ($|M| < 2^{15} - 1 = 32,767$):
+\begin{equation}
+  SH_i = \left\lfloor \log_2 \frac{2^{15}-1}{\max_c |A_c|} \right\rfloor, \qquad
+  M_c = \operatorname{round}(A_c \cdot 2^{SH_i}), \qquad
+  B_{q,c} = \operatorname{round}(B_c \cdot 2^{SH_i}) + 2^{SH_i - 1}.
+\end{equation}
+Cộng sẵn $2^{SH_i-1}$ vào $B_q$ biến phép làm tròn gần nhất (\textit{round-to-nearest}) thành phép dịch phải số học (\textit{floor shift}) cực rẻ trong phần cứng:
+\begin{equation}
+  q = \operatorname{clamp}\!\left(\bigl(\text{acc} \cdot M_c + B_{q,c}\bigr) \gg SH_i,\ 0,\ 63\right).
+  \label{eq:requant_fixed}
+\end{equation}
+
+Kết quả đo trực tiếp từ \texttt{golden\_model.ipynb} (Cell~12) trên 107 kênh của cả 5 tầng được trình bày ở Bảng~\ref{tab:bn_ranges}. Đáng chú ý là không có kênh nào có $\gamma < 0$ (\texttt{neg-gamma channels: 0}), toàn bộ $M$ đều dương và vừa khít 16-bit có dấu, còn $B_q$ yêu cầu tối đa 30-bit có dấu (ở L3 và L4). Toàn bộ 107 cặp giá trị $(M, B_q)$ được liệt kê chi tiết trong Chương~\ref{ch:params_numerics} (Bảng~\ref{tab:bn_L0}--\ref{tab:bn_L4}).
+
+\begin{table}[htbp]
+\centering
+\caption{Khoảng giá trị thực tế của $SH$, $M$ và $B_q$ trích từ \texttt{golden\_model.ipynb} (Cell~12)}
+\label{tab:bn_ranges}
+\small
+\begin{tabular}{@{}c c c r r r c@{}}
+\toprule
+\textbf{Tầng} & \textbf{Clip} $c_i$ & $SH_i$ & $\min(M)$ .. $\max(M)$ & \textbf{Bit $M$} & $\min(B_q)$ .. $\max(B_q)$ & \textbf{Bit $B_q$} \\
+\midrule
+L0 & $8.0$ & 19 & $[8,899,\ 26,307]$ & 16 b & $[-2,918,462,\ 4,604,802]$ & 24 b \\
+L1 & $4.0$ & 21 & $[10,129,\ 26,847]$ & 16 b & $[-13,635,337,\ 40,648,708]$ & 27 b \\
+L2 & $4.0$ & 22 & $[8,387,\ 16,901]$ & 16 b & $[-42,795,154,\ 157,474,367]$ & 29 b \\
+L3 & $2.0$ & 22 & $[13,949,\ 30,203]$ & 16 b & $[-151,839,869,\ 269,206,370]$ & 30 b \\
+L4 & $4.0$ & 23 & $[13,506,\ 20,184]$ & 16 b & $[-342,061,936,\ 211,522,399]$ & 30 b \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{GAP, FC và Ngưỡng quyết định số nguyên}
+Sau tầng L4 (không pool, kích thước $29\times 8\times 8$), tầng GAP chỉ thực hiện cộng dồn $S_c = \sum_{h=0}^{7}\sum_{w=0}^{7} q_c(h,w) \in [0, 4032]$, vừa gọn trong 12-bit (phần cứng dùng 16-bit). Tầng FC tính $\text{acc}_{fc,j} = \sum_{c=0}^{28} w^{fc}_{\text{int},j,c} S_c$ bằng dịch bit + cộng tương tự công thức~\eqref{eq:pow2_prod}. Điểm số thực của mô hình PyTorch liên hệ với hiệu nguyên $D = \text{acc}_{fc,1} - \text{acc}_{fc,0}$ theo:
+\begin{equation}
+  \text{score} = \text{fc\_scale} \cdot \left( K \cdot D + (b_1 - b_0) \right) > \text{thr}, \qquad
+  K = \frac{s_{\text{act},4}}{64 \cdot 2^{7}}.
+\end{equation}
+Do đó ngưỡng nguyên $T$ được gập cố định một lần duy nhất:
+\begin{equation}
+  T = \left\lfloor \frac{\text{thr} / \text{fc\_scale} - (b_1 - b_0)}{K} \right\rfloor = 2,688, \qquad
+  (T_{\text{argmax}} = 1,879).
+\end{equation}
+Quyết định phân loại trên phần cứng chỉ còn là một phép trừ 32-bit và một phép so sánh dấu: $\text{person} = (D > 2688)$.
+
+\section{Trực quan hóa Feature Maps và Ví dụ tính tay dot-product}
+
+Cell~17 của \texttt{golden\_model.ipynb} xuất bản đồ đặc trưng sau mỗi tầng cho ảnh mẫu 0 (\texttt{acc\_fc = [-14976, -11776]}, $D = 3200$, $\text{pred} = 1$). Các Hình~\ref{fig:fm_l01}--\ref{fig:fm_l24} giữ nguyên đầu ra gốc từ notebook để đối chiếu trực quan sự giảm dần kích thước không gian ($32\times 32 \to 16\times 16 \to 16\times 16 \to 8\times 8 \to 8\times 8$) và tăng dần số kênh ($8 \to 16 \to 23 \to 31 \to 29$).
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{gm_cell17_fig2.png}
+  \caption{Feature map đầu ra tầng L0 (8 kênh, $32\times 32$ sau pooling $2\times 2$).}
+\end{subfigure}\\[6pt]
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{gm_cell17_fig3.png}
+  \caption{Feature map đầu ra tầng L1 (16 kênh, $16\times 16$ sau pooling $2\times 2$).}
+\end{subfigure}
+\caption{Bản đồ kích hoạt 6-bit của hai tầng đầu L0 và L1 trên ảnh mẫu 0 (\texttt{golden\_model.ipynb}, Cell~17).}
+\label{fig:fm_l01}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{gm_cell17_fig4.png}
+  \caption{Feature map đầu ra tầng L2 (23 kênh giữ lại, $16\times 16$, không pooling).}
+\end{subfigure}\\[5pt]
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{gm_cell17_fig5.png}
+  \caption{Feature map đầu ra tầng L3 (31 kênh giữ lại, $8\times 8$ sau pooling $2\times 2$).}
+\end{subfigure}\\[5pt]
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{gm_cell17_fig6.png}
+  \caption{Feature map đầu ra tầng L4 (29 kênh giữ lại, $8\times 8$, trước GAP).}
+\end{subfigure}
+\caption{Bản đồ kích hoạt 6-bit của ba tầng sâu L2, L3 và L4 trên ảnh mẫu 0 (\texttt{golden\_model.ipynb}, Cell~17).}
+\label{fig:fm_l24}
+\end{figure}
+
+Để minh họa trực quan hoạt động của một PE lane trên cửa sổ $3\times 3$, Cell~19 của \texttt{golden\_model.ipynb} truy vết điểm ảnh $(y=5, x=5)$ của filter đầu tiên tầng L1, kênh vào \texttt{ci=0} (Bảng~\ref{tab:manual_dot}). Tổng tích của kênh 0 là $-356$; khi cộng dồn qua toàn bộ 8 kênh vào cho kết quả $\text{acc} = 1098$, khớp tuyệt đối với \texttt{g1["acc"][1][0, 0, 5, 5]}.
+
+\begin{table}[htbp]
+\centering
+\caption{Ví dụ tính tay dot-product $3\times 3$ tại $(L=1, co=0, ci=0, y=5, x=5)$ (\texttt{golden\_model.ipynb}, Cell~19)}
+\label{tab:manual_dot}
+\small
+\begin{tabular}{@{}c r c l r@{}}
+\toprule
+\textbf{Tap $(k_y, k_x)$} & \textbf{Pixel $x$} & \textbf{Mã 4-bit} & \textbf{Phép toán dịch bit} & \textbf{Tích số nguyên} \\
+\midrule
+$(0,0)$ & 8 & \texttt{1111} & $-(x \ll 0)$ & $-8$ \\
+$(0,1)$ & 0 & \texttt{1001} & $-(x \ll 6)$ & $0$ \\
+$(0,2)$ & 0 & \texttt{1010} & $-(x \ll 5)$ & $0$ \\
+$(1,0)$ & 8 & \texttt{1010} & $-(x \ll 5)$ & $-256$ \\
+$(1,1)$ & 0 & \texttt{1001} & $-(x \ll 6)$ & $0$ \\
+$(1,2)$ & 1 & \texttt{1001} & $-(x \ll 6)$ & $-64$ \\
+$(2,0)$ & 7 & \texttt{1101} & $-(x \ll 2)$ & $-28$ \\
+$(2,1)$ & 0 & \texttt{1001} & $-(x \ll 6)$ & $0$ \\
+$(2,2)$ & 0 & \texttt{1001} & $-(x \ll 6)$ & $0$ \\
+\midrule
+\multicolumn{4}{r}{\textbf{Tổng dot-product kênh \texttt{ci=0}:}} & \textbf{$-356$} \\
+\multicolumn{4}{r}{\textbf{Tích lũy qua đủ 8 kênh vào (\texttt{golden acc}):}} & \textbf{$1,098$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Đối chiếu sai số giữa PyTorch, \texttt{ideal} và \texttt{fixed-point}}
+
+Cell~21 và Cell~23 của \texttt{golden\_model.ipynb} đo sai số giữa mô hình tham chiếu PyTorch, mô hình nguyên lý tưởng (\texttt{ideal} --- làm tròn float64 sau BN) và mô hình fixed-point phần cứng (\texttt{fixed} --- dùng $M$ 16-bit và $B_q$ 30-bit). Bảng~\ref{tab:torch_vs_golden} cho thấy sai số tích lũy tăng dần theo độ sâu nhưng cực kỳ nhỏ: tối đa chỉ 0.57\% phần tử lệch $\pm 1$ ở tầng L4, và \textbf{độ đồng thuận quyết định cuối cùng trên toàn bộ 921 ảnh đạt 99.89\%} (chỉ khác 1 ảnh duy nhất sát biên!).
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh sai số kích hoạt theo tầng trên 64 ảnh kiểm thử (\texttt{golden\_model.ipynb}, Cell~21)}
+\label{tab:torch_vs_golden}
+\small
+\begin{tabular}{@{}c c r c r c@{}}
+\toprule
+\textbf{Tầng} & $\max|\text{ref}/s - \text{round}|$ & \textbf{\texttt{ideal} mismatch} & $\max|\Delta|$ & \textbf{\texttt{fixed} mismatch} & $\max|\Delta|$ \\
+\midrule
+L0 & $1.85\times 10^{-6}$ & 0.0000\% & 0 & 0.0000\% & 0 \\
+L1 & $1.85\times 10^{-6}$ & 0.0004\% & 1 & 0.0088\% & 1 \\
+L2 & $1.85\times 10^{-6}$ & 0.0021\% & 1 & 0.0448\% & 1 \\
+L3 & $1.85\times 10^{-6}$ & 0.0071\% & 1 & 0.3363\% & 2 \\
+L4 & $1.85\times 10^{-6}$ & 0.0059\% & 1 & 0.5725\% & 1 \\
+\midrule
+\multicolumn{2}{l}{Sai lệch logits tối đa} & \multicolumn{2}{c}{\texttt{ideal}: $2.28\times 10^{-3}$} & \multicolumn{2}{c}{\texttt{fixed}: $2.28\times 10^{-2}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dải động thực tế của thanh ghi tích lũy \texttt{acc} đo trên toàn bộ 921 ảnh kiểm thử (Bảng~\ref{tab:acc_range}) là cơ sở trực tiếp để chọn độ rộng thanh ghi phần cứng: mức cực trị nằm ở L4 với $[-69,480,\ 64,901]$ (chỉ cần 18-bit có dấu), nên thiết kế phần cứng chọn \textbf{24-bit có dấu} (chừa biên an toàn 6 bit cho ảnh bất thường/ngẫu nhiên!). Tương tự, $D \in [-201,056,\ 350,656]$ (20-bit có dấu) nên phần cứng chọn \textbf{32-bit có dấu}.
+
+\begin{table}[htbp]
+\centering
+\caption{Dải động của accumulator và $D$ trên 921 ảnh kiểm thử (\texttt{golden\_model.ipynb}, Cell~23)}
+\label{tab:acc_range}
+\small
+\begin{tabular}{@{}l r r c c@{}}
+\toprule
+\textbf{Đại lượng} & \textbf{Giá trị min} & \textbf{Giá trị max} & \textbf{Số bit tối thiểu (có dấu)} & \textbf{Độ rộng RTL chọn} \\
+\midrule
+\texttt{acc} tầng L0 & $-2,688$ & $+2,528$ & 13 bit & 24 bit \\
+\texttt{acc} tầng L1 & $-29,782$ & $+25,820$ & 16 bit & 24 bit \\
+\texttt{acc} tầng L2 & $-62,680$ & $+37,440$ & 17 bit & 24 bit \\
+\texttt{acc} tầng L3 & $-60,078$ & $+35,950$ & 17 bit & 24 bit \\
+\texttt{acc} tầng L4 & $-69,480$ & $+64,901$ & 18 bit & 24 bit \\
+FC hiệu số $D$ & $-201,056$ & $+350,656$ & 20 bit & 32 bit \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{gm_cell23_fig7.png}
+\caption{Ma trận nhầm lẫn của PyTorch so với Golden Fixed-Point và biểu đồ phân tán score trên toàn bộ 921 ảnh (\texttt{golden\_model.ipynb}, Cell~23): PyTorch acc@thr = 0.7459, Golden acc@T = 0.7448, đồng thuận 99.89\%.}
+\label{fig:gm_confusion}
+\end{figure}
+
+\section{Xác minh độc lập tệp \texttt{.hex} qua \texttt{golden\_model\_hex.ipynb} và \texttt{golden\_model\_hex.py}}
+
+Sau khi \texttt{golden\_model.ipynb} xuất 41 tệp tham chiếu vào thư mục \texttt{golden\_out/} (gồm \texttt{params.json}, \texttt{w\_L0..4.hex}, \texttt{bn\_M\_L0..4.hex}, \texttt{bn\_B\_L0..4.hex}, \texttt{fc\_w.hex}, và vector cho 2 ảnh \texttt{img0}, \texttt{img362}), nhóm xây dựng \texttt{golden\_model\_hex.ipynb} và bản script thuần Python \texttt{golden\_model\_hex.py} (316 dòng) \textbf{hoàn toàn không phụ thuộc PyTorch hay NumPy}. Mục tiêu là tạo một mô hình đặc tả thuật toán độc lập bằng list/vòng lặp lồng nhau giống hệt cách C (Bambu HLS) và Scala/Verilog thực thi.
+
+Kết quả đối chiếu tự động của \texttt{golden\_model\_hex.ipynb} trên \texttt{img0} (Cell~23):
+\begin{Verbatim}[fontsize=\footnotesize, numbers=none]
+  Layer 0: 8192/8192 match (100.0%)
+  Layer 1: 4096/4096 match (100.0%)
+  Layer 2: 5888/5888 match (100.0%)
+  Layer 3: 1984/1984 match (100.0%)
+  Layer 4: 1856/1856 match (100.0%)
+GAP S verification: 29/29 match
+FC  acc_fc : our=[-14976, -11776], ref=[-14976, -11776]
+FC  D      : our=3200, ref=3200, match=True
+[OK] ALL outputs match the reference HEX files -- model is bit-exact!
+\end{Verbatim}
+
+Tổng cộng $8,192 + 4,096 + 5,888 + 1,984 + 1,856 = 22,016$ phần tử kích hoạt, $29$ giá trị tổng GAP, 2 thanh ghi $\text{acc}_{fc}$ và giá trị $D = 3200$ đều trùng khớp 100.0\%. Tương tự, đối với \texttt{img362} (nhãn thực 1), \texttt{params.json} xác nhận $D = 33,280$, $\text{pred} = 1$.
+
+\section{Chuẩn hóa sang \texttt{golden\_model\_mem.py} và Bộ 1,946 Vector Kiểm thử}
+
+Khi chuyển sang kiến trúc phần cứng \texttt{person\_cnn\_accelarator}, định dạng \texttt{golden\_out/*.hex} ban đầu còn hai hạn chế: (1) số lượng ảnh quá ít (chỉ 2 ảnh mẫu), và (2) lưu \texttt{acc} 32-bit chưa mô phỏng luật tràn 24-bit và quy tắc tách nhân/cờ tràn \texttt{ov\_mask} của thanh ghi 41-bit trong RTL. Vì vậy, \texttt{golden\_model\_mem.py} (512 dòng) được xây dựng để:
+\begin{enumerate}
+  \item Áp dụng \texttt{wrap\_signed(acc, 24)} mô phỏng bộ tích lũy 24-bit quay vòng modulo $2^{24}$.
+  \item Tái hiện đúng thuật toán tách nhân 12-bit/12-bit trong \texttt{requant.v}: $p_{\text{lo}} = \text{acc}_{[11:0]} \cdot M$, $p_{\text{hi}} = \text{acc}_{[23:12]} \cdot M$, $\text{lo}_{10b} = p_{\text{lo}} + B_q$, $\text{total} = (p_{\text{hi}} \ll 12) + \text{lo}_{10b}$ (bù 2, 41-bit), sau đó kiểm tra dấu, mặt nạ tràn \texttt{ov\_mask} cho các bit $\ge SH + 6$, dịch thô bước 8 rồi dịch mịn bước 0..7.
+  \item Lọc trùng nội dung ảnh bằng mã băm MD5 (\texttt{unique\_dataset\_images}): từ 921 ảnh gốc lọc ra \textbf{918 ảnh duy nhất} (ghi nhận 1 ảnh có xung đột nhãn là \texttt{img0354}).
+  \item Sinh thêm \textbf{1,024 ảnh ngẫu nhiên phân bố đều} \texttt{rnd0000..rnd1023} ($\text{seed} = 0$, pixel $\in \{0..15\}$) nhằm ép kích hoạt các góc bão hòa/cực trị.
+  \item Bổ sung thêm 4 ảnh góc (\texttt{corner0..corner3}) thông qua \texttt{scripts/gen\_corner\_golden.py} (ví dụ toàn 0 cho $D = -48,992$, ảnh biên cho $D = -56,736, -80,288, +78,592$).
+  \item Xuất định dạng \texttt{\$readmemh} chuẩn (một số hex mỗi dòng, đệm số 0 theo $\lceil \text{bits}/4 \rceil$ chữ số) vào \texttt{weight\_mem/} và \texttt{golden\_output\_mem/}.
+\end{enumerate}
+
+Hình~\ref{fig:d_dist} vẽ phân bố thực tế giá trị $D$ của toàn bộ 918 ảnh dữ liệu duy nhất sau lọc trùng (\textbf{TP=414, TN=270, FP=91, FN=143, Accuracy=74.51\%}) và 1,024 ảnh ngẫu nhiên từ tệp \texttt{golden\_output\_mem/images.json}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\textwidth, height=6.8cm,
+  ybar, bar width=4.2pt,
+  xlabel={Giá trị $D = \text{acc}_{fc1} - \text{acc}_{fc0}$ (đơn vị: nghìn)},
+  ylabel={Số lượng ảnh},
+  xmin=-220, xmax=360, ymin=0,
+  legend pos=north east,
+  legend style={font=\sffamily\footnotesize, draw=rulegray, fill=white},
+  grid=major, grid style={dashed, rulegray!70},
+  tick label style={font=\sffamily\scriptsize},
+  label style={font=\sffamily\small},
+  title={Phân bố điểm quyết định $D$ trên 1,942 ảnh (\texttt{images.json})}
+]
+  \addplot[fill=teal!75, draw=teal!90!black] table[x=center, y=person] {data/d_hist.dat};
+  \addlegendentry{Thực tế: \texttt{person} (label=1)}
+  \addplot[fill=navy!60, draw=navy] table[x=center, y=no_person] {data/d_hist.dat};
+  \addlegendentry{Thực tế: \texttt{no\_person} (label=0)}
+  \addplot[fill=amber!65, draw=amber!90!black] table[x=center, y=random] {data/d_hist.dat};
+  \addlegendentry{Ngẫu nhiên: \texttt{rnd0000..1023}}
+  \draw[crimson, line width=1.2pt, dashed] (axis cs:2.688, 0) -- (axis cs:2.688, 290)
+    node[above right, font=\sffamily\tiny\bfseries, color=crimson] {$T=2688$};
+\end{axis}
+\end{tikzpicture}
+\caption{Phân bố thực tế giá trị $D$ của tập ảnh dataset (918 ảnh duy nhất) và tập ngẫu nhiên (1,024 ảnh) so với ngưỡng quyết định $T=2,688$. Đáng chú ý là hầu hết ảnh ngẫu nhiên đều có $D > 0$ (1,019/1,024 được dự đoán \texttt{person}), nhấn mạnh tầm quan trọng của việc không chỉ kiểm thử trên ảnh ngẫu nhiên.}
+\label{fig:d_dist}
+\end{figure}
+
+Bảng~\ref{tab:near_thresh} liệt kê 12 mẫu gần ngưỡng quyết định $T=2,688$ nhất trong toàn bộ 1,942 vector. Đáng lưu ý là \textbf{không có bất kỳ mẫu nào đạt đúng giá trị biên $D = 2688$ hoặc $D = 2689$} --- hai mẫu sát biên nhất là \texttt{rnd0795} ($D = 2656$, pred 0) và \texttt{img0353}/\texttt{img0411} ($D = 2880$, pred 1). Đây là một phát hiện quan trọng được ghi nhận trung thực trong kế hoạch kiểm chứng (Chương~\ref{ch:verif}).
+
+\begin{table}[htbp]
+\centering
+\caption{12 mẫu có giá trị $D$ sát ngưỡng $T = 2,688$ nhất trong \texttt{golden\_output\_mem/images.json}}
+\label{tab:near_thresh}
+\small
+\input{chapters/data_near_thresh}
+\end{table}
+
+Cuối cùng, bộ dữ liệu chuẩn này đã được kiểm chứng chéo lại với \texttt{golden\_out/} thông qua hàm \texttt{verify\_existing()} và lưu báo cáo khớp \texttt{golden\_mem\_check.json} (giá trị `0` = không lệch cho toàn bộ 1,942 ảnh), chính thức đóng băng làm chuẩn vàng cho mọi thiết kế RTL tiếp theo.

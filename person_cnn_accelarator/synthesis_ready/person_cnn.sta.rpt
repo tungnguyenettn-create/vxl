@@ -1,0 +1,1172 @@
+Timing Analyzer report for person_cnn
+Sun Dec 13 21:21:31 2026
+Quartus Prime Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+
+
+---------------------
+; Table of Contents ;
+---------------------
+  1. Legal Notice
+  2. Timing Analyzer Summary
+  3. Parallel Compilation
+  4. SDC File List
+  5. Clocks
+  6. Slow 1200mV 85C Model Fmax Summary
+  7. Timing Closure Recommendations
+  8. Slow 1200mV 85C Model Setup Summary
+  9. Slow 1200mV 85C Model Hold Summary
+ 10. Slow 1200mV 85C Model Recovery Summary
+ 11. Slow 1200mV 85C Model Removal Summary
+ 12. Slow 1200mV 85C Model Minimum Pulse Width Summary
+ 13. Slow 1200mV 85C Model Setup: 'clk'
+ 14. Slow 1200mV 85C Model Hold: 'clk'
+ 15. Slow 1200mV 85C Model Metastability Summary
+ 16. Slow 1200mV 0C Model Fmax Summary
+ 17. Slow 1200mV 0C Model Setup Summary
+ 18. Slow 1200mV 0C Model Hold Summary
+ 19. Slow 1200mV 0C Model Recovery Summary
+ 20. Slow 1200mV 0C Model Removal Summary
+ 21. Slow 1200mV 0C Model Minimum Pulse Width Summary
+ 22. Slow 1200mV 0C Model Setup: 'clk'
+ 23. Slow 1200mV 0C Model Hold: 'clk'
+ 24. Slow 1200mV 0C Model Metastability Summary
+ 25. Fast 1200mV 0C Model Setup Summary
+ 26. Fast 1200mV 0C Model Hold Summary
+ 27. Fast 1200mV 0C Model Recovery Summary
+ 28. Fast 1200mV 0C Model Removal Summary
+ 29. Fast 1200mV 0C Model Minimum Pulse Width Summary
+ 30. Fast 1200mV 0C Model Setup: 'clk'
+ 31. Fast 1200mV 0C Model Hold: 'clk'
+ 32. Fast 1200mV 0C Model Metastability Summary
+ 33. Multicorner Timing Analysis Summary
+ 34. Board Trace Model Assignments
+ 35. Input Transition Times
+ 36. Signal Integrity Metrics (Slow 1200mv 0c Model)
+ 37. Signal Integrity Metrics (Slow 1200mv 85c Model)
+ 38. Signal Integrity Metrics (Fast 1200mv 0c Model)
+ 39. Setup Transfers
+ 40. Hold Transfers
+ 41. Report TCCS
+ 42. Report RSKM
+ 43. Unconstrained Paths Summary
+ 44. Clock Status Summary
+ 45. Unconstrained Input Ports
+ 46. Unconstrained Input Ports
+ 47. Timing Analyzer Messages
+
+
+
+----------------
+; Legal Notice ;
+----------------
+Copyright (C) 2025  Altera Corporation. All rights reserved.
+Your use of Altera Corporation's design tools, logic functions 
+and other software and tools, and any partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Altera Program License 
+Subscription Agreement, the Altera Quartus Prime License Agreement,
+the Altera IP License Agreement, or other applicable license
+agreement, including, without limitation, that your use is for
+the sole purpose of programming logic devices manufactured by
+Altera and sold by Altera or its authorized distributors.  Please
+refer to the Altera Software License Subscription Agreements 
+on the Quartus Prime software download page.
+
+
+
++---------------------------------------------------------------------------------+
+; Timing Analyzer Summary                                                         ;
++-----------------------+---------------------------------------------------------+
+; Quartus Prime Version ; Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition ;
+; Timing Analyzer       ; Legacy Timing Analyzer                                  ;
+; Revision Name         ; person_cnn                                              ;
+; Device Family         ; Cyclone IV E                                            ;
+; Device Name           ; EP4CE6E22C8                                             ;
+; Timing Models         ; Final                                                   ;
+; Delay Model           ; Combined                                                ;
+; Rise/Fall Delays      ; Enabled                                                 ;
++-----------------------+---------------------------------------------------------+
+
+
++------------------------------------------+
+; Parallel Compilation                     ;
++----------------------------+-------------+
+; Processors                 ; Number      ;
++----------------------------+-------------+
+; Number detected on machine ; 4           ;
+; Maximum allowed            ; 2           ;
+;                            ;             ;
+; Average used               ; 1.20        ;
+; Maximum used               ; 2           ;
+;                            ;             ;
+; Usage by Processor         ; % Time Used ;
+;     Processor 1            ; 100.0%      ;
+;     Processor 2            ;  20.2%      ;
++----------------------------+-------------+
+
+
++----------------------------------------------------+
+; SDC File List                                      ;
++----------------+--------+--------------------------+
+; SDC File Path  ; Status ; Read at                  ;
++----------------+--------+--------------------------+
+; person_cnn.sdc ; OK     ; Sun Dec 13 21:21:29 2026 ;
++----------------+--------+--------------------------+
+
+
++---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Clocks                                                                                                                                                                          ;
++------------+------+--------+-----------+-------+--------+------------+-----------+-------------+-------+--------+-----------+------------+----------+--------+--------+---------+
+; Clock Name ; Type ; Period ; Frequency ; Rise  ; Fall   ; Duty Cycle ; Divide by ; Multiply by ; Phase ; Offset ; Edge List ; Edge Shift ; Inverted ; Master ; Source ; Targets ;
++------------+------+--------+-----------+-------+--------+------------+-----------+-------------+-------+--------+-----------+------------+----------+--------+--------+---------+
+; clk        ; Base ; 20.000 ; 50.0 MHz  ; 0.000 ; 10.000 ;            ;           ;             ;       ;        ;           ;            ;          ;        ;        ; { clk } ;
++------------+------+--------+-----------+-------+--------+------------+-----------+-------------+-------+--------+-----------+------------+----------+--------+--------+---------+
+
+
++-------------------------------------------------+
+; Slow 1200mV 85C Model Fmax Summary              ;
++-----------+-----------------+------------+------+
+; Fmax      ; Restricted Fmax ; Clock Name ; Note ;
++-----------+-----------------+------------+------+
+; 62.06 MHz ; 62.06 MHz       ; clk        ;      ;
++-----------+-----------------+------------+------+
+This panel reports FMAX for every clock in the design, regardless of the user-specified clock periods.  FMAX is only computed for paths where the source and destination registers or ports are driven by the same clock.  Paths of different clocks, including generated clocks, are ignored.  For paths between a clock and its inversion, FMAX is computed as if the rising and falling edges are scaled along with FMAX, such that the duty cycle (in terms of a percentage) is maintained. Altera recommends that you always use clock constraints and other slack reports for sign-off analysis.
+
+
+----------------------------------
+; Timing Closure Recommendations ;
+----------------------------------
+HTML report is unavailable in plain text report export.
+
+
++-------------------------------------+
+; Slow 1200mV 85C Model Setup Summary ;
++-------+-------+---------------------+
+; Clock ; Slack ; End Point TNS       ;
++-------+-------+---------------------+
+; clk   ; 3.887 ; 0.000               ;
++-------+-------+---------------------+
+
+
++------------------------------------+
+; Slow 1200mV 85C Model Hold Summary ;
++-------+-------+--------------------+
+; Clock ; Slack ; End Point TNS      ;
++-------+-------+--------------------+
+; clk   ; 0.452 ; 0.000              ;
++-------+-------+--------------------+
+
+
+------------------------------------------
+; Slow 1200mV 85C Model Recovery Summary ;
+------------------------------------------
+No paths to report.
+
+
+-----------------------------------------
+; Slow 1200mV 85C Model Removal Summary ;
+-----------------------------------------
+No paths to report.
+
+
++---------------------------------------------------+
+; Slow 1200mV 85C Model Minimum Pulse Width Summary ;
++-------+-------+-----------------------------------+
+; Clock ; Slack ; End Point TNS                     ;
++-------+-------+-----------------------------------+
+; clk   ; 9.405 ; 0.000                             ;
++-------+-------+-----------------------------------+
+
+
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Slow 1200mV 85C Model Setup: 'clk'                                                                                                                                ;
++-------+-----------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+; Slack ; From Node                               ; To Node                                   ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++-------+-----------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+; 3.887 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.097     ; 16.017     ;
+; 3.932 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.985     ;
+; 3.947 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.097     ; 15.957     ;
+; 3.948 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.097     ; 15.956     ;
+; 4.048 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.869     ;
+; 4.061 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.097     ; 15.843     ;
+; 4.079 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.838     ;
+; 4.152 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.083     ; 15.766     ;
+; 4.210 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.083     ; 15.708     ;
+; 4.314 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.603     ;
+; 4.322 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.595     ;
+; 4.337 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.580     ;
+; 4.359 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.571     ;
+; 4.367 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.563     ;
+; 4.374 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.543     ;
+; 4.375 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.542     ;
+; 4.382 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.535     ;
+; 4.383 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.534     ;
+; 4.475 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.455     ;
+; 4.483 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.447     ;
+; 4.488 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.429     ;
+; 4.496 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.421     ;
+; 4.506 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.424     ;
+; 4.511 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.097     ; 15.393     ;
+; 4.514 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.416     ;
+; 4.514 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.086     ; 15.401     ;
+; 4.535 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.382     ;
+; 4.537 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.380     ;
+; 4.579 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.352     ;
+; 4.580 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.350     ;
+; 4.582 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.348     ;
+; 4.583 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.086     ; 15.332     ;
+; 4.587 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.344     ;
+; 4.595 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.322     ;
+; 4.596 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.321     ;
+; 4.597 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.320     ;
+; 4.598 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.319     ;
+; 4.599 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.083     ; 15.319     ;
+; 4.637 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.294     ;
+; 4.645 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.286     ;
+; 4.659 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.258     ;
+; 4.696 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.234     ;
+; 4.698 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.232     ;
+; 4.704 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.226     ;
+; 4.709 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.208     ;
+; 4.711 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.206     ;
+; 4.719 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.198     ;
+; 4.720 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.197     ;
+; 4.727 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.203     ;
+; 4.729 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.201     ;
+; 4.764 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.166     ;
+; 4.772 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.158     ;
+; 4.788 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.097     ; 15.116     ;
+; 4.800 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.131     ;
+; 4.802 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.129     ;
+; 4.809 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[19] ; clk          ; clk         ; 20.000       ; -0.090     ; 15.102     ;
+; 4.820 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.110     ;
+; 4.833 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.084     ;
+; 4.851 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.071     ; 15.079     ;
+; 4.858 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.073     ;
+; 4.860 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.071     ;
+; 4.888 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.084     ; 15.029     ;
+; 4.897 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[20] ; clk          ; clk         ; 20.000       ; -0.090     ; 15.014     ;
+; 4.924 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.070     ; 15.007     ;
+; 4.933 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.997     ;
+; 4.946 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[11] ; clk          ; clk         ; 20.000       ; -0.083     ; 14.972     ;
+; 4.948 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.084     ; 14.969     ;
+; 4.949 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.084     ; 14.968     ;
+; 4.955 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[17] ; clk          ; clk         ; 20.000       ; -0.090     ; 14.956     ;
+; 4.982 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.949     ;
+; 4.985 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.945     ;
+; 4.987 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.943     ;
+; 5.026 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.905     ;
+; 5.034 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.897     ;
+; 5.049 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.881     ;
+; 5.062 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.084     ; 14.855     ;
+; 5.080 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.850     ;
+; 5.100 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[15] ; clk          ; clk         ; 20.000       ; -0.090     ; 14.811     ;
+; 5.109 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.821     ;
+; 5.142 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.084     ; 14.775     ;
+; 5.145 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.073     ; 14.783     ;
+; 5.153 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.778     ;
+; 5.155 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[10] ; clk          ; clk         ; 20.000       ; -0.096     ; 14.750     ;
+; 5.176 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[5]  ; clk          ; clk         ; 20.000       ; -0.101     ; 14.724     ;
+; 5.195 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[18] ; clk          ; clk         ; 20.000       ; -0.090     ; 14.716     ;
+; 5.211 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.720     ;
+; 5.214 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.073     ; 14.714     ;
+; 5.235 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[6]  ; clk          ; clk         ; 20.000       ; -0.101     ; 14.665     ;
+; 5.245 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.084     ; 14.672     ;
+; 5.247 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.684     ;
+; 5.248 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.073     ; 14.680     ;
+; 5.249 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.682     ;
+; 5.265 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[7]  ; clk          ; clk         ; 20.000       ; -0.096     ; 14.640     ;
+; 5.290 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[14] ; clk          ; clk         ; 20.000       ; -0.090     ; 14.621     ;
+; 5.317 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.073     ; 14.611     ;
+; 5.338 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.071     ; 14.592     ;
+; 5.341 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[16] ; clk          ; clk         ; 20.000       ; -0.090     ; 14.570     ;
+; 5.371 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.070     ; 14.560     ;
+; 5.419 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.084     ; 14.498     ;
+; 5.440 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[19] ; clk          ; clk         ; 20.000       ; -0.077     ; 14.484     ;
++-------+-----------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+
+
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Slow 1200mV 85C Model Hold: 'clk'                                                                                                                                                                                                                                              ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+; Slack ; From Node                                                              ; To Node                                                                                                                 ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+; 0.452 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[1]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.082      ; 0.746      ;
+; 0.452 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[2]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[2]                                                                           ; clk          ; clk         ; 0.000        ; 0.082      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso                   ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso                                                                    ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|frame_err_ff                                      ; person_cnn_top:u_cnn|frame_err_ff                                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|people                                            ; person_cnn_top:u_cnn|people                                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|valid_d                         ; person_cnn_top:u_cnn|conv_layer:u_conv|valid_d                                                                          ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a0~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.474      ; 1.181      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[2]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[2]                                                                           ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|job_row[4]                      ; person_cnn_top:u_cnn|job_sched:u_sched|job_row[4]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_IDLE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_IDLE                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready           ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_pend_ff            ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_pend_ff                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|tstate.T_RES                                      ; person_cnn_top:u_cnn|tstate.T_RES                                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|tstate.T_IDLE                                     ; person_cnn_top:u_cnn|tstate.T_IDLE                                                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|tstate.T_GAP                                      ; person_cnn_top:u_cnn|tstate.T_GAP                                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|tstate.T_RX                                       ; person_cnn_top:u_cnn|tstate.T_RX                                                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|tstate.T_RUN                                      ; person_cnn_top:u_cnn|tstate.T_RUN                                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|gap_fc:u_fc|finished                              ; person_cnn_top:u_cnn|gap_fc:u_fc|finished                                                                               ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_FCW                     ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_FCW                                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_DONE                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_DONE                                                                     ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_IDLE                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_IDLE                                                                     ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4L                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4L                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L3B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L3B                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L2                       ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L2                                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4M                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4M                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L0B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L0B                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|job_layer[2]                    ; person_cnn_top:u_cnn|job_sched:u_sched|job_layer[2]                                                                     ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|last_l4                         ; person_cnn_top:u_cnn|job_sched:u_sched|last_l4                                                                          ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|q[2]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[2]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|q[1]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[1]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|q[4]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[4]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|q[3]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[3]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[4]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[4]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[3]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[3]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[2]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[2]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[1]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[1]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[0]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[0]                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.IDLE                      ; person_cnn_top:u_cnn|conv_layer:u_conv|state.IDLE                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.ACC                       ; person_cnn_top:u_cnn|conv_layer:u_conv|state.ACC                                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_WAIT                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_WAIT                                                                     ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[1]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[1]                                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[2]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[2]                                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[0]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[0]                                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.DRAIN                     ; person_cnn_top:u_cnn|conv_layer:u_conv|state.DRAIN                                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[1]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[1]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[2]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[2]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|hdr_seen_ff     ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|hdr_seen_ff                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|rx_buffer:u_rx|state.S_IDLE                       ; person_cnn_top:u_cnn|rx_buffer:u_rx|state.S_IDLE                                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|rx_buffer:u_rx|ready                              ; person_cnn_top:u_cnn|rx_buffer:u_rx|ready                                                                               ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_DONE ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_DONE                                                  ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.453 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV                                                  ; clk          ; clk         ; 0.000        ; 0.081      ; 0.746      ;
+; 0.454 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[2]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[2]                                                                            ; clk          ; clk         ; 0.000        ; 0.080      ; 0.746      ;
+; 0.454 ; person_cnn_top:u_cnn|job_sched:u_sched|q[0]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[0]                                                                             ; clk          ; clk         ; 0.000        ; 0.080      ; 0.746      ;
+; 0.464 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[0]                                                                           ; clk          ; clk         ; 0.000        ; 0.082      ; 0.758      ;
+; 0.465 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                                                                           ; clk          ; clk         ; 0.000        ; 0.081      ; 0.758      ;
+; 0.465 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.758      ;
+; 0.465 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[0]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[0]                                                                             ; clk          ; clk         ; 0.000        ; 0.081      ; 0.758      ;
+; 0.474 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[10]                    ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a2~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.474      ; 1.202      ;
+; 0.485 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_IDLE ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV                                                  ; clk          ; clk         ; 0.000        ; 0.081      ; 0.778      ;
+; 0.490 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_bank6:u_b2|altsyncram:mem_rtl_0|altsyncram_9ui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.475      ; 1.219      ;
+; 0.493 ; person_cnn_top:u_cnn|rx_buffer:u_rx|cw_addr[10]                        ; person_cnn_top:u_cnn|mem_bank6:u_b1|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.474      ; 1.221      ;
+; 0.501 ; person_cnn_top:u_cnn|conv_layer:u_conv|a2[10]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[10]                                                                           ; clk          ; clk         ; 0.000        ; 0.081      ; 0.794      ;
+; 0.501 ; person_cnn_top:u_cnn|conv_layer:u_conv|a2[11]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[11]                                                                           ; clk          ; clk         ; 0.000        ; 0.081      ; 0.794      ;
+; 0.501 ; person_cnn_top:u_cnn|conv_layer:u_conv|c1[0]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|c2[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.794      ;
+; 0.502 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[2]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[2]                                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.795      ;
+; 0.503 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_sr_ff[15]           ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_sr_ff[16]                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.796      ;
+; 0.503 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[0]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[0]                                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.796      ;
+; 0.503 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[3]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[3]                                                                      ; clk          ; clk         ; 0.000        ; 0.081      ; 0.796      ;
+; 0.506 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[10]                    ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.472      ; 1.232      ;
+; 0.508 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[29]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[30]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.801      ;
+; 0.508 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[14]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[15]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.801      ;
+; 0.509 ; person_cnn_top:u_cnn|conv_layer:u_conv|c2[1]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|c3[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.082      ; 0.803      ;
+; 0.509 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[21]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[22]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.802      ;
+; 0.510 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|read_done                                                               ; clk          ; clk         ; 0.000        ; 0.081      ; 0.803      ;
+; 0.510 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[24]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[25]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.803      ;
+; 0.513 ; person_cnn_top:u_cnn|rx_buffer:u_rx|cw_addr[6]                         ; person_cnn_top:u_cnn|mem_bank6:u_b0|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.474      ; 1.241      ;
+; 0.515 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[4]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[5]                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.808      ;
+; 0.518 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.811      ;
+; 0.524 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[8]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.472      ; 1.250      ;
+; 0.526 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[25]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.819      ;
+; 0.526 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[1]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[2]                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.819      ;
+; 0.526 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1A                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.819      ;
+; 0.534 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[0]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[1]                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.827      ;
+; 0.536 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|pixel[1]                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.829      ;
+; 0.536 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[5]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[6]                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.829      ;
+; 0.537 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_ff[27]             ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_ff[43]                                                               ; clk          ; clk         ; 0.000        ; 0.080      ; 0.829      ;
+; 0.537 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[27]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.830      ;
+; 0.544 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.472      ; 1.270      ;
+; 0.544 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[28]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[29]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.837      ;
+; 0.552 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1A                                                                       ; clk          ; clk         ; 0.000        ; 0.081      ; 0.845      ;
+; 0.552 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.0000                                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.845      ;
+; 0.554 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_AFTER                   ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.081      ; 0.847      ;
+; 0.560 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.081      ; 0.853      ;
+; 0.561 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[9]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|pos_y[2]                                                         ; clk          ; clk         ; 0.000        ; 0.081      ; 0.854      ;
+; 0.561 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[9]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[10]                                                        ; clk          ; clk         ; 0.000        ; 0.081      ; 0.854      ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+
+
+-----------------------------------------------
+; Slow 1200mV 85C Model Metastability Summary ;
+-----------------------------------------------
+No synchronizer chains to report.
+
+
++-------------------------------------------------+
+; Slow 1200mV 0C Model Fmax Summary               ;
++-----------+-----------------+------------+------+
+; Fmax      ; Restricted Fmax ; Clock Name ; Note ;
++-----------+-----------------+------------+------+
+; 65.03 MHz ; 65.03 MHz       ; clk        ;      ;
++-----------+-----------------+------------+------+
+This panel reports FMAX for every clock in the design, regardless of the user-specified clock periods.  FMAX is only computed for paths where the source and destination registers or ports are driven by the same clock.  Paths of different clocks, including generated clocks, are ignored.  For paths between a clock and its inversion, FMAX is computed as if the rising and falling edges are scaled along with FMAX, such that the duty cycle (in terms of a percentage) is maintained. Altera recommends that you always use clock constraints and other slack reports for sign-off analysis.
+
+
++------------------------------------+
+; Slow 1200mV 0C Model Setup Summary ;
++-------+-------+--------------------+
+; Clock ; Slack ; End Point TNS      ;
++-------+-------+--------------------+
+; clk   ; 4.622 ; 0.000              ;
++-------+-------+--------------------+
+
+
++-----------------------------------+
+; Slow 1200mV 0C Model Hold Summary ;
++-------+-------+-------------------+
+; Clock ; Slack ; End Point TNS     ;
++-------+-------+-------------------+
+; clk   ; 0.400 ; 0.000             ;
++-------+-------+-------------------+
+
+
+-----------------------------------------
+; Slow 1200mV 0C Model Recovery Summary ;
+-----------------------------------------
+No paths to report.
+
+
+----------------------------------------
+; Slow 1200mV 0C Model Removal Summary ;
+----------------------------------------
+No paths to report.
+
+
++--------------------------------------------------+
+; Slow 1200mV 0C Model Minimum Pulse Width Summary ;
++-------+-------+----------------------------------+
+; Clock ; Slack ; End Point TNS                    ;
++-------+-------+----------------------------------+
+; clk   ; 9.426 ; 0.000                            ;
++-------+-------+----------------------------------+
+
+
++-------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Slow 1200mV 0C Model Setup: 'clk'                                                                                                                                 ;
++-------+-----------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+; Slack ; From Node                               ; To Node                                   ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++-------+-----------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+; 4.622 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.089     ; 15.291     ;
+; 4.668 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.089     ; 15.245     ;
+; 4.668 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.089     ; 15.245     ;
+; 4.696 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.077     ; 15.229     ;
+; 4.774 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.089     ; 15.139     ;
+; 4.801 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.077     ; 15.124     ;
+; 4.824 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.077     ; 15.101     ;
+; 4.900 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.077     ; 15.025     ;
+; 4.937 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.077     ; 14.988     ;
+; 5.057 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.077     ; 14.868     ;
+; 5.081 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.845     ;
+; 5.082 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.844     ;
+; 5.127 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.799     ;
+; 5.127 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.799     ;
+; 5.128 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.798     ;
+; 5.128 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.798     ;
+; 5.155 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.783     ;
+; 5.156 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.782     ;
+; 5.200 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.089     ; 14.713     ;
+; 5.233 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.693     ;
+; 5.234 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.692     ;
+; 5.260 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.678     ;
+; 5.260 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.079     ; 14.663     ;
+; 5.261 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.677     ;
+; 5.270 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.656     ;
+; 5.283 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.655     ;
+; 5.284 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.654     ;
+; 5.296 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.630     ;
+; 5.316 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.610     ;
+; 5.316 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.610     ;
+; 5.317 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.077     ; 14.608     ;
+; 5.321 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.079     ; 14.602     ;
+; 5.342 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.584     ;
+; 5.342 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.584     ;
+; 5.344 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.594     ;
+; 5.359 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.579     ;
+; 5.360 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.578     ;
+; 5.370 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.568     ;
+; 5.385 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.541     ;
+; 5.396 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.542     ;
+; 5.397 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.541     ;
+; 5.422 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.504     ;
+; 5.431 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.495     ;
+; 5.431 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.495     ;
+; 5.448 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.478     ;
+; 5.449 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.489     ;
+; 5.459 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.479     ;
+; 5.472 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.466     ;
+; 5.475 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.463     ;
+; 5.498 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.440     ;
+; 5.498 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.089     ; 14.415     ;
+; 5.516 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.422     ;
+; 5.517 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.421     ;
+; 5.537 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.389     ;
+; 5.538 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[19] ; clk          ; clk         ; 20.000       ; -0.082     ; 14.382     ;
+; 5.548 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.390     ;
+; 5.564 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.374     ;
+; 5.574 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.364     ;
+; 5.585 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.353     ;
+; 5.587 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.351     ;
+; 5.611 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.327     ;
+; 5.625 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[20] ; clk          ; clk         ; 20.000       ; -0.082     ; 14.295     ;
+; 5.642 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.284     ;
+; 5.663 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.275     ;
+; 5.664 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[17] ; clk          ; clk         ; 20.000       ; -0.082     ; 14.256     ;
+; 5.673 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[11] ; clk          ; clk         ; 20.000       ; -0.077     ; 14.252     ;
+; 5.688 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.238     ;
+; 5.688 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.238     ;
+; 5.700 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.238     ;
+; 5.705 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.233     ;
+; 5.716 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.222     ;
+; 5.731 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.207     ;
+; 5.758 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[5]  ; clk          ; clk         ; 20.000       ; -0.093     ; 14.151     ;
+; 5.776 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.162     ;
+; 5.777 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.161     ;
+; 5.789 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[15] ; clk          ; clk         ; 20.000       ; -0.082     ; 14.131     ;
+; 5.794 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.076     ; 14.132     ;
+; 5.809 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.076     ; 14.117     ;
+; 5.820 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.118     ;
+; 5.821 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.117     ;
+; 5.843 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[6]  ; clk          ; clk         ; 20.000       ; -0.093     ; 14.066     ;
+; 5.844 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.094     ;
+; 5.850 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[10] ; clk          ; clk         ; 20.000       ; -0.089     ; 14.063     ;
+; 5.869 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.066     ; 14.067     ;
+; 5.907 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.076     ; 14.019     ;
+; 5.917 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[18] ; clk          ; clk         ; 20.000       ; -0.082     ; 14.003     ;
+; 5.920 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.064     ; 14.018     ;
+; 5.930 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.066     ; 14.006     ;
+; 5.948 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[14] ; clk          ; clk         ; 20.000       ; -0.082     ; 13.972     ;
+; 5.957 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.064     ; 13.981     ;
+; 5.958 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[7]  ; clk          ; clk         ; 20.000       ; -0.089     ; 13.955     ;
+; 5.965 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.064     ; 13.973     ;
+; 5.967 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.066     ; 13.969     ;
+; 5.991 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.064     ; 13.947     ;
+; 6.028 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.066     ; 13.908     ;
+; 6.043 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[16] ; clk          ; clk         ; 20.000       ; -0.082     ; 13.877     ;
+; 6.077 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.064     ; 13.861     ;
+; 6.080 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.064     ; 13.858     ;
+; 6.104 ; person_cnn_top:u_cnn|gap_fc:u_fc|active ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[12] ; clk          ; clk         ; 20.000       ; -0.095     ; 13.803     ;
+; 6.107 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]   ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.076     ; 13.819     ;
++-------+-----------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+
+
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Slow 1200mV 0C Model Hold: 'clk'                                                                                                                                                                                                                                               ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+; Slack ; From Node                                                              ; To Node                                                                                                                 ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+; 0.400 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[1]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.074      ; 0.669      ;
+; 0.400 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[2]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[2]                                                                           ; clk          ; clk         ; 0.000        ; 0.074      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|frame_err_ff                                      ; person_cnn_top:u_cnn|frame_err_ff                                                                                       ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|people                                            ; person_cnn_top:u_cnn|people                                                                                             ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[2]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[2]                                                                           ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|gap_fc:u_fc|finished                              ; person_cnn_top:u_cnn|gap_fc:u_fc|finished                                                                               ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.IDLE                      ; person_cnn_top:u_cnn|conv_layer:u_conv|state.IDLE                                                                       ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.ACC                       ; person_cnn_top:u_cnn|conv_layer:u_conv|state.ACC                                                                        ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[1]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[1]                                                                         ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[2]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[2]                                                                         ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[0]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[0]                                                                         ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.DRAIN                     ; person_cnn_top:u_cnn|conv_layer:u_conv|state.DRAIN                                                                      ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|rx_buffer:u_rx|state.S_IDLE                       ; person_cnn_top:u_cnn|rx_buffer:u_rx|state.S_IDLE                                                                        ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.401 ; person_cnn_top:u_cnn|rx_buffer:u_rx|ready                              ; person_cnn_top:u_cnn|rx_buffer:u_rx|ready                                                                               ; clk          ; clk         ; 0.000        ; 0.073      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso                   ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso                                                                    ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|conv_layer:u_conv|valid_d                         ; person_cnn_top:u_cnn|conv_layer:u_conv|valid_d                                                                          ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|job_row[4]                      ; person_cnn_top:u_cnn|job_sched:u_sched|job_row[4]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_IDLE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_IDLE                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready           ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready                                                            ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_pend_ff            ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_pend_ff                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|tstate.T_RES                                      ; person_cnn_top:u_cnn|tstate.T_RES                                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|tstate.T_IDLE                                     ; person_cnn_top:u_cnn|tstate.T_IDLE                                                                                      ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|tstate.T_GAP                                      ; person_cnn_top:u_cnn|tstate.T_GAP                                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|tstate.T_RX                                       ; person_cnn_top:u_cnn|tstate.T_RX                                                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|tstate.T_RUN                                      ; person_cnn_top:u_cnn|tstate.T_RUN                                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_FCW                     ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_FCW                                                                      ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_DONE                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_DONE                                                                     ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_IDLE                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_IDLE                                                                     ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4L                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4L                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L3B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L3B                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L2                       ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L2                                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4M                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4M                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L0B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L0B                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|job_layer[2]                    ; person_cnn_top:u_cnn|job_sched:u_sched|job_layer[2]                                                                     ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|last_l4                         ; person_cnn_top:u_cnn|job_sched:u_sched|last_l4                                                                          ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[2]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[2]                                                                            ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|q[2]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[2]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|q[1]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[1]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|q[4]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[4]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|q[3]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[3]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|q[0]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[0]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[4]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[4]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[3]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[3]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[2]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[2]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[1]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[1]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[0]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[0]                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_WAIT                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_WAIT                                                                     ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[1]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[1]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[2]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[2]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|hdr_seen_ff     ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|hdr_seen_ff                                                      ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_DONE ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_DONE                                                  ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.402 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV                                                  ; clk          ; clk         ; 0.000        ; 0.072      ; 0.669      ;
+; 0.415 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[0]                                                                           ; clk          ; clk         ; 0.000        ; 0.074      ; 0.684      ;
+; 0.416 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                                                                           ; clk          ; clk         ; 0.000        ; 0.073      ; 0.684      ;
+; 0.417 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.072      ; 0.684      ;
+; 0.417 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[0]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[0]                                                                             ; clk          ; clk         ; 0.000        ; 0.072      ; 0.684      ;
+; 0.446 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a0~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.418      ; 1.094      ;
+; 0.449 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_IDLE ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV                                                  ; clk          ; clk         ; 0.000        ; 0.072      ; 0.716      ;
+; 0.454 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[10]                    ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a2~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.417      ; 1.101      ;
+; 0.470 ; person_cnn_top:u_cnn|conv_layer:u_conv|a2[10]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[10]                                                                           ; clk          ; clk         ; 0.000        ; 0.073      ; 0.738      ;
+; 0.470 ; person_cnn_top:u_cnn|conv_layer:u_conv|a2[11]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[11]                                                                           ; clk          ; clk         ; 0.000        ; 0.073      ; 0.738      ;
+; 0.470 ; person_cnn_top:u_cnn|conv_layer:u_conv|c1[0]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|c2[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.073      ; 0.738      ;
+; 0.471 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_sr_ff[15]           ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_sr_ff[16]                                                            ; clk          ; clk         ; 0.000        ; 0.073      ; 0.739      ;
+; 0.472 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[0]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[0]                                                                      ; clk          ; clk         ; 0.000        ; 0.072      ; 0.739      ;
+; 0.472 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[2]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[2]                                                                      ; clk          ; clk         ; 0.000        ; 0.072      ; 0.739      ;
+; 0.473 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[3]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[3]                                                                      ; clk          ; clk         ; 0.000        ; 0.072      ; 0.740      ;
+; 0.474 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_bank6:u_b2|altsyncram:mem_rtl_0|altsyncram_9ui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.418      ; 1.122      ;
+; 0.474 ; person_cnn_top:u_cnn|rx_buffer:u_rx|cw_addr[10]                        ; person_cnn_top:u_cnn|mem_bank6:u_b1|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.418      ; 1.122      ;
+; 0.476 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[29]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[30]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.743      ;
+; 0.476 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[14]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[15]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.743      ;
+; 0.478 ; person_cnn_top:u_cnn|conv_layer:u_conv|c2[1]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|c3[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.073      ; 0.746      ;
+; 0.478 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[10]                    ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.419      ; 1.127      ;
+; 0.478 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[21]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[22]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.745      ;
+; 0.479 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.072      ; 0.746      ;
+; 0.480 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|read_done                                                               ; clk          ; clk         ; 0.000        ; 0.072      ; 0.747      ;
+; 0.480 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[24]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[25]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.747      ;
+; 0.484 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[4]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[5]                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.751      ;
+; 0.490 ; person_cnn_top:u_cnn|rx_buffer:u_rx|cw_addr[6]                         ; person_cnn_top:u_cnn|mem_bank6:u_b0|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.418      ; 1.138      ;
+; 0.491 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[25]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.758      ;
+; 0.492 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[8]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.419      ; 1.141      ;
+; 0.492 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[1]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[2]                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.759      ;
+; 0.496 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1A                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.763      ;
+; 0.499 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[0]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[1]                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.766      ;
+; 0.501 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|pixel[1]                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.768      ;
+; 0.501 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[27]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.768      ;
+; 0.502 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_ff[27]             ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_ff[43]                                                               ; clk          ; clk         ; 0.000        ; 0.072      ; 0.769      ;
+; 0.502 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[5]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[6]                                                         ; clk          ; clk         ; 0.000        ; 0.072      ; 0.769      ;
+; 0.509 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[28]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[29]                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.776      ;
+; 0.515 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1A                                                                       ; clk          ; clk         ; 0.000        ; 0.072      ; 0.782      ;
+; 0.515 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.0000                                                                        ; clk          ; clk         ; 0.000        ; 0.072      ; 0.782      ;
+; 0.515 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.073      ; 0.783      ;
+; 0.520 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.419      ; 1.169      ;
+; 0.520 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[9]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|pos_y[2]                                                         ; clk          ; clk         ; 0.000        ; 0.073      ; 0.788      ;
+; 0.520 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[9]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[10]                                                        ; clk          ; clk         ; 0.000        ; 0.073      ; 0.788      ;
+; 0.521 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_AFTER                   ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.072      ; 0.788      ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+
+
+----------------------------------------------
+; Slow 1200mV 0C Model Metastability Summary ;
+----------------------------------------------
+No synchronizer chains to report.
+
+
++------------------------------------+
+; Fast 1200mV 0C Model Setup Summary ;
++-------+--------+-------------------+
+; Clock ; Slack  ; End Point TNS     ;
++-------+--------+-------------------+
+; clk   ; 11.504 ; 0.000             ;
++-------+--------+-------------------+
+
+
++-----------------------------------+
+; Fast 1200mV 0C Model Hold Summary ;
++-------+-------+-------------------+
+; Clock ; Slack ; End Point TNS     ;
++-------+-------+-------------------+
+; clk   ; 0.161 ; 0.000             ;
++-------+-------+-------------------+
+
+
+-----------------------------------------
+; Fast 1200mV 0C Model Recovery Summary ;
+-----------------------------------------
+No paths to report.
+
+
+----------------------------------------
+; Fast 1200mV 0C Model Removal Summary ;
+----------------------------------------
+No paths to report.
+
+
++--------------------------------------------------+
+; Fast 1200mV 0C Model Minimum Pulse Width Summary ;
++-------+-------+----------------------------------+
+; Clock ; Slack ; End Point TNS                    ;
++-------+-------+----------------------------------+
+; clk   ; 9.199 ; 0.000                            ;
++-------+-------+----------------------------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Fast 1200mV 0C Model Setup: 'clk'                                                                                                                                                       ;
++--------+--------------------------------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+; Slack  ; From Node                                                    ; To Node                                   ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++--------+--------------------------------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+; 11.504 ; person_cnn_top:u_cnn|people                                  ; people                                    ; clk          ; clk         ; 20.000       ; -1.092     ; 4.384      ;
+; 12.817 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.050     ; 7.120      ;
+; 12.851 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.050     ; 7.086      ;
+; 12.864 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.043     ; 7.080      ;
+; 12.911 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.050     ; 7.026      ;
+; 12.918 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.043     ; 7.026      ;
+; 12.946 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.991      ;
+; 12.960 ; person_cnn_top:u_cnn|tstate.T_DEC                            ; busy                                      ; clk          ; clk         ; 20.000       ; -1.089     ; 2.931      ;
+; 12.987 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.043     ; 6.957      ;
+; 12.991 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.046     ; 6.950      ;
+; 12.997 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.042     ; 6.948      ;
+; 13.003 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.043     ; 6.941      ;
+; 13.018 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso         ; spi_miso                                  ; clk          ; clk         ; 20.000       ; -1.092     ; 2.870      ;
+; 13.064 ; person_cnn_top:u_cnn|tstate.T_RUN                            ; busy                                      ; clk          ; clk         ; 20.000       ; -1.089     ; 2.827      ;
+; 13.072 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.042     ; 6.873      ;
+; 13.100 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.050     ; 6.837      ;
+; 13.128 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.820      ;
+; 13.129 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.046     ; 6.812      ;
+; 13.142 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.050     ; 6.795      ;
+; 13.147 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready ; spi_result_ready                          ; clk          ; clk         ; 20.000       ; -1.092     ; 2.741      ;
+; 13.156 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.042     ; 6.789      ;
+; 13.162 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.786      ;
+; 13.175 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.780      ;
+; 13.176 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.772      ;
+; 13.180 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[20] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.757      ;
+; 13.192 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[11] ; clk          ; clk         ; 20.000       ; -0.042     ; 6.753      ;
+; 13.199 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.749      ;
+; 13.210 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.738      ;
+; 13.222 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.726      ;
+; 13.223 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.732      ;
+; 13.229 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.726      ;
+; 13.242 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[19] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.695      ;
+; 13.246 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.709      ;
+; 13.257 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.691      ;
+; 13.270 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.678      ;
+; 13.277 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.678      ;
+; 13.295 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.653      ;
+; 13.298 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.657      ;
+; 13.300 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.655      ;
+; 13.302 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.035     ; 6.650      ;
+; 13.305 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.643      ;
+; 13.307 ; person_cnn_top:u_cnn|spi_busy                                ; spi_busy                                  ; clk          ; clk         ; 20.000       ; -1.089     ; 2.584      ;
+; 13.308 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.648      ;
+; 13.310 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[17] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.627      ;
+; 13.314 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.641      ;
+; 13.320 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.628      ;
+; 13.323 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[18] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.614      ;
+; 13.341 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[7]  ; clk          ; clk         ; 20.000       ; -0.049     ; 6.597      ;
+; 13.342 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.613      ;
+; 13.346 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.602      ;
+; 13.346 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.609      ;
+; 13.348 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[10] ; clk          ; clk         ; 20.000       ; -0.049     ; 6.590      ;
+; 13.350 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[22] ; clk          ; clk         ; 20.000       ; -0.035     ; 6.602      ;
+; 13.353 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[6]  ; clk          ; clk         ; 20.000       ; -0.054     ; 6.580      ;
+; 13.356 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.600      ;
+; 13.358 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.590      ;
+; 13.362 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.593      ;
+; 13.364 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[14] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.573      ;
+; 13.369 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.586      ;
+; 13.377 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[15] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.560      ;
+; 13.379 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.577      ;
+; 13.380 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.568      ;
+; 13.383 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.573      ;
+; 13.385 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.570      ;
+; 13.391 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[16] ; clk          ; clk         ; 20.000       ; -0.050     ; 6.546      ;
+; 13.393 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.562      ;
+; 13.396 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.559      ;
+; 13.397 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[5]  ; clk          ; clk         ; 20.000       ; -0.054     ; 6.536      ;
+; 13.411 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.039     ; 6.537      ;
+; 13.416 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.532      ;
+; 13.429 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[17] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.519      ;
+; 13.431 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.525      ;
+; 13.440 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.035     ; 6.512      ;
+; 13.444 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[12] ; clk          ; clk         ; 20.000       ; -0.057     ; 6.486      ;
+; 13.447 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.508      ;
+; 13.453 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.039     ; 6.495      ;
+; 13.454 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.494      ;
+; 13.454 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[3]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[16] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.502      ;
+; 13.459 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[8]  ; clk          ; clk         ; 20.000       ; -0.039     ; 6.489      ;
+; 13.465 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.490      ;
+; 13.467 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.489      ;
+; 13.467 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[13] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.481      ;
+; 13.475 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.481      ;
+; 13.476 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[21] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.479      ;
+; 13.476 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.472      ;
+; 13.481 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[1]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.474      ;
+; 13.488 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[21] ; clk          ; clk         ; 20.000       ; -0.035     ; 6.464      ;
+; 13.491 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[20] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.457      ;
+; 13.501 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[9]  ; clk          ; clk         ; 20.000       ; -0.039     ; 6.447      ;
+; 13.503 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[2]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[11] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.453      ;
+; 13.505 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[14] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.443      ;
+; 13.512 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[10] ; clk          ; clk         ; 20.000       ; -0.057     ; 6.418      ;
+; 13.514 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p0_r[13] ; clk          ; clk         ; 20.000       ; -0.057     ; 6.416      ;
+; 13.515 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[5]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[15] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.441      ;
+; 13.516 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[20] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.439      ;
+; 13.523 ; person_cnn_top:u_cnn|gap_fc:u_fc|active                      ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[5]  ; clk          ; clk         ; 20.000       ; -0.042     ; 6.422      ;
+; 13.526 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[18] ; clk          ; clk         ; 20.000       ; -0.031     ; 6.430      ;
+; 13.527 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[12] ; clk          ; clk         ; 20.000       ; -0.039     ; 6.421      ;
+; 13.530 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[4]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[22] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.425      ;
+; 13.532 ; person_cnn_top:u_cnn|gap_fc:u_fc|c[0]                        ; person_cnn_top:u_cnn|gap_fc:u_fc|p1_r[19] ; clk          ; clk         ; 20.000       ; -0.032     ; 6.423      ;
++--------+--------------------------------------------------------------+-------------------------------------------+--------------+-------------+--------------+------------+------------+
+
+
++--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Fast 1200mV 0C Model Hold: 'clk'                                                                                                                                                                                                                                               ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+; Slack ; From Node                                                              ; To Node                                                                                                                 ; Launch Clock ; Latch Clock ; Relationship ; Clock Skew ; Data Delay ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+; 0.161 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a0~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.219      ; 0.484      ;
+; 0.164 ; person_cnn_top:u_cnn|rx_buffer:u_rx|cw_addr[6]                         ; person_cnn_top:u_cnn|mem_bank6:u_b0|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.219      ; 0.487      ;
+; 0.169 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_bank6:u_b2|altsyncram:mem_rtl_0|altsyncram_9ui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.220      ; 0.493      ;
+; 0.169 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[10]                    ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a2~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.218      ; 0.491      ;
+; 0.174 ; person_cnn_top:u_cnn|rx_buffer:u_rx|cw_addr[10]                        ; person_cnn_top:u_cnn|mem_bank6:u_b1|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated|ram_block1a0~porta_address_reg0 ; clk          ; clk         ; 0.000        ; 0.219      ; 0.497      ;
+; 0.177 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[10]                    ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.220      ; 0.501      ;
+; 0.186 ; person_cnn_top:u_cnn|gap_fc:u_fc|finished                              ; person_cnn_top:u_cnn|gap_fc:u_fc|finished                                                                               ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.186 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[1]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[1]                                                                         ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.186 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[2]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[2]                                                                         ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.186 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[1]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.186 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[2]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[2]                                                                           ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.186 ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[0]                        ; person_cnn_top:u_cnn|conv_layer:u_conv|flush[0]                                                                         ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.186 ; person_cnn_top:u_cnn|rx_buffer:u_rx|state.S_IDLE                       ; person_cnn_top:u_cnn|rx_buffer:u_rx|state.S_IDLE                                                                        ; clk          ; clk         ; 0.000        ; 0.037      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso                   ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|miso                                                                    ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|frame_err_ff                                      ; person_cnn_top:u_cnn|frame_err_ff                                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|people                                            ; person_cnn_top:u_cnn|people                                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|valid_d                         ; person_cnn_top:u_cnn|conv_layer:u_conv|valid_d                                                                          ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[2]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[2]                                                                           ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[1]                                                                           ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|job_row[4]                      ; person_cnn_top:u_cnn|job_sched:u_sched|job_row[4]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_IDLE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_IDLE                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready           ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|result_ready                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_pend_ff            ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_pend_ff                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|tstate.T_RES                                      ; person_cnn_top:u_cnn|tstate.T_RES                                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|tstate.T_IDLE                                     ; person_cnn_top:u_cnn|tstate.T_IDLE                                                                                      ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|tstate.T_GAP                                      ; person_cnn_top:u_cnn|tstate.T_GAP                                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|tstate.T_RX                                       ; person_cnn_top:u_cnn|tstate.T_RX                                                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|tstate.T_RUN                                      ; person_cnn_top:u_cnn|tstate.T_RUN                                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_FCW                     ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_FCW                                                                      ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_DONE                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_DONE                                                                     ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_IDLE                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_IDLE                                                                     ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4L                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4L                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L3B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L3B                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L2                       ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L2                                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4M                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L4M                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L0B                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L0B                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|job_layer[2]                    ; person_cnn_top:u_cnn|job_sched:u_sched|job_layer[2]                                                                     ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|last_l4                         ; person_cnn_top:u_cnn|job_sched:u_sched|last_l4                                                                          ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[2]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[2]                                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|q[2]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[2]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|q[1]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[1]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|q[4]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[4]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|q[3]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[3]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|q[0]                            ; person_cnn_top:u_cnn|job_sched:u_sched|q[0]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[4]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[4]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[3]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[3]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[2]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[2]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[1]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[1]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[0]                      ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[0]                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.IDLE                      ; person_cnn_top:u_cnn|conv_layer:u_conv|state.IDLE                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.ACC                       ; person_cnn_top:u_cnn|conv_layer:u_conv|state.ACC                                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_WAIT                    ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_WAIT                                                                     ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|state.DRAIN                     ; person_cnn_top:u_cnn|conv_layer:u_conv|state.DRAIN                                                                      ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[1]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[1]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[2]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[2]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|hdr_seen_ff     ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|hdr_seen_ff                                                      ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|rx_buffer:u_rx|ready                              ; person_cnn_top:u_cnn|rx_buffer:u_rx|ready                                                                               ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_DONE ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_DONE                                                  ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.187 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV                                                  ; clk          ; clk         ; 0.000        ; 0.036      ; 0.307      ;
+; 0.190 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[8]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.220      ; 0.514      ;
+; 0.193 ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|iss[0]                                                                           ; clk          ; clk         ; 0.000        ; 0.037      ; 0.314      ;
+; 0.194 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_sr_ff[15]           ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_sr_ff[16]                                                            ; clk          ; clk         ; 0.000        ; 0.037      ; 0.315      ;
+; 0.194 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[2]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[2]                                                                      ; clk          ; clk         ; 0.000        ; 0.037      ; 0.315      ;
+; 0.194 ; person_cnn_top:u_cnn|conv_layer:u_conv|a2[10]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[10]                                                                           ; clk          ; clk         ; 0.000        ; 0.036      ; 0.314      ;
+; 0.194 ; person_cnn_top:u_cnn|conv_layer:u_conv|a2[11]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[11]                                                                           ; clk          ; clk         ; 0.000        ; 0.036      ; 0.314      ;
+; 0.194 ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                          ; person_cnn_top:u_cnn|conv_layer:u_conv|a_k[0]                                                                           ; clk          ; clk         ; 0.000        ; 0.036      ; 0.314      ;
+; 0.194 ; person_cnn_top:u_cnn|conv_layer:u_conv|c1[0]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|c2[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.314      ;
+; 0.194 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.314      ;
+; 0.194 ; person_cnn_top:u_cnn|conv_layer:u_conv|g[0]                            ; person_cnn_top:u_cnn|conv_layer:u_conv|g[0]                                                                             ; clk          ; clk         ; 0.000        ; 0.036      ; 0.314      ;
+; 0.195 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[0]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[0]                                                                      ; clk          ; clk         ; 0.000        ; 0.037      ; 0.316      ;
+; 0.195 ; person_cnn_top:u_cnn|conv_layer:u_conv|a3[3]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[3]                                                                      ; clk          ; clk         ; 0.000        ; 0.037      ; 0.316      ;
+; 0.197 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a4~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.220      ; 0.521      ;
+; 0.197 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[29]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[30]                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.317      ;
+; 0.197 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[14]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[15]                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.317      ;
+; 0.198 ; person_cnn_top:u_cnn|conv_layer:u_conv|c2[1]                           ; person_cnn_top:u_cnn|conv_layer:u_conv|c3[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.037      ; 0.319      ;
+; 0.198 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[21]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[22]                                                        ; clk          ; clk         ; 0.000        ; 0.037      ; 0.319      ;
+; 0.198 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_IDLE ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|state_ff.S_RECV                                                  ; clk          ; clk         ; 0.000        ; 0.036      ; 0.318      ;
+; 0.199 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[24]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[25]                                                        ; clk          ; clk         ; 0.000        ; 0.037      ; 0.320      ;
+; 0.201 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|state_ff.S_DONE        ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|read_done                                                               ; clk          ; clk         ; 0.000        ; 0.036      ; 0.321      ;
+; 0.201 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[4]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[5]                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.321      ;
+; 0.204 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[25]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]                                                        ; clk          ; clk         ; 0.000        ; 0.037      ; 0.325      ;
+; 0.205 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[1]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[2]                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.325      ;
+; 0.208 ; person_cnn_top:u_cnn|conv_layer:u_conv|dst_addr[5]                     ; person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated|ram_block1a2~porta_address_reg0    ; clk          ; clk         ; 0.000        ; 0.218      ; 0.530      ;
+; 0.208 ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1A                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1B                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.328      ;
+; 0.209 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[0]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[1]                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.329      ;
+; 0.210 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|pixel[1]                                                         ; clk          ; clk         ; 0.000        ; 0.037      ; 0.331      ;
+; 0.210 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[26]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[27]                                                        ; clk          ; clk         ; 0.000        ; 0.037      ; 0.331      ;
+; 0.212 ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|res_ff[27]             ; person_cnn_top:u_cnn|spi_result_sender:u_spi_tx|tx_ff[43]                                                               ; clk          ; clk         ; 0.000        ; 0.036      ; 0.332      ;
+; 0.212 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[5]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[6]                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.332      ;
+; 0.212 ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                           ; person_cnn_top:u_cnn|job_sched:u_sched|pq[1]                                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.332      ;
+; 0.216 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[28]       ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[29]                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.336      ;
+; 0.218 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.K_L1A                                                                       ; clk          ; clk         ; 0.000        ; 0.036      ; 0.338      ;
+; 0.218 ; person_cnn_top:u_cnn|job_sched:u_sched|next_l0[5]                      ; person_cnn_top:u_cnn|job_sched:u_sched|kind.0000                                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.338      ;
+; 0.221 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[9]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[10]                                                        ; clk          ; clk         ; 0.000        ; 0.036      ; 0.341      ;
+; 0.222 ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|sr_ff[9]        ; person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx|pos_y[2]                                                         ; clk          ; clk         ; 0.000        ; 0.036      ; 0.342      ;
+; 0.223 ; person_cnn_top:u_cnn|job_sched:u_sched|state.S_AFTER                   ; person_cnn_top:u_cnn|job_sched:u_sched|pq[0]                                                                            ; clk          ; clk         ; 0.000        ; 0.036      ; 0.343      ;
++-------+------------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------------------+--------------+-------------+--------------+------------+------------+
+
+
+----------------------------------------------
+; Fast 1200mV 0C Model Metastability Summary ;
+----------------------------------------------
+No synchronizer chains to report.
+
+
++-----------------------------------------------------------------------------+
+; Multicorner Timing Analysis Summary                                         ;
++------------------+-------+-------+----------+---------+---------------------+
+; Clock            ; Setup ; Hold  ; Recovery ; Removal ; Minimum Pulse Width ;
++------------------+-------+-------+----------+---------+---------------------+
+; Worst-case Slack ; 3.887 ; 0.161 ; N/A      ; N/A     ; 9.199               ;
+;  clk             ; 3.887 ; 0.161 ; N/A      ; N/A     ; 9.199               ;
+; Design-wide TNS  ; 0.0   ; 0.0   ; 0.0      ; 0.0     ; 0.0                 ;
+;  clk             ; 0.000 ; 0.000 ; N/A      ; N/A     ; 0.000               ;
++------------------+-------+-------+----------+---------+---------------------+
+
+
++---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Board Trace Model Assignments                                                                                                                                                                                                                                                                                                                                                                                       ;
++------------------+--------------+-------------------+-------------------------+-------------------------+---------------+---------------------+----------------+------------------+--------+------------------+------------------------+------------------------+--------------+---------------+-----------------+-------+---------------------+--------------------+---------------+-----------------+-------------+
+; Pin              ; I/O Standard ; Near Tline Length ; Near Tline L per Length ; Near Tline C per Length ; Near Series R ; Near Differential R ; Near Pull-up R ; Near Pull-down R ; Near C ; Far Tline Length ; Far Tline L per Length ; Far Tline C per Length ; Far Series R ; Far Pull-up R ; Far Pull-down R ; Far C ; Termination Voltage ; Far Differential R ; EBD File Name ; EBD Signal Name ; EBD Far-end ;
++------------------+--------------+-------------------+-------------------------+-------------------------+---------------+---------------------+----------------+------------------+--------+------------------+------------------------+------------------------+--------------+---------------+-----------------+-------+---------------------+--------------------+---------------+-----------------+-------------+
+; spi_miso         ; 3.3-V LVTTL  ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
+; spi_busy         ; 3.3-V LVTTL  ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
+; spi_result_ready ; 3.3-V LVTTL  ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
+; busy             ; 3.3-V LVTTL  ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
+; people           ; 3.3-V LVTTL  ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
+; ~ALTERA_DCLK~    ; 2.5 V        ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
+; ~ALTERA_nCEO~    ; 2.5 V        ; 0 in              ; 0 H/in                  ; 0 F/in                  ; short         ; -                   ; open           ; open             ; open   ; 0 in             ; 0 H/in                 ; 0 F/in                 ; short        ; open          ; open            ; open  ; 0 V                 ; -                  ; n/a           ; n/a             ; n/a         ;
++------------------+--------------+-------------------+-------------------------+-------------------------+---------------+---------------------+----------------+------------------+--------+------------------+------------------------+------------------------+--------------+---------------+-----------------+-------+---------------------+--------------------+---------------+-----------------+-------------+
+
+
++----------------------------------------------------------------------------+
+; Input Transition Times                                                     ;
++-------------------------+--------------+-----------------+-----------------+
+; Pin                     ; I/O Standard ; 10-90 Rise Time ; 90-10 Fall Time ;
++-------------------------+--------------+-----------------+-----------------+
+; clk                     ; 3.3-V LVTTL  ; 2640 ps         ; 2640 ps         ;
+; rst_n                   ; 3.3-V LVTTL  ; 2640 ps         ; 2640 ps         ;
+; spi_cs                  ; 3.3-V LVTTL  ; 2640 ps         ; 2640 ps         ;
+; spi_sck                 ; 3.3-V LVTTL  ; 2640 ps         ; 2640 ps         ;
+; spi_mosi                ; 3.3-V LVTTL  ; 2640 ps         ; 2640 ps         ;
+; ~ALTERA_ASDO_DATA1~     ; 2.5 V        ; 2000 ps         ; 2000 ps         ;
+; ~ALTERA_FLASH_nCE_nCSO~ ; 2.5 V        ; 2000 ps         ; 2000 ps         ;
+; ~ALTERA_DATA0~          ; 2.5 V        ; 2000 ps         ; 2000 ps         ;
++-------------------------+--------------+-----------------+-----------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Signal Integrity Metrics (Slow 1200mv 0c Model)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+; Pin              ; I/O Standard ; Board Delay on Rise ; Board Delay on Fall ; Steady State Voh at FPGA Pin ; Steady State Vol at FPGA Pin ; Voh Max at FPGA Pin ; Vol Min at FPGA Pin ; Ringback Voltage on Rise at FPGA Pin ; Ringback Voltage on Fall at FPGA Pin ; 10-90 Rise Time at FPGA Pin ; 90-10 Fall Time at FPGA Pin ; Monotonic Rise at FPGA Pin ; Monotonic Fall at FPGA Pin ; Steady State Voh at Far-end ; Steady State Vol at Far-end ; Voh Max at Far-end ; Vol Min at Far-end ; Ringback Voltage on Rise at Far-end ; Ringback Voltage on Fall at Far-end ; 10-90 Rise Time at Far-end ; 90-10 Fall Time at Far-end ; Monotonic Rise at Far-end ; Monotonic Fall at Far-end ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+; spi_miso         ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 8.89e-09 V                   ; 3.12 V              ; -0.11 V             ; 0.153 V                              ; 0.272 V                              ; 6.41e-10 s                  ; 4.57e-10 s                  ; No                         ; Yes                        ; 3.08 V                      ; 8.89e-09 V                  ; 3.12 V             ; -0.11 V            ; 0.153 V                             ; 0.272 V                             ; 6.41e-10 s                 ; 4.57e-10 s                 ; No                        ; Yes                       ;
+; spi_busy         ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 8.89e-09 V                   ; 3.12 V              ; -0.11 V             ; 0.153 V                              ; 0.272 V                              ; 6.41e-10 s                  ; 4.57e-10 s                  ; No                         ; Yes                        ; 3.08 V                      ; 8.89e-09 V                  ; 3.12 V             ; -0.11 V            ; 0.153 V                             ; 0.272 V                             ; 6.41e-10 s                 ; 4.57e-10 s                 ; No                        ; Yes                       ;
+; spi_result_ready ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 8.89e-09 V                   ; 3.12 V              ; -0.11 V             ; 0.153 V                              ; 0.272 V                              ; 6.41e-10 s                  ; 4.57e-10 s                  ; No                         ; Yes                        ; 3.08 V                      ; 8.89e-09 V                  ; 3.12 V             ; -0.11 V            ; 0.153 V                             ; 0.272 V                             ; 6.41e-10 s                 ; 4.57e-10 s                 ; No                        ; Yes                       ;
+; busy             ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 8.89e-09 V                   ; 3.12 V              ; -0.11 V             ; 0.153 V                              ; 0.272 V                              ; 6.41e-10 s                  ; 4.57e-10 s                  ; No                         ; Yes                        ; 3.08 V                      ; 8.89e-09 V                  ; 3.12 V             ; -0.11 V            ; 0.153 V                             ; 0.272 V                             ; 6.41e-10 s                 ; 4.57e-10 s                 ; No                        ; Yes                       ;
+; people           ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 8.89e-09 V                   ; 3.09 V              ; -0.011 V            ; 0.196 V                              ; 0.301 V                              ; 4.93e-09 s                  ; 3.56e-09 s                  ; Yes                        ; Yes                        ; 3.08 V                      ; 8.89e-09 V                  ; 3.09 V             ; -0.011 V           ; 0.196 V                             ; 0.301 V                             ; 4.93e-09 s                 ; 3.56e-09 s                 ; Yes                       ; Yes                       ;
+; ~ALTERA_DCLK~    ; 2.5 V        ; 0 s                 ; 0 s                 ; 2.32 V                       ; 1.74e-09 V                   ; 2.37 V              ; -0.0346 V           ; 0.198 V                              ; 0.094 V                              ; 3.14e-10 s                  ; 2.92e-10 s                  ; Yes                        ; Yes                        ; 2.32 V                      ; 1.74e-09 V                  ; 2.37 V             ; -0.0346 V          ; 0.198 V                             ; 0.094 V                             ; 3.14e-10 s                 ; 2.92e-10 s                 ; Yes                       ; Yes                       ;
+; ~ALTERA_nCEO~    ; 2.5 V        ; 0 s                 ; 0 s                 ; 2.32 V                       ; 2.57e-09 V                   ; 2.37 V              ; -0.00683 V          ; 0.171 V                              ; 0.018 V                              ; 4.97e-10 s                  ; 6.66e-10 s                  ; Yes                        ; Yes                        ; 2.32 V                      ; 2.57e-09 V                  ; 2.37 V             ; -0.00683 V         ; 0.171 V                             ; 0.018 V                             ; 4.97e-10 s                 ; 6.66e-10 s                 ; Yes                       ; Yes                       ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Signal Integrity Metrics (Slow 1200mv 85c Model)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+; Pin              ; I/O Standard ; Board Delay on Rise ; Board Delay on Fall ; Steady State Voh at FPGA Pin ; Steady State Vol at FPGA Pin ; Voh Max at FPGA Pin ; Vol Min at FPGA Pin ; Ringback Voltage on Rise at FPGA Pin ; Ringback Voltage on Fall at FPGA Pin ; 10-90 Rise Time at FPGA Pin ; 90-10 Fall Time at FPGA Pin ; Monotonic Rise at FPGA Pin ; Monotonic Fall at FPGA Pin ; Steady State Voh at Far-end ; Steady State Vol at Far-end ; Voh Max at Far-end ; Vol Min at Far-end ; Ringback Voltage on Rise at Far-end ; Ringback Voltage on Fall at Far-end ; 10-90 Rise Time at Far-end ; 90-10 Fall Time at Far-end ; Monotonic Rise at Far-end ; Monotonic Fall at Far-end ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+; spi_miso         ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 7.5e-07 V                    ; 3.11 V              ; -0.0503 V           ; 0.122 V                              ; 0.172 V                              ; 7.08e-10 s                  ; 6.43e-10 s                  ; Yes                        ; Yes                        ; 3.08 V                      ; 7.5e-07 V                   ; 3.11 V             ; -0.0503 V          ; 0.122 V                             ; 0.172 V                             ; 7.08e-10 s                 ; 6.43e-10 s                 ; Yes                       ; Yes                       ;
+; spi_busy         ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 7.5e-07 V                    ; 3.11 V              ; -0.0503 V           ; 0.122 V                              ; 0.172 V                              ; 7.08e-10 s                  ; 6.43e-10 s                  ; Yes                        ; Yes                        ; 3.08 V                      ; 7.5e-07 V                   ; 3.11 V             ; -0.0503 V          ; 0.122 V                             ; 0.172 V                             ; 7.08e-10 s                 ; 6.43e-10 s                 ; Yes                       ; Yes                       ;
+; spi_result_ready ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 7.5e-07 V                    ; 3.11 V              ; -0.0503 V           ; 0.122 V                              ; 0.172 V                              ; 7.08e-10 s                  ; 6.43e-10 s                  ; Yes                        ; Yes                        ; 3.08 V                      ; 7.5e-07 V                   ; 3.11 V             ; -0.0503 V          ; 0.122 V                             ; 0.172 V                             ; 7.08e-10 s                 ; 6.43e-10 s                 ; Yes                       ; Yes                       ;
+; busy             ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 7.5e-07 V                    ; 3.11 V              ; -0.0503 V           ; 0.122 V                              ; 0.172 V                              ; 7.08e-10 s                  ; 6.43e-10 s                  ; Yes                        ; Yes                        ; 3.08 V                      ; 7.5e-07 V                   ; 3.11 V             ; -0.0503 V          ; 0.122 V                             ; 0.172 V                             ; 7.08e-10 s                 ; 6.43e-10 s                 ; Yes                       ; Yes                       ;
+; people           ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.08 V                       ; 7.5e-07 V                    ; 3.08 V              ; -0.00457 V          ; 0.185 V                              ; 0.21 V                               ; 5.8e-09 s                   ; 4.46e-09 s                  ; Yes                        ; Yes                        ; 3.08 V                      ; 7.5e-07 V                   ; 3.08 V             ; -0.00457 V         ; 0.185 V                             ; 0.21 V                              ; 5.8e-09 s                  ; 4.46e-09 s                 ; Yes                       ; Yes                       ;
+; ~ALTERA_DCLK~    ; 2.5 V        ; 0 s                 ; 0 s                 ; 2.32 V                       ; 1.55e-07 V                   ; 2.35 V              ; -0.00221 V          ; 0.097 V                              ; 0.005 V                              ; 4.49e-10 s                  ; 3.85e-10 s                  ; Yes                        ; Yes                        ; 2.32 V                      ; 1.55e-07 V                  ; 2.35 V             ; -0.00221 V         ; 0.097 V                             ; 0.005 V                             ; 4.49e-10 s                 ; 3.85e-10 s                 ; Yes                       ; Yes                       ;
+; ~ALTERA_nCEO~    ; 2.5 V        ; 0 s                 ; 0 s                 ; 2.32 V                       ; 2.54e-07 V                   ; 2.34 V              ; -0.00774 V          ; 0.109 V                              ; 0.026 V                              ; 6.58e-10 s                  ; 8.24e-10 s                  ; Yes                        ; Yes                        ; 2.32 V                      ; 2.54e-07 V                  ; 2.34 V             ; -0.00774 V         ; 0.109 V                             ; 0.026 V                             ; 6.58e-10 s                 ; 8.24e-10 s                 ; Yes                       ; Yes                       ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Signal Integrity Metrics (Fast 1200mv 0c Model)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+; Pin              ; I/O Standard ; Board Delay on Rise ; Board Delay on Fall ; Steady State Voh at FPGA Pin ; Steady State Vol at FPGA Pin ; Voh Max at FPGA Pin ; Vol Min at FPGA Pin ; Ringback Voltage on Rise at FPGA Pin ; Ringback Voltage on Fall at FPGA Pin ; 10-90 Rise Time at FPGA Pin ; 90-10 Fall Time at FPGA Pin ; Monotonic Rise at FPGA Pin ; Monotonic Fall at FPGA Pin ; Steady State Voh at Far-end ; Steady State Vol at Far-end ; Voh Max at Far-end ; Vol Min at Far-end ; Ringback Voltage on Rise at Far-end ; Ringback Voltage on Fall at Far-end ; 10-90 Rise Time at Far-end ; 90-10 Fall Time at Far-end ; Monotonic Rise at Far-end ; Monotonic Fall at Far-end ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+; spi_miso         ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.46 V                       ; 1.85e-07 V                   ; 3.57 V              ; -0.141 V            ; 0.301 V                              ; 0.239 V                              ; 4.61e-10 s                  ; 4.2e-10 s                   ; No                         ; No                         ; 3.46 V                      ; 1.85e-07 V                  ; 3.57 V             ; -0.141 V           ; 0.301 V                             ; 0.239 V                             ; 4.61e-10 s                 ; 4.2e-10 s                  ; No                        ; No                        ;
+; spi_busy         ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.46 V                       ; 1.85e-07 V                   ; 3.57 V              ; -0.141 V            ; 0.301 V                              ; 0.239 V                              ; 4.61e-10 s                  ; 4.2e-10 s                   ; No                         ; No                         ; 3.46 V                      ; 1.85e-07 V                  ; 3.57 V             ; -0.141 V           ; 0.301 V                             ; 0.239 V                             ; 4.61e-10 s                 ; 4.2e-10 s                  ; No                        ; No                        ;
+; spi_result_ready ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.46 V                       ; 1.85e-07 V                   ; 3.57 V              ; -0.141 V            ; 0.301 V                              ; 0.239 V                              ; 4.61e-10 s                  ; 4.2e-10 s                   ; No                         ; No                         ; 3.46 V                      ; 1.85e-07 V                  ; 3.57 V             ; -0.141 V           ; 0.301 V                             ; 0.239 V                             ; 4.61e-10 s                 ; 4.2e-10 s                  ; No                        ; No                        ;
+; busy             ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.46 V                       ; 1.85e-07 V                   ; 3.57 V              ; -0.141 V            ; 0.301 V                              ; 0.239 V                              ; 4.61e-10 s                  ; 4.2e-10 s                   ; No                         ; No                         ; 3.46 V                      ; 1.85e-07 V                  ; 3.57 V             ; -0.141 V           ; 0.301 V                             ; 0.239 V                             ; 4.61e-10 s                 ; 4.2e-10 s                  ; No                        ; No                        ;
+; people           ; 3.3-V LVTTL  ; 0 s                 ; 0 s                 ; 3.46 V                       ; 1.85e-07 V                   ; 3.48 V              ; -0.0173 V           ; 0.356 V                              ; 0.324 V                              ; 3.89e-09 s                  ; 3.06e-09 s                  ; No                         ; No                         ; 3.46 V                      ; 1.85e-07 V                  ; 3.48 V             ; -0.0173 V          ; 0.356 V                             ; 0.324 V                             ; 3.89e-09 s                 ; 3.06e-09 s                 ; No                        ; No                        ;
+; ~ALTERA_DCLK~    ; 2.5 V        ; 0 s                 ; 0 s                 ; 2.62 V                       ; 2.22e-08 V                   ; 2.74 V              ; -0.06 V             ; 0.158 V                              ; 0.08 V                               ; 2.68e-10 s                  ; 2.19e-10 s                  ; Yes                        ; Yes                        ; 2.62 V                      ; 2.22e-08 V                  ; 2.74 V             ; -0.06 V            ; 0.158 V                             ; 0.08 V                              ; 2.68e-10 s                 ; 2.19e-10 s                 ; Yes                       ; Yes                       ;
+; ~ALTERA_nCEO~    ; 2.5 V        ; 0 s                 ; 0 s                 ; 2.62 V                       ; 3.54e-08 V                   ; 2.7 V               ; -0.00943 V          ; 0.276 V                              ; 0.035 V                              ; 3.19e-10 s                  ; 4.99e-10 s                  ; No                         ; Yes                        ; 2.62 V                      ; 3.54e-08 V                  ; 2.7 V              ; -0.00943 V         ; 0.276 V                             ; 0.035 V                             ; 3.19e-10 s                 ; 4.99e-10 s                 ; No                        ; Yes                       ;
++------------------+--------------+---------------------+---------------------+------------------------------+------------------------------+---------------------+---------------------+--------------------------------------+--------------------------------------+-----------------------------+-----------------------------+----------------------------+----------------------------+-----------------------------+-----------------------------+--------------------+--------------------+-------------------------------------+-------------------------------------+----------------------------+----------------------------+---------------------------+---------------------------+
+
+
++-------------------------------------------------------------------+
+; Setup Transfers                                                   ;
++------------+----------+----------+----------+----------+----------+
+; From Clock ; To Clock ; RR Paths ; FR Paths ; RF Paths ; FF Paths ;
++------------+----------+----------+----------+----------+----------+
+; clk        ; clk      ; 1265293  ; 0        ; 0        ; 0        ;
++------------+----------+----------+----------+----------+----------+
+Entries labeled "false path" only account for clock-to-clock false paths and not path-based false paths. As a result, actual path counts may be lower than reported.
+
+
++-------------------------------------------------------------------+
+; Hold Transfers                                                    ;
++------------+----------+----------+----------+----------+----------+
+; From Clock ; To Clock ; RR Paths ; FR Paths ; RF Paths ; FF Paths ;
++------------+----------+----------+----------+----------+----------+
+; clk        ; clk      ; 1265293  ; 0        ; 0        ; 0        ;
++------------+----------+----------+----------+----------+----------+
+Entries labeled "false path" only account for clock-to-clock false paths and not path-based false paths. As a result, actual path counts may be lower than reported.
+
+
+---------------
+; Report TCCS ;
+---------------
+No dedicated SERDES Transmitter circuitry present in device or used in design
+
+
+---------------
+; Report RSKM ;
+---------------
+No non-DPA dedicated SERDES Receiver circuitry present in device or used in design
+
+
++------------------------------------------------+
+; Unconstrained Paths Summary                    ;
++---------------------------------+-------+------+
+; Property                        ; Setup ; Hold ;
++---------------------------------+-------+------+
+; Illegal Clocks                  ; 0     ; 0    ;
+; Unconstrained Clocks            ; 0     ; 0    ;
+; Unconstrained Input Ports       ; 1     ; 1    ;
+; Unconstrained Input Port Paths  ; 1554  ; 1554 ;
+; Unconstrained Output Ports      ; 0     ; 0    ;
+; Unconstrained Output Port Paths ; 0     ; 0    ;
++---------------------------------+-------+------+
+
+
++-------------------------------------+
+; Clock Status Summary                ;
++--------+-------+------+-------------+
+; Target ; Clock ; Type ; Status      ;
++--------+-------+------+-------------+
+; clk    ; clk   ; Base ; Constrained ;
++--------+-------+------+-------------+
+
+
++---------------------------------------------------------------------------------------------------+
+; Unconstrained Input Ports                                                                         ;
++------------+--------------------------------------------------------------------------------------+
+; Input Port ; Comment                                                                              ;
++------------+--------------------------------------------------------------------------------------+
+; rst_n      ; No input delay, min/max delays, false-path exceptions, or max skew assignments found ;
++------------+--------------------------------------------------------------------------------------+
+
+
++---------------------------------------------------------------------------------------------------+
+; Unconstrained Input Ports                                                                         ;
++------------+--------------------------------------------------------------------------------------+
+; Input Port ; Comment                                                                              ;
++------------+--------------------------------------------------------------------------------------+
+; rst_n      ; No input delay, min/max delays, false-path exceptions, or max skew assignments found ;
++------------+--------------------------------------------------------------------------------------+
+
+
++--------------------------+
+; Timing Analyzer Messages ;
++--------------------------+
+Info: *******************************************************************
+Info: Running Quartus Prime Timing Analyzer
+    Info: Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+    Info: Processing started: Sun Dec 13 21:21:27 2026
+Info: Command: quartus_sta person_cnn -c person_cnn
+Info: qsta_default_script.tcl version: #1
+Warning (18236): Number of processors has not been specified which may cause overloading on shared machines.  Set the global assignment NUM_PARALLEL_PROCESSORS in your QSF to an appropriate value for best performance.
+Info (20030): Parallel compilation is enabled and will use 2 of the 2 processors detected
+Info (21077): Low junction temperature is 0 degrees C
+Info (21077): High junction temperature is 85 degrees C
+Info (332104): Reading SDC File: 'person_cnn.sdc'
+Info (332151): Clock uncertainty is not calculated until you update the timing netlist.
+Info (332123): Deriving Clock Uncertainty. Please refer to report_sdc in the Timing Analyzer to see clock uncertainties.
+Info: Found TIMING_ANALYZER_REPORT_SCRIPT_INCLUDE_DEFAULT_ANALYSIS = ON
+Info: Analyzing Slow 1200mV 85C Model
+Info (332146): Worst-case setup slack is 3.887
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     3.887               0.000 clk 
+Info (332146): Worst-case hold slack is 0.452
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     0.452               0.000 clk 
+Info (332140): No Recovery paths to report
+Info (332140): No Removal paths to report
+Info (332146): Worst-case minimum pulse width slack is 9.405
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     9.405               0.000 clk 
+Info: Analyzing Slow 1200mV 0C Model
+Info (334003): Started post-fitting delay annotation
+Info (334004): Delay annotation completed successfully
+Info (332123): Deriving Clock Uncertainty. Please refer to report_sdc in the Timing Analyzer to see clock uncertainties.
+Info (332146): Worst-case setup slack is 4.622
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     4.622               0.000 clk 
+Info (332146): Worst-case hold slack is 0.400
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     0.400               0.000 clk 
+Info (332140): No Recovery paths to report
+Info (332140): No Removal paths to report
+Info (332146): Worst-case minimum pulse width slack is 9.426
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     9.426               0.000 clk 
+Info: Analyzing Fast 1200mV 0C Model
+Info (332123): Deriving Clock Uncertainty. Please refer to report_sdc in the Timing Analyzer to see clock uncertainties.
+Info (332146): Worst-case setup slack is 11.504
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):    11.504               0.000 clk 
+Info (332146): Worst-case hold slack is 0.161
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     0.161               0.000 clk 
+Info (332140): No Recovery paths to report
+Info (332140): No Removal paths to report
+Info (332146): Worst-case minimum pulse width slack is 9.199
+    Info (332119):     Slack       End Point TNS Clock 
+    Info (332119): ========= =================== =====================
+    Info (332119):     9.199               0.000 clk 
+Info (332102): Design is not fully constrained for setup requirements
+Info (332102): Design is not fully constrained for hold requirements
+Info: Quartus Prime Timing Analyzer was successful. 0 errors, 1 warning
+    Info: Peak virtual memory: 480 megabytes
+    Info: Processing ended: Sun Dec 13 21:21:31 2026
+    Info: Elapsed time: 00:00:04
+    Info: Total CPU time (on all processors): 00:00:04
+
+

@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// Row-based fused convolution engine, pipelined for 80 MHz.
+// Row-based fused convolution engine, pipelined for 50 MHz.
 //  - One shared requant multiplier pair, time-multiplexed over the 8 lanes
 //    (8 issue cycles) with a 3-stage pipeline:
 //       S0 select acc/BN  -> S1 multiply (DSP reg) -> S2 q/clamp
@@ -222,7 +222,7 @@ module conv_layer (
     wire [5:0] a_ci_n = (a_k == 4'd8) ? a_ci + 6'd1 : a_ci;
     wire [3:0] a_k_n  = (a_k == 4'd8) ? 4'd0 : a_k + 4'd1;
 
-    always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk) begin
         if (!rst_n) begin
             state <= IDLE;
             x <= 6'd0; g <= 3'd0; a_ci <= 6'd0; a_k <= 4'd0; ac_cnt <= 10'd0;

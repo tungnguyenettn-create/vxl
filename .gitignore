@@ -1,8 +1,66 @@
-runs/
+# Python
 __pycache__/
-*.pyc
-obj_dir/ 
-.bsp/ 
-.scala-build/
-person_cnn_accelarator/golden_output_mem 
-person_cnn_accelarator/golden_output_mem.zip
+*.py[cod]
+*$py.class
+.venv/
+venv/
+__cache__/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Training runs, caches, datasets
+runs/
+dataset/data/
+dataset/data_wakevision/
+dataset/data_extra/
+dataset/dataset_full/
+*.npz
+*.tar.zst
+*.tar.zst.sha256
+
+# Verilator / simulation build outputs
+obj_*/
+**/obj_*/
+*.vcd
+*.fst
+logs/
+**/logs/
+
+# Generated golden vectors (large, reproducible by scripts/notebooks)
+person_cnn_accelarator/golden_output_mem/
+v2/person_cnn_accelarator_v2/golden_output_mem/
+v2/golden_vectors_mem/
+
+# Quartus build caches & temp files
+**/synthesis_ready/db/
+**/synthesis_ready/incremental_db/
+**/synthesis_ready/simulation/
+**/db/
+**/incremental_db/
+*.qws
+*.rpt.htm
+
+# ESP-IDF build outputs
+**/esp32_cnn_spi/build/
+
+# LaTeX build artifacts
+report/*.aux
+report/*.lof
+report/*.log
+report/*.lot
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# Local webcam captures (private / large binary media)
+webcam_opt/*.mkv
+webcam_opt/*.mp4
+webcam_opt/*.npy
+webcam_opt/compare_4bit.png
+webcam_opt/person_preview.png
+webcam_opt/no_person_preview.png
+webcam_opt/live_snap_*.png
+webcam_snap_*.png

@@ -1,8 +1,8 @@
 # Hardware-Efficient Power-of-2 Quantized CNN for Human Presence Detection
 
-Triển khai phần cứng (FPGA/RTL) tiết kiệm năng lượng cho mạng nơ-ron tích chập lượng tử hóa lũy thừa của 2 (**Power-of-2 Weights**) kết hợp đầu vào độ chính xác bit thấp (**Low Bit-Precision Input**) phục vụ bài toán phát hiện người (Human Detection).
+Triển khai phần cứng (FPGA/RTL) tiết kiệm năng lượng cho mạng nơ-ron tích chập lượng tử hóa lũy thừa của 2 (**Power-of-2 Weights**) kết hợp đầu vào 4-bit (**Low Bit-Precision Input**) cho bài toán phát hiện người (Human Detection).
 
-Dự án bao gồm quy trình khép kín từ huấn luyện mô hình PyTorch (QAT + Iterative Pruning), xuất mô hình tham chiếu nguyên bit-accurate (Integer Golden Model), đến sinh thiết kế phần cứng qua hai luồng: **Chisel/Scala RTL** và **Bambu HLS**.
+Dự án gồm quy trình khép kín từ tải/làm sạch dữ liệu, huấn luyện PyTorch (QAT + Iterative Channel Pruning), mô hình tham chiếu nguyên bit-exact (Golden Model `.mem`/`.hex`), thiết kế RTL mục tiêu **Cyclone IV E (`EP4CE6E22C8N`)**, kiểm chứng **Verilator** (SPI + full-tap), bundle **Quartus `synthesis_ready/`**, và công cụ test thực tế qua webcam/ESP32/FT232H.
 
 ---
 
@@ -10,29 +10,38 @@ Dự án bao gồm quy trình khép kín từ huấn luyện mô hình PyTorch (
 
 ```text
 .
-├── main.py                  # Entry-point tổng hợp để train, prune và đánh giá mô hình
-├── qnn/                     # Package lõi cho Quantized Neural Network (PyTorch)
-│   ├── config.py            # Cấu hình kiến trúc mạng và tham số lượng tử hóa
-│   ├── data.py              # Pipeline nạp dữ liệu và tiền xử lý ảnh đầu vào (4-bit)
-│   ├── engine.py            # Vòng lặp huấn luyện (Training) và đánh giá (Evaluation)
-│   ├── hw.py                # Mô phỏng hành vi phần cứng và gấp tham số BatchNorm
-│   ├── metrics.py           # Các độ đo đánh giá hiệu năng mô hình
-│   ├── model.py             # Định nghĩa kiến trúc CNN (8p-16p-24-32p-32)
-│   ├── prune.py             # Thuật toán cắt tỉa kênh lặp (Iterative Channel Pruning)
-│   └── quant.py             # Lượng tử hóa trọng số Power-of-2 (4-bit) & Activation (6-bit)
-├── runs/                    # Lưu trữ checkpoints, cache dữ liệu và kết quả đánh giá
-│   └── iter_p2w4a6_in4/     # Thư mục kết quả cấu hình P2W4-A6-IN4
-│       ├── float.pt         # Checkpoint mô hình gốc (Floating-point)
-│       ├── model.pt         # Checkpoint sau QAT và Pruning
-│       └── eval.json        # Báo cáo các chỉ số đánh giá
-├── golden_model.ipynb       # Notebook trích xuất trọng số từ PyTorch (.pt) sang định dạng .hex
-├── golden_model_hex.ipynb   # Notebook trực quan hóa và đối chiếu từng tầng (layer-by-layer) của luồng tính toán
-├── golden_model_hex.py      # Mô hình tham chiếu thuần số nguyên (Bit-accurate Golden Model) làm chuẩn cho C/Scala
-├── golden_out/              # Dữ liệu tham chiếu định dạng .hex phục vụ kiểm thử RTL/HLS
-│   ├── params.json          # Siêu tham số kiến trúc và hệ số dịch bit (shift)
-│   ├── w_L*.hex, w_all_merged.hex  # Trọng số đã mã hóa 4-bit Power-of-2
-│   ├── bn_M_L*.hex, bn_B_L*.hex    # Tham số BatchNorm đã gấp (Folded Multiplier & Bias)
-│   └── img*_*.hex           # Vector đầu vào và kết quả trung gian từng lớp (acc, out, fc)
-├── test.scala               # Mã nguồn Chisel/Scala mô tả kiến trúc phần cứng PersonCnn
-├── generated/               # Mã nguồn Verilog và FIRRTL được sinh tự động từ Chisel
-│
+├── main.py                       # Entry-point train, prune và đánh giá QNN
+├── qnn/                          # Package QNN PyTorch (W4 pow2 / A6 / in4)
+├── dataset/                      # Script tải, làm sạch và gộp dataset (xem dataset/README.md)
+├── golden_model*.{ipynb,py}      # Golden model & công cụ export/verify v1
+├── golden_out/                   # Vector tham chiếu .hex cho v1
+├── person_cnn_accelarator/       # Thiết kế RTL, TB Verilator, docs & synthesis_ready (v1)
+├── v2/                           # Mô hình v2 mới, notebook verify, RTL tối thiểu & synthesis_ready
+│   ├── CHANGE.md                 # Checklist chi tiết khi train lại mô hình trên domain mới
+│   ├── golden_output.ipynb       # Export model.pt -> .mem & kiểm tra biên thanh ghi + ROM
+│   ├── golden_output_mem.ipynb   # Golden model thuần Python từ .mem + so sánh model.pt vs RTL
+│   ├── person_cnn_rtl_export_new_run/  # Checkpoint model.pt, weight_mem, rom_packed, eval.json
+│   ├── out_weight_mem/           # Kết quả export lại từ golden_output.ipynb
+│   ├── out_rom_packed/           # Kết quả đóng gói ROM 32-bit (2493 words)
+│   └── person_cnn_accelarator_v2/# Bản RTL tối thiểu cho v2 (chỉ sửa 3 file RTL + 2 header TB)
+│       └── synthesis_ready/      # Bundle phẳng sẵn sàng mở bằng Quartus (person_cnn.qpf)
+├── webcam_spi.py                 # Tool test FPGA qua SPI bằng webcam
+├── webcam_v2_demo.py             # Demo webcam bit-exact v2 (baseline)
+├── webcam_opt/                   # Script tối ưu preprocessing cho webcam thực tế (model đóng băng)
+├── report/                       # Mã nguồn LaTeX & báo cáo PDF (main.pdf)
+├── bambu_test/ generated/ output_rtl/ test.scala sim_main.cpp  # Tham chiếu Chisel / Bambu HLS
+```
+
+---
+
+## 🚀 Tóm tắt nhanh bản `v2`
+
+| Thông số | Giá trị |
+|---|---|
+| Kiến trúc | `8p-16p-24-32p-32`, `kept = [8, 16, 24, 29, 29]` |
+| Shift / Ngưỡng | `SH = [19, 21, 22, 23, 22]`, `T = 12912` (`T_at_thr0 = 11234`) |
+| Weight ROM | `2493` words 32-bit (`2048 + 445`, split M9K) |
+| Accuracy (`val`, 40,688 ảnh) | `76.27%` (`thr=0`), `76.11%` (`thr=+0.0562`), `AUC = 0.8434` |
+| Verilator (`v2/person_cnn_accelarator_v2`) | **60/60** regress PASS + **5/5** full-tap PASS (`689,912 cycles`) |
+
+Chi tiết các bước thay đổi khi train domain mới: xem [v2/CHANGE.md](v2/CHANGE.md).

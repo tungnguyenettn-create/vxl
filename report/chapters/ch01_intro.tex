@@ -1,0 +1,190 @@
+\chapter{Tổng quan Bài toán và Hành trình Thiết kế}
+\label{ch:intro}
+
+\section{Đặt vấn đề: Phát hiện người tiết kiệm năng lượng tại biên}
+
+Bài toán phát hiện sự hiện diện của con người (\textit{Human Presence Detection}) trong ảnh xám độ phân giải thấp ($64\times 64$) là một tác vụ nền tảng trong các hệ thống biên năng lượng thấp như camera thông minh kích hoạt bằng sự kiện (\textit{always-on wake-up camera}), cảm biến chiếm dụng phòng học/văn phòng, thiết bị IoT gia dụng và nút cảm biến thị giác hoạt động bằng pin. Khi đặt lên các vi điều khiển phổ thông, chi phí tính toán của mạng nơ-ron tích chập (CNN) thường làm tiêu hao nhiều năng lượng và tạo độ trễ cao; ngược lại, khi triển khai lên các chip FPGA công suất cao hoặc đắt tiền, tổng chi phí vật liệu (BOM) và công suất tĩnh vượt xa yêu cầu ứng dụng.
+
+Do đó, mục tiêu cốt lõi của dự án này là thiết kế, kiểm chứng và triển khai thực tế một bộ tăng tốc phần cứng CNN \textbf{tiết kiệm tối đa tài nguyên nhân phần cứng (DSP), bộ nhớ nhúng (M9K) và năng lượng}, nhưng vẫn đảm bảo suy luận theo thời gian thực ($\ll 50$~ms/ảnh) và độ tin cậy giao tiếp công nghiệp trên dòng FPGA phổ thông giá rẻ \textbf{Intel/Altera Cyclone IV E EP4CE6E22C8N}.
+
+Nền tảng lý thuyết được nhóm tham chiếu trực tiếp từ công trình của Sanjeet, Sahoo và Fujita~\cite{sanjeet2023}: \textit{``Energy-Efficient FPGA Implementation of Power-of-2 Weights-Based Convolutional Neural Networks With Low Bit-Precision Input Images''} (IEEE Transactions on Circuits and Systems II, 2023). Ý tưởng trung tâm của bài báo là biểu diễn trọng số dưới dạng \textbf{lũy thừa của 2} ($w = \pm 2^{-e}$ hoặc $0$), nhờ đó phép nhân trọng số--kích hoạt $x \cdot w$ được biến đổi hoàn toàn thành phép dịch bit và đổi dấu đơn giản (\textit{multiplierless barrel shift + sign negate}), loại bỏ hoàn toàn các khối nhân DSP khỏi vùng tích chập chiếm trên 99\% tổng số phép toán.
+
+\section{So sánh thích ứng kiến trúc so với bài báo tham chiếu}
+
+Để phù hợp với bài toán phát hiện người thực tế trên EP4CE6E22C8N và quy trình kiểm thử khép kín qua ESP32/FT232H, nhóm đã thực hiện một số điều chỉnh quan trọng so với bài báo gốc. Bảng~\ref{tab:paper_diff} tóm tắt các điểm tương đồng và khác biệt chính.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu thiết kế của dự án với bài báo tham chiếu IEEE TCAS-II 2023}
+\label{tab:paper_diff}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Bài báo gốc~\cite{sanjeet2023}} & \textbf{Thiết kế dự án \texttt{person\_cnn\_accelarator}} \\
+\midrule
+Bài toán \& dữ liệu & Phân loại đa lớp ảnh màu (ví dụ: SVHN, CIFAR), có Otsu-thresholding. & Phân loại nhị phân (\texttt{no\_person} / \texttt{person}), ảnh xám $64\times 64$ (không dùng Otsu). \\
+Đầu vào (Input) & RGB độ chính xác bit thấp (3 bit/kênh). & Ảnh xám 4-bit không dấu ($x_q = x_{u8} \gg 4 \in [0,15]$). \\
+Trọng số (Weight) & Power-of-2, mã hóa dấu + số mũ. & Power-of-2, 4-bit \texttt{[s e2 e1 e0]}, $e \in \{1..7\}$ hoặc $e=0\Rightarrow 0$. \\
+Activation & Lượng tử tuyến tính độ chính xác thấp (6-bit), ReLU. & 6-bit không dấu $[0,63]$, mức clip ép thành lũy thừa của 2. \\
+Batch Normalization & Không sử dụng BatchNorm trong phần cứng. & \textbf{Có BatchNorm}, gấp thành hệ số nhân nguyên $M$ (16-bit), $B_q$ (30-bit) và dịch $SH$. \\
+Cắt tỉa (Pruning) & Algorithm 1: cắt tỉa filter lặp. & Áp dụng Algorithm 1: cắt từ \texttt{8p-16p-24-32p-32} còn \texttt{[8,16,23,31,29]}. \\
+Đầu ra (Head) & Flattened feature map + FC adder tree + decision block. & \textbf{GAP} (chỉ cộng dồn $S_c$, bỏ phép chia) + FC 2 lớp + ngưỡng nguyên $D > 2688$. \\
+Giao tiếp ngoại vi & Nạp ảnh trực tiếp / giao tiếp phòng thí nghiệm. & \textbf{SPI Single-CS tách mô-đun} (RX CRC-4, TX CRC-8 init \texttt{0xFF}), ESP32 \& FT232H. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keyinsight}[Ý nghĩa của việc gấp BatchNorm và giữ ngưỡng nguyên]
+Trong mô hình có BatchNorm, nếu giữ phép chuẩn hóa dấu phẩy động thì không thể triển khai hiệu quả trên EP4CE6E22C8N. Nhờ ép ngưỡng clip activation thành lũy thừa của 2 và gộp cả hệ số đầu vào $1/15$ (ở L0), hệ số tỉ lệ $2^{-7}$, $\gamma/\sqrt{\sigma^2+\epsilon}$, $\beta$ và làm tròn $+2^{SH-1}$ vào một phép tính nguyên duy nhất $(acc \cdot M + B_q) \gg SH$, toàn bộ tầng conv chỉ cần \textbf{1 cặp bộ nhân $13\times 16$ và $12\times 16$ chia sẻ theo thời gian} (4 khối DSP9 = 2 DSP $18\times 18$, chiếm 13\% DSP của chip). Tương tự, tầng GAP bỏ hẳn phép chia cho $8\times 8 = 64$ bằng cách hấp thụ hằng số $1/64$ vào ngưỡng quyết định nguyên $T = 2688$.
+\end{keyinsight}
+
+\section{Nền tảng FPGA mục tiêu: Cyclone IV E EP4CE6E22C8N}
+
+Chip mục tiêu là \textbf{Intel/Altera Cyclone IV E EP4CE6E22C8N} (gói TQFP-144, speed grade 8, điện áp lõi 1.2~V). Đây là một trong những FPGA có mật độ tài nguyên nhỏ nhất vẫn đủ dùng cho nghiên cứu kiến trúc CNN, đặt ra áp lực thiết kế rất cao về quản lý bộ nhớ M9K và phần tử logic (LE). Bảng~\ref{tab:ep4ce6_budget} liệt kê tài nguyên vật lý và ràng buộc mục tiêu từ tài liệu \texttt{person\_cnn\_accelarator/GOALS.md}.
+
+\begin{table}[htbp]
+\centering
+\caption{Tài nguyên EP4CE6E22C8N và ngân sách thiết kế trong \texttt{GOALS.md}}
+\label{tab:ep4ce6_budget}
+\small
+\begin{tabular}{@{}l r r l@{}}
+\toprule
+\textbf{Tài nguyên / Chỉ tiêu} & \textbf{Khả dụng} & \textbf{Ràng buộc \texttt{GOALS.md}} & \textbf{Ghi chú kiến trúc} \\
+\midrule
+Logic Elements (LE) & 6,272 & Fit thoải mái ($\le 100\%$) & Chừa biên cho SPI và routing \\
+Block RAM M9K (9,216 bit/block) & 30 & $\le 17$ block ($< 60\%$) & Dành phần còn lại dự phòng I/O \\
+Tổng bộ nhớ nhúng (bits) & 276,480 & $\approx 136$--$150$ Kbit & \texttt{bn\_rom} và \texttt{fc\_w} ép vào \texttt{logic} \\
+Embedded Multiplier 9-bit & 30 & Tối thiểu hóa (2 DSP18) & Chỉ dùng cho \texttt{requant} chia sẻ \\
+User I/O Pins & 92 & Giao tiếp gọn (10 chân) & Single-CS SPI + status + clk/rst \\
+Chu kỳ suy luận / ảnh & --- & $< 800,000$ cycles & Mục tiêu biên an toàn $\sim$25\% \\
+Tần số hoạt động ($F_{\max}$) & --- & $\ge 80$ MHz (mục tiêu) / 50 MHz (board) & Xung thạch anh X2 trên bo là 50 MHz \\
+Độ chính xác so với Golden & --- & Bit-exact 100\% & Khớp mọi tap trung gian và $D$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Hành trình tiến hóa của dự án qua bốn giai đoạn}
+
+Một điểm đặc sắc của dự án là quá trình tiến hóa kỹ thuật có chủ đích và có số liệu đối chiếu rõ ràng ở từng bước, không nhảy thẳng vào viết RTL mà không có mốc chuẩn. Hình~\ref{fig:project_roadmap} minh họa toàn bộ lộ trình từ thuật toán đến kiểm thử phần cứng thực tế.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.6cm and 0.65cm,
+  stage/.style={
+    rectangle, rounded corners=4pt, draw=navy, line width=1pt,
+    fill=softbg, text width=3.25cm, minimum height=2.55cm,
+    align=center, font=\sffamily\footnotesize, drop shadow={opacity=0.08}
+  },
+  stagehl/.style={
+    stage, draw=teal, line width=1.4pt, fill=softteal
+  },
+  stagebad/.style={
+    stage, draw=amber, line width=1.2pt, fill=softamber!40
+  },
+  arr/.style={-{Stealth[length=2.8mm, width=2mm]}, line width=1.3pt, color=navy},
+  badge/.style={fill=navy, text=white, rounded corners=2pt, font=\sffamily\tiny\bfseries, inner xsep=4pt, inner ysep=2pt}
+]
+  \node[stage] (s1) {
+    \textbf{\color{navy}Giai đoạn 1}\\[3pt]
+    \textbf{PyTorch QAT +}\\
+    \textbf{Golden Model}\\[4pt]
+    \scriptsize\texttt{golden\_model.ipynb}\\
+    \texttt{golden\_model\_hex.ipynb}\\
+    \texttt{golden\_model\_mem.py}\\[2pt]
+    \textbf{\color{teal}1,946 vector chuẩn}
+  };
+
+  \node[stagebad, right=of s1] (s2) {
+    \textbf{\color{amber!80!black}Giai đoạn 2}\\[3pt]
+    \textbf{Baseline đơn giản}\\
+    \textbf{HLS \& Chisel/Scala}\\[4pt]
+    \scriptsize\texttt{bambu\_test/cnn.c}\\
+    \texttt{test.scala} (1-MAC)\\
+    Self-check 1 layer\\[2pt]
+    \textbf{\color{crimson}$\sim$4M chu kỳ/ảnh}
+  };
+
+  \node[stagehl, right=of s2] (s3) {
+    \textbf{\color{teal}Giai đoạn 3}\\[3pt]
+    \textbf{Tái thiết kế RTL}\\
+    \textbf{\texttt{person\_cnn\_accelarator}}\\[4pt]
+    \scriptsize 18 module mô-đun hóa\\
+    8 PE Lane + Fuse hàng\\
+    Tách SPI RX/TX Single-CS\\[2pt]
+    \textbf{\color{teal}685,304 chu kỳ (6.54$\times$)}
+  };
+
+  \node[stage, right=of s3] (s4) {
+    \textbf{\color{navy}Giai đoạn 4}\\[3pt]
+    \textbf{Xác minh \&}\\
+    \textbf{Phần cứng thật}\\[4pt]
+    \scriptsize 18 VPlan, 1,946/1,946\\
+    Quartus EP4CE6 (16 M9K)\\
+    ESP32 + FT232H Webcam\\[2pt]
+    \textbf{\color{teal}1,000/1,000 + 13/13 HW}
+  };
+
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- (s4);
+
+  % Feedback arrows
+  \draw[-{Stealth[length=2.2mm]}, dashed, color=teal, line width=0.9pt]
+    (s1.south) -- ++(0,-0.65) -| node[pos=0.25, below, font=\sffamily\scriptsize, color=teal] {Bit-exact reference (\texttt{.mem}, \texttt{params.json}, \texttt{D}, tap từng layer)} (s3.south);
+  \draw[-{Stealth[length=2.2mm]}, dashed, color=amber!90!black, line width=0.9pt]
+    (s2.north) -- ++(0,0.5) -| node[pos=0.25, above, font=\sffamily\scriptsize, color=amber!80!black] {Bài học: cần song song 8 lane, tách module, chuẩn hóa giao tiếp SPI \& VPlan} (s3.north);
+\end{tikzpicture}
+\caption{Lộ trình tiến hóa kỹ thuật bốn giai đoạn của dự án \texttt{person\_cnn\_accelarator}.}
+\label{fig:project_roadmap}
+\end{figure}
+
+Cụ thể, từng giai đoạn đóng vai trò sau:
+
+\begin{itemize}
+  \item \textbf{Giai đoạn 1 --- Xây dựng chân lý tham chiếu (Golden Output):} Nhóm xuất phát từ mô hình PyTorch đã huấn luyện QAT và cắt tỉa lặp (\texttt{runs/iter\_p2w4a6\_in4/model.pt}), sau đó hiện thực hóa hai notebook trực quan hóa \texttt{golden\_model.ipynb} và \texttt{golden\_model\_hex.ipynb} cùng tập lệnh \texttt{golden\_model\_hex.py} để kiểm chứng toàn bộ số học nguyên thuần túy. Tiếp đến, \texttt{golden\_model\_mem.py} chuẩn hóa độ rộng thanh ghi phần cứng và xuất trọn bộ \texttt{weight\_mem/} + \texttt{golden\_output\_mem/} (1,942 ảnh + 4 vector góc).
+  \item \textbf{Giai đoạn 2 --- Thử nghiệm nhanh bằng công cụ tự động hóa (Bambu HLS \& Chisel/Scala):} Để đánh giá nhanh khả năng hiện thực hóa mạch, nhóm thử nghiệm cả luồng HLS từ C (\texttt{bambu\_test/cnn.c}) lẫn luồng sinh Verilog từ Scala/Chisel (\texttt{test.scala}) đi kèm cơ chế \textit{self-check}. Kết quả cho thấy tuy hai phương pháp chứng minh được tính đúng đắn về mặt số học, chúng chỉ dừng ở mức thực thi 1 phép toán mỗi lần và kiểm tra từng tầng đơn lẻ, thời gian suy luận bị kẹt quanh mốc \textbf{$\sim$4 triệu chu kỳ/ảnh}, mã Verilog sinh tự động rất khó tối ưu hay gỡ lỗi, và chưa có giao tiếp phần cứng thực tế.
+  \item \textbf{Giai đoạn 3 --- Bước ngoặt kiến trúc tại \texttt{person\_cnn\_accelarator}:} Nhóm tái thiết kế từ đầu bằng Verilog thuần mô-đun hóa (18 tệp trong \texttt{rtl/}), tách riêng \textbf{8 PE lane song song} (\texttt{pe\_array}/\texttt{pe\_lane}) giúp tăng tốc vượt mốc $6\times$ so với 1-lane, áp dụng \textit{row-based fusion} và \textit{two-phase memory aliasing} để ép bộ nhớ xuống 16/30 M9K, và tách biệt rõ khối thu/phát SPI (\texttt{spi\_collector\_oversample} / \texttt{spi\_result\_sender}) nhằm xây dựng testbench đơn vị và tích hợp tiến sát \textit{functional coverage}.
+  \item \textbf{Giai đoạn 4 --- Tổng hợp Quartus, ESP32 và Webcam qua FT232H:} Thiết kế được tổng hợp đầy đủ trên Quartus Prime 25.1std.0 cho EP4CE6E22C8, chạy kiểm thử độ tin cậy thực tế với vi điều khiển \textbf{ESP32-WROOM-32} (SPI3 2.5~MHz, 1,000 ảnh liên tiếp + bộ fault-injection 13 ca) và trình diễn nhận diện người thời gian thực từ \textbf{webcam máy tính thông qua FT232H (MPSSE SPI)}.
+\end{itemize}
+
+\section{Tóm tắt kết quả nổi bật và cấu trúc báo cáo}
+
+Bảng~\ref{tab:headline_results} tổng hợp các chỉ số cốt lõi đạt được ở phiên bản cuối cùng của \texttt{person\_cnn\_accelarator} so với mục tiêu đặt ra.
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp chỉ số đạt được của \texttt{person\_cnn\_accelarator} so với mục tiêu}
+\label{tab:headline_results}
+\small
+\begin{tabular}{@{}l l l c@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Mục tiêu} & \textbf{Kết quả đạt được} & \textbf{Đánh giá} \\
+\midrule
+Số chu kỳ suy luận / ảnh & $< 800,000$ & \textbf{685,304 cycles} (ổn định min=max) & \PASS \\
+Thời gian suy luận @ 50 MHz & --- & \textbf{13.706 ms} ($\approx 72.9$ FPS lõi) & \PASS \\
+Tốc độ tăng tốc vs 1-lane conv & $\ge 6\times$ & \textbf{6.54$\times$} (unpadded) / \textbf{6.75$\times$} (padded) & \PASS \\
+Block RAM M9K & $\le 17 / 30$ ($<60\%$) & \textbf{16 / 30 (53\%)}, 129,024 bits & \PASS \\
+Logic Elements (EP4CE6E22C8) & $\le 6,272$ & \textbf{4,082 / 6,272 (65\%)} (Dec 13) & \PASS \\
+Dedicated Registers & $\le 6,272$ & \textbf{1,498 / 6,272 (24\%)} (Dec 13) & \PASS \\
+Embedded Multiplier 9-bit & Tối thiểu & \textbf{4 / 30 (13\%)} (= 2 DSP $18\times 18$) & \PASS \\
+Tần số $F_{\max}$ (Slow 85$^\circ$C) & $\ge 50$ MHz (board) / 80 MHz & \textbf{62.06 MHz} @ 20 ns SDC; \textbf{83.86 MHz*} @ 12.5 ns & \PASS \\
+Công suất nhiệt (PowerPlay 50 MHz) & Thấp & \textbf{92.41 mW} (dynamic 30.06 mW) & \PASS \\
+Hồi quy bit-exact Verilator & 0 lỗi / 1,946 ảnh & \textbf{1,946 / 1,946 PASS} (kể cả SPI logs) & \PASS \\
+Unit/E2E SPI Testbenches & PASS 100\% & E2E 38/38 (C++), 50/50 (SV), RX 55, TX 113 & \PASS \\
+Kiểm thử board ESP32-WROOM-32 & 1,000 ảnh + inject & \textbf{1,000/1,000 PASS} (176 s) + \textbf{13/13 MinSuite} & \PASS \\
+Tích hợp Webcam qua FT232H & Hoạt động real-time & Selftest golden + live UI OpenCV/pyftdi & \PASS \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}{\footnotesize *Giá trị 83.86 MHz được ghi nhận lại trong \texttt{synth/person\_cnn\_top/synth\_report.md} từ lần chạy ràng buộc 80 MHz trước đó; hai bản lưu trữ đầy đủ nhất đạt 62.74 MHz (Dec 12) và 62.06 MHz (Dec 13) dưới ràng buộc 20 ns (50 MHz).}
+\end{table}
+
+Báo cáo được tổ chức liền mạch thành \textbf{6 phần chính (25 chương)}, \textbf{không sử dụng phụ lục mã nguồn}, giữ nguyên toàn bộ kết quả v1 và mở rộng thêm phiên bản v2 (chỉ thay instance trên \texttt{dataset\_full} với RTL bất biến):
+\begin{itemize}
+  \item \textbf{Phần I (Chương 1--3):} Cơ sở lý thuyết, QAT, cắt tỉa lặp, mô hình tham chiếu golden bit-exact từ \texttt{golden\_model.ipynb}/\texttt{golden\_model\_hex.ipynb}/\texttt{golden\_model\_mem.py} và phân bố toàn bộ 107 cặp tham số BatchNorm \& 58 trọng số FC.
+  \item \textbf{Phần II (Chương 4):} Phân tích chi tiết hai phương pháp thử nghiệm ban đầu (Bambu HLS và Chisel/Scala), cơ chế self-check, nút cổ chai $\sim$4M chu kỳ và bài học dẫn đến tái thiết kế.
+  \item \textbf{Phần III (Chương 5--8):} Kiến trúc \texttt{person\_cnn\_accelarator} mô-đun hóa, tách 8 PE lane, pipeline requant chia sẻ, fuse theo hàng, tái sử dụng bộ nhớ M9K hai pha, lập lịch \texttt{job\_sched}, \texttt{gap\_fc}, \texttt{rx\_buffer}, chứng minh không ghi đè trên cả 136 job và phân tích dấu vết tầng trên dữ liệu golden.
+  \item \textbf{Phần IV (Chương 9--15):} Hệ thống SPI single-CS tách mô-đun, phân tích đề xuất thiết kế \& hướng dẫn tích hợp master, catalog cổng I/O 19 module, phân tích vi kiến trúc chuyên sâu toàn bộ 18 module RTL (+ wrapper tổng hợp), hồ sơ giao thức/reset/định thời/ràng buộc vận hành và từ điển toàn bộ thanh ghi, hằng số \& hàm nội bộ.
+  \item \textbf{Phần V (Chương 16--20):} Chiến lược kiểm chứng phân cấp, hồi quy 1,946 ảnh, phân tích chuyên sâu toàn bộ 33 tệp testbench (C++ Verilator, SystemVerilog, SPI, ESP32 host sim), sổ tay gỡ lỗi từng testbench, danh mục hàm kiểm tra/khẳng định \& ma trận bao phủ RTL$\leftrightarrow$TB và tổng hợp 18 kế hoạch VPlan.
+  \item \textbf{Phần VI (Chương 21--25):} Tổng hợp Quartus trên EP4CE6E22C8 (tài nguyên, RAM, timing, công suất, cảnh báo, sơ đồ nguyên lý bo mạch), kiểm thử thực tế với ESP32-WROOM-32, tích hợp Webcam qua FT232H, phiên bản mở rộng domain \textbf{v2} (\texttt{dataset\_full}, 15/18 module RTL giữ nguyên 100\%), và kết luận tổng thể.
+\end{itemize}

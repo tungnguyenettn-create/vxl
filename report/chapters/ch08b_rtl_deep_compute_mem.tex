@@ -1,0 +1,207 @@
+\chapter{Phân tích Chuyên sâu Nhóm Module Tính toán và Bộ nhớ}
+\label{ch:rtl_deep_compute}
+
+Sau danh mục cổng giao tiếp ở Chương~\ref{ch:rtl_catalog}, chương này đi sâu vào \textbf{bản chất vi kiến trúc, ý nghĩa thiết kế từng tín hiệu, cơ chế vận hành theo từng chu kỳ, các trường hợp biên và đánh đổi tổng hợp FPGA} của 13 module thuộc hai nhóm \textbf{tính toán} (\texttt{pe\_lane}, \texttt{pe\_array}, \texttt{requant}, \texttt{pool\_unit}, \texttt{requant\_pool\_top}, \texttt{conv\_layer}, \texttt{gap\_fc}) và \textbf{bộ nhớ / cấu hình} (\texttt{layer\_cfg}, \texttt{mem\_bank6}, \texttt{mem\_t1}, \texttt{weight\_rom}, \texttt{bn\_rom}, \texttt{addr\_gen}). Mọi chi tiết đều bám sát mã nguồn thực tế trong \texttt{rtl/} và tài liệu đặc tả \texttt{doc/*.md}.
+
+\section{Nhóm Xử lý Tích chập Nguyên: \texttt{pe\_lane} và \texttt{pe\_array}}
+
+\subsection{Ý nghĩa vi kiến trúc của \texttt{pe\_lane.v}}
+\texttt{pe\_lane} là ``viên gạch'' tính toán nhỏ nhất nhưng được lặp lại và thực thi nhiều lần nhất trong toàn bộ chip: \textbf{4,626,432 lượt tích lũy mỗi ảnh} (578,304 chu kỳ $\times$ 8 lane song song). Thiết kế thuần tổ hợp của \texttt{pe\_lane} thay thế hoàn toàn bộ nhân nhị phân bằng bộ dịch trái có điều khiển (\textit{barrel shifter}) và bộ cộng/trừ bù 2 (Hình~\ref{fig:pe_lane_internal}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  blk/.style={draw=navy, fill=softbg, rounded corners=2pt, minimum height=0.9cm, align=center, font=\sffamily\scriptsize},
+  hl/.style={blk, draw=teal, fill=softteal},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, color=navy}
+]
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (code) at (0, 1.0) {\texttt{code[3:0]}};
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (xin) at (0, -0.3) {\texttt{x[5:0]}};
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (ain) at (0, -1.6) {\texttt{acc\_in[23:0]}};
+
+  \node[blk, minimum width=2.2cm] (dec) at (2.8, 1.0) {\texttt{sh = (e==0)?0:7-e}\\{\tiny \texttt{s = code[3]}}};
+  \node[hl, minimum width=2.3cm] (shf) at (6.0, -0.1) {\textbf{Barrel Shift}\\$\{6'b0, x\} \ll \text{sh}$\\{\tiny 12-bit ($\le 4032$)}};
+  \node[blk, minimum width=2.4cm] (neg) at (9.1, -0.1) {\textbf{Sign / Zero}\\$(e==0)\ ?\ 0 : (\pm\text{mag})$\\{\tiny 13-bit signed}};
+  \node[hl, minimum width=2.2cm] (add) at (12.2, -0.9) {\textbf{Adder 24b}\\sign-ext + wrap\\modulo $2^{24}$};
+
+  \draw[arr] (code) -- (dec);
+  \draw[arr] (dec.east) -- ++(0.35,0) |- ([yshift=6pt]shf.west);
+  \draw[arr] (dec.north) -- ++(0,0.45) -| (neg.north);
+  \draw[arr] (xin) -- ([yshift=-6pt]shf.west);
+  \draw[arr] (shf) -- (neg);
+  \draw[arr] (neg.east) -| ([xshift=-0.4cm]add.north) -- (add.north);
+  \draw[arr] (ain) -- (10.8, -1.6) |- ([yshift=-6pt]add.west);
+  \draw[arr] (add.east) -- ++(0.8,0) node[right, font=\sffamily\scriptsize\bfseries, color=teal] {\texttt{acc\_out[23:0]}};
+\end{tikzpicture}
+\caption{Vi kiến trúc nội bộ thuần tổ hợp của một \texttt{pe\_lane.v} (56--58 Logic Cells, 0 Register, 0 DSP9).}
+\label{fig:pe_lane_internal}
+\end{figure}
+
+Các điểm tinh tế cần hiểu rõ khi bảo trì \texttt{pe\_lane}:
+\begin{itemize}
+  \item \textbf{Mã \texttt{e == 3'd0} có ưu tiên tuyệt đối (kể cả \texttt{code = 4'b1000}):} Dấu âm \texttt{s=1} với \texttt{e=0} (\textit{negative zero}) vẫn bị ép trả về \texttt{13'sd0}, tránh tạo ra giá trị rác.
+  \item \textbf{Tại sao \texttt{mag} dài đúng 12-bit và \texttt{prod} dài đúng 13-bit?} Khi $x_{\max} = 63$ (6-bit) và $e = 1$ ($\text{sh} = 6$), ta có $63 \times 64 = 4,032 < 4,096 = 2^{12}$. Khi lấy đối âm thành $-4,032$, cần thêm 1 bit dấu $\Rightarrow$ 13-bit bù 2 ($[-4096, +4095]$) vừa khít không tràn.
+  \item \textbf{Mở rộng dấu 11 bit khi cộng:} \texttt{\{\{11\{prod[12]\}\}, prod\}} đưa \texttt{prod} từ 13-bit sang 24-bit có dấu trước khi cộng với \texttt{acc\_in}.
+  \item \textbf{Tại sao cố tình để quay vòng (wrap) ở 24-bit?} Trên toàn bộ 921 ảnh thực tế, tích lũy cực trị chỉ đạt $[-69,480, +64,901]$ (18-bit). Nhưng việc không gắn mạch bão hòa ở từng chu kỳ giúp tiết kiệm logic nhân 8 lần (trên cả 8 lane) đồng thời đảm bảo khớp tuyệt đối với \texttt{wrap\_signed(acc, 24)} trong \texttt{golden\_model\_mem.py} khi bơm vector ngẫu nhiên cực trị.
+  \item \textbf{Cân bằng tuyệt đối trên Quartus:} Báo cáo \texttt{person\_cnn.fit.rpt} cho thấy cả 8 lane tiêu tốn lần lượt \texttt{57, 58, 58, 56, 57, 57, 58, 57} Logic Cells --- gần như đồng nhất hoàn hảo!
+\end{itemize}
+
+\subsection{Ý nghĩa vi kiến trúc của \texttt{pe\_array.v}}
+\texttt{pe\_array} bao bọc 8 instance \texttt{pe\_lane} cùng 8 thanh ghi tích lũy 24-bit \texttt{acc[0:7]} (tổng đúng 192 Flip-Flop). Ý nghĩa lớn nhất của khối này là \textbf{tạo ranh giới đồng bộ rõ ràng cho song song hóa theo kênh đầu ra}:
+\begin{itemize}
+  \item Quy tắc ưu tiên điều khiển trong mỗi chu kỳ: \texttt{!rst\_n} (reset về 0) $>$ \texttt{clear} (xóa đồng bộ cả 8 lane cho pixel-group mới) $>$ \texttt{en} (cộng thêm 1 tap $3\times 3$ vào cả 8 lane). Khi cả \texttt{clear=0} và \texttt{en=0} (ví dụ trong pha \texttt{DRAIN}), cả 8 thanh ghi \textbf{đóng băng nguyên giá trị} để bộ requant chia sẻ đọc lần lượt từng lane \texttt{iss = 0..7}.
+  \item Xuất vector phẳng \texttt{acc\_flat[191:0]} theo thứ tự \texttt{lane 0 = [23:0]}, ..., \texttt{lane 7 = [191:168]} nhằm giữ tương thích Verilog-2001 (không dùng mảng 2D ở cổng module).
+  \item Vì sao \textbf{không} đưa \texttt{pe\_array} lên 16 lane ngay trên EP4CE6? Mỗi cụm 8 lane tốn 652 LC (192 FF + 458 LC cho lane/glue) và thêm 100\% băng thông ROM trọng số (32b $\to$ 64b, làm tăng số M9K từ 10 lên $\sim$16--20 và \textbf{vượt trần 60\% M9K}). Do đó 8 lane là điểm tối ưu Pareto cho EP4CE6E22C8.
+\end{itemize}
+
+\section{Nhóm Tái lượng tử hóa và Pooling: \texttt{requant}, \texttt{pool\_unit}, \texttt{requant\_pool\_top}}
+
+\subsection{Ý nghĩa toán học và tối ưu DSP trong \texttt{requant.v}}
+Mặc dù \texttt{conv\_layer.v} viết dạng pipeline 4 tầng nội bộ của phép requant, module độc lập \texttt{requant.v} vẫn cực kỳ giá trị vì đóng vai trò \textbf{đặc tả chuẩn (golden RTL reference)} cho phép kiểm thử đơn vị mức 2. Sơ đồ tách nhân 41-bit được minh họa ở Hình~\ref{fig:requant_split}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  blk/.style={draw=navy, fill=softbg, rounded corners=2pt, minimum height=0.85cm, align=center, font=\sffamily\tiny},
+  dsp/.style={blk, draw=teal, fill=softteal, font=\sffamily\tiny\bfseries},
+  arr/.style={-{Stealth[length=1.9mm]}, line width=0.75pt, color=navy}
+]
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (acc) at (0, 0) {\texttt{acc[23:0]}};
+  \node[blk, minimum width=1.9cm] (lo) at (2.2, 0.85) {\texttt{acc\_lo}\\13b ($\ge 0$)};
+  \node[blk, minimum width=1.9cm] (hi) at (2.2, -0.85) {\texttt{acc\_hi}\\12b (signed)};
+  \node[font=\sffamily\scriptsize\bfseries, color=amber!85!black] (m) at (2.2, 0) {\texttt{m[15:0]}};
+
+  \node[dsp, minimum width=2.0cm] (mlo) at (4.9, 0.85) {DSP18 \#1\\$13\times 16\to 29$b};
+  \node[dsp, minimum width=2.0cm] (mhi) at (4.9, -0.85) {DSP18 \#2\\$12\times 16\to 28$b};
+
+  \node[blk, minimum width=2.0cm] (addlo) at (7.5, 0.85) {\texttt{+ bq[29:0]}\\31b (\texttt{lo10b})};
+  \node[blk, minimum width=2.0cm] (shhi) at (7.5, -0.85) {\texttt{<<< 12}\\41b signed};
+  \node[dsp, minimum width=1.8cm] (tot) at (9.9, 0) {\texttt{total}\\41b signed};
+  \node[blk, minimum width=2.3cm] (shc) at (12.6, 0.7) {\texttt{ovf = |(total \& ~mask)}\\coarse $\gg 8\cdot sh_{[4:3]}$\\fine $\gg sh_{[2:0]}$};
+  \node[blk, fill=softamber!45, draw=amber!85!black, minimum width=2.3cm] (cl) at (12.6, -0.75) {Clamp\\neg $\to 0$, ovf $\to 63$\\else \texttt{q\_raw[5:0]}};
+
+  \draw[arr] (acc) |- (lo); \draw[arr] (acc) |- (hi);
+  \draw[arr] (lo) -- (mlo); \draw[arr] (hi) -- (mhi);
+  \draw[arr, amber!85!black] (m) -| (mlo.south);
+  \draw[arr, amber!85!black] (m) -| (mhi.north);
+  \draw[arr] (mlo) -- (addlo); \draw[arr] (mhi) -- (shhi);
+  \draw[arr] (addlo.east) -| (tot.north); \draw[arr] (shhi.east) -| (tot.south);
+  \draw[arr] (tot.east) |- (shc.west); \draw[arr] (shc.south) -- (cl.north);
+\end{tikzpicture}
+\caption{Cơ chế tách phép nhân $24\times 16$ thành 2 bộ nhân $18\times 18$ (4 DSP9) và dịch hai bậc (thô bước 8, mịn bước 0..7) trong \texttt{requant.v}.}
+\label{fig:requant_split}
+\end{figure}
+
+Hai chi tiết số học cực kỳ dễ sai nếu không hiểu rõ:
+\begin{enumerate}
+  \item \textbf{Dịch hai bậc (\textit{two-stage barrel shift}):} Thay vì dựng một bộ dịch 41-bit động cho $sh \in \{0..31\}$ rất tốn MUX, mã RTL tách $sh = 8\cdot sh_{[4:3]} + sh_{[2:0]}$. Với $sh \in \{19, 21, 22, 23\}$, \texttt{coarse} luôn dịch phải 16 bit (\texttt{sh[4:3]=2}), cắt lấy 13 bit thấp (\texttt{\& 41'h1FFF}), rồi dịch mịn tiếp $3, 5, 6, 7$ bit lấy 6 bit thấp!
+  \item \textbf{Thứ tự ưu tiên của \texttt{neg} và \texttt{ovf}:} Khi \texttt{total < 0} (bù 2, bit dấu \texttt{total[40] == 1}), tất cả các bit cao đều là \texttt{1} nên cờ \texttt{ovf} chắc chắn bằng \texttt{1} theo công thức \texttt{|(total \& \textasciitilde mask)}. Vì vậy \textbf{bắt buộc kiểm tra \texttt{neg ? 6'd0 : ovf ? 6'd63 : q\_raw}} --- đảo ngược hai điều kiện này sẽ biến mọi số âm thành 63!
+\end{enumerate}
+
+\subsection{Ví dụ tính tay kiểm chứng \texttt{requant.v} (Tầng L1)}
+Lấy trường hợp thực tế từ Chương~\ref{ch:golden}: tầng L1 có $SH = 21$. Giả sử $\text{acc} = +1098$ (đã kiểm tay tại Bảng~\ref{tab:manual_dot}), $M = +15000$, $B_q = +1048576$:
+\begin{itemize}
+  \item $\text{acc\_lo} = 1098$, $\text{acc\_hi} = 0$ $\Rightarrow$ $p_{\text{lo}} = 16,470,000$, $p_{\text{hi}} = 0$.
+  \item $\text{total} = 16,470,000 + 1,048,576 = 17,518,576$.
+  \item Kiểm tra dấu: \texttt{neg = 0}. Mặt nạ tràn: bit $\ge 21 + 6 = 27$ ($2^{27} = 134,217,728 > 17.5\text{M}$) $\Rightarrow$ \texttt{ovf = 0}.
+  \item Dịch thô: $sh_{[4:3]} = 2 \Rightarrow$ dịch phải 16 bit: $\lfloor 17,518,576 / 65,536 \rfloor = 267$.
+  \item Dịch mịn: $sh_{[2:0]} = 5 \Rightarrow$ dịch phải 5 bit: $\lfloor 267 / 32 \rfloor = \mathbf{8}$.
+  \item Kiểm tra lại phép toán đầy đủ: $\lfloor 17,518,576 / 2^{21} \rfloor = \lfloor 17,518,576 / 2,097,152 \rfloor = \mathbf{8}$ --- khớp hoàn toàn!
+\end{itemize}
+
+\subsection{Ý nghĩa của \texttt{pool\_unit.v} và \texttt{requant\_pool\_top.v}}
+\begin{itemize}
+  \item \textbf{\texttt{pool\_unit.v} (13 dòng):} Biểu diễn hàm $\max(a, b, c, d)$ cho 4 activation 6-bit theo cây so sánh 2 tầng cân bằng độ trễ ($\text{ab}=\max(a,b), \text{cd}=\max(c,d), y=\max(\text{ab},\text{cd})$), giúp rút ngắn đường tới hạn so với chuỗi so sánh nối tiếp 3 tầng. Trong \texttt{conv\_layer.v}, vì RAM chỉ trả về từng cặp cột/hàng khác nhau nên phép max này được ``trải'' theo thời gian nhờ mảng \texttt{hold[0:31]} và đọc prefetch \texttt{dst\_rd\_data}.
+  \item \textbf{\texttt{requant\_pool\_top.v} (17 dòng):} Là một \textit{verification wrapper} đúng nghĩa --- chỉ ghép nối \texttt{requant} và \texttt{pool\_unit} dưới một thực thể duy nhất để công cụ biên dịch Verilator/iverilog chạy đồng thời cả hai phép kiểm tra trong \texttt{tb\_requant\_pool}. Không xuất hiện trong netlist tổng hợp Quartus.
+\end{itemize}
+
+\section{Trái tim Tính toán: Phân tích sâu \texttt{conv\_layer.v} (400 dòng)}
+
+\texttt{conv\_layer.v} chiếm \textbf{77.0\% Logic Cells (3,142/4,082)}, \textbf{71.6\% Registers (1,072/1,498)}, \textbf{100\% DSP9 (4/4)} và \textbf{62.5\% M9K (10/16)} của toàn bộ chip. Hiểu sâu module này chính là hiểu toàn bộ hiệu năng của bộ tăng tốc.
+
+\subsection{Tại sao lại gọi là ``Row-Based Fused Engine''?}
+Khác với các engine xử lý toàn bộ 1 tầng rồi mới sang tầng kế tiếp, \texttt{conv\_layer.v} nhận đúng một cặp \texttt{(layer, row)} mỗi khi \texttt{start=1} và chỉ tính đúng một hàng đầu ra của tầng đó. Ý nghĩa sâu xa của đơn vị ``1 hàng'':
+\begin{itemize}
+  \item Giữ kích thước RAM trung gian ở mức tối thiểu (chỉ cần 4 hàng trong ring buffer thay vì cả ảnh).
+  \item Trong cùng 1 lượt chạy hàng, \texttt{conv\_layer} tự động quét cột \texttt{x = 0..cfg\_hw-1} và nhóm 8 kênh \texttt{g = 0..cfg\_groups-1}, thực hiện trọn gói: \textbf{Conv 3×3 $\to$ BatchNorm Requant $\to$ ReLU/Clamp $\to$ MaxPool $2\times 2$ (hoặc cộng dồn GAP ở L4)}.
+  \item Mỗi \texttt{layer} được mã hóa cố định đường nguồn/đích, dịch bit \texttt{sh} và địa chỉ cơ sở ROM trọng số ngay bên trong để giảm logic mux bên ngoài.
+\end{itemize}
+
+\subsection{Cơ chế Look-Ahead Read và Đồng bộ trễ 1 chu kỳ}
+Do \texttt{mem\_bank6}, \texttt{mem\_t1} và \texttt{weight\_rom} đều dùng \textbf{registered read} (địa chỉ đặt ở chu kỳ $t$, dữ liệu trả về ở chu kỳ $t+1$), nếu FSM đợi dữ liệu về rồi mới phát địa chỉ tiếp theo thì thông lượng sẽ bị tụt còn 0.5 tap/clk (tăng gấp đôi thời gian suy luận!). \texttt{conv\_layer.v} giải quyết bằng bộ phát trước (\textit{look-ahead issue}):
+\begin{itemize}
+  \item Trong trạng thái \texttt{CLR}: xóa \texttt{pe\_array}, đồng thời \textbf{phát ngay tap đầu tiên} (\texttt{a\_ci=0, a\_k=0}), chốt \texttt{valid\_d <= in\_bounds}, \texttt{nib\_d <= src\_nib}, \texttt{src\_bank\_d <= src\_bank}, đặt \texttt{issue\_cnt <= 1} và \texttt{tap\_v <= 1}.
+  \item Trong trạng thái \texttt{ACC}: trong khi \texttt{issue\_cnt < ntap}, liên tục tăng \texttt{(a\_ci, a\_k)} và phát tap kế tiếp mỗi chu kỳ. Dữ liệu \texttt{src\_word} và \texttt{wword} quay về sau 1 chu kỳ được chốt vào \texttt{pix\_p} và \texttt{codes\_p} đi cùng cờ hợp lệ trễ \texttt{tap\_v\_p}.
+  \item Khi \texttt{tap\_v\_p = 1} và \texttt{ac\_cnt == ntap - 1}, toàn bộ $9\cdot C_{\text{in}}$ tap đã được cộng trọn vẹn vào 8 thanh ghi tích lũy của \texttt{pe\_array}, FSM chuyển sang \texttt{DRAIN}.
+\end{itemize}
+
+\subsection{Bảng chuỗi chu kỳ chi tiết một \textit{Pixel-Group} (từ \texttt{doc/conv\_layer.md})}
+Bảng~\ref{tab:conv_cycle_trace} minh họa chính xác dòng thời gian từng chu kỳ cho 1 pixel-group bất kỳ (tổng cộng đúng $n_{\text{tap}} + 13$ chu kỳ), đối chiếu hoàn toàn với phân rã 684,800 chu kỳ ở Chương~\ref{ch:datapath}.
+
+\begin{table}[htbp]
+\centering
+\caption{Dòng thời gian từng chu kỳ xử lý 1 pixel-group bên trong \texttt{conv\_layer.v}}
+\label{tab:conv_cycle_trace}
+\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+\textbf{Chu kỳ} & \textbf{Trạng thái} & \textbf{Tín hiệu chính} & \textbf{Hành động trong đường dữ liệu} \\
+\midrule
+0 & \texttt{IDLE} (hoặc cuối flush) & \texttt{start=1} (nếu đầu hàng) & Nạp cấu hình hàng, xóa \texttt{S[]} nếu L4 hàng 0, nạp \texttt{wgt\_base}. \\
+1 & \texttt{CLR} & \texttt{clear=1}, \texttt{tap\_v<=1} & Xóa 8 lane trong \texttt{pe\_array}, phát tap 0 lên bus địa chỉ. \\
+2 & \texttt{ACC} (nạp pipe) & \texttt{tap\_v\_p=0}, \texttt{issue\_cnt=1..} & Chốt \texttt{pix\_p}/\texttt{codes\_p} của tap 0; phát tap 1. \\
+3..$n_{\text{tap}}+2$ & \texttt{ACC} & \texttt{tap\_v\_p=1}, \texttt{ac\_cnt=0..} & Tích lũy đồng thời 8 lane mỗi chu kỳ; ngừng phát khi \texttt{issue\_cnt==ntap}. \\
+$n_{\text{tap}}+3..10$ & \texttt{DRAIN} (issue) & \texttt{iss = 0..7}, \texttt{v1<=1} & Lần lượt nhân $13\times 16, 12\times 16$ và chốt \texttt{p1\_lo/hi, bq1} cho 8 lane. \\
+$n_{\text{tap}}+11..13$ & \texttt{DRAIN} (flush) & \texttt{flush = 1..3} & Đẩy hết pipeline S1 (clamp) $\to$ S2 (prefetch pool) $\to$ S3 (ghi RAM / \texttt{S[]}). \\
+$n_{\text{tap}}+14$ & \texttt{DONE} (nếu cuối hàng) & \texttt{done=1}, \texttt{busy=1} & Báo \texttt{job\_sched} hoàn tất hàng; chu kỳ sau quay về \texttt{IDLE}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Bốn lưu ý ràng buộc quan trọng khi sử dụng \texttt{conv\_layer.v}}
+\begin{enumerate}
+  \item \textbf{Mảng \texttt{hold[0:31]} không được reset:} Vì trong mỗi cặp hàng pooled, mọi cột chẵn \texttt{x[0]=0} luôn ghi đè \texttt{hold[c3]} trước khi cột lẻ \texttt{x[0]=1} đọc lại, việc bỏ reset tiết kiệm 192 FF mux reset mà vẫn an toàn tuyệt đối --- miễn là không bao giờ phát lẻ một cột!
+  \item \textbf{Thứ tự hàng tăng dần bắt buộc:} Cả cơ chế max pooling $2\times 2$ (hàng lẻ đọc kết quả hàng chẵn từ RAM) lẫn cộng dồn L4 (\texttt{S[c3]} chỉ xóa khi \texttt{layer==4 \&\& row==0}) đều yêu cầu \texttt{job\_sched} phát hàng theo thứ tự tăng dần.
+  \item \textbf{Mặt nạ kênh dư \texttt{c3\_valid}:} Ở nhóm cuối của L2 (7 kênh thực), L3 (7 kênh thực) và L4 (5 kênh thực), điều kiện \texttt{c3 < cfg\_cout} đảm bảo các lane đệm (lane 7 ở L2/L3; lane 5,6,7 ở L4) không ghi đè rác vào bộ nhớ hay mảng \texttt{S[]}.
+  \item \textbf{Tín hiệu cũ \texttt{valid\_p}:} Quartus báo 2 warning mã 10036 do biến \texttt{valid\_p} được gán nhưng không còn đọc (đã được thay thế bằng \texttt{tap\_v\_p} và \texttt{pix\_p = 0} khi \texttt{!valid\_d}). Không ảnh hưởng chức năng.
+\end{enumerate}
+
+\section{Khối Phân loại Cuối: \texttt{gap\_fc.v}}
+
+Khối \texttt{gap\_fc.v} giải quyết hai vấn đề kỹ thuật tưởng đơn giản nhưng rất dễ gây fail timing trên EP4CE6:
+\begin{itemize}
+  \item \textbf{Tại sao đọc \texttt{S[c]} theo kiểu tổ hợp?} Vì mảng \texttt{S[0:28]} nằm ngay trong flip-flop của \texttt{conv\_layer.v} (không phải M9K), cổng đọc \texttt{assign s\_rd\_data = S[s\_rd\_c]} không có độ trễ chu kỳ. Nhờ đó mỗi chu kỳ \texttt{gap\_fc} chỉ cần đọc 1 giá trị \texttt{S[c]} và tính ngay tích pow2 cho cả hai lớp 0 và 1.
+  \item \textbf{Tại sao phải chèn thanh ghi \texttt{p0\_r, p1\_r} (30 chu kỳ thay vì 29)?} Trong bản đầu, tổ hợp \texttt{fcw[c]} $\to$ dịch bit $\to$ đổi dấu $\to$ cộng 32-bit \texttt{a0/a1} nằm gọn trong 1 chu kỳ nên tạo đường tới hạn sát trần 50 MHz. Tách thành 2 tầng (tầng 1: đọc \texttt{fcw} + shift + negate $\to$ \texttt{p0\_r/p1\_r}; tầng 2: cộng dồn vào \texttt{a0/a1}) giúp \texttt{gap\_fc} đóng timing sạch (Slack vẫn $>4.1$~ns ở Slow 85$^\circ$C!).
+  \item \textbf{Cảnh báo ưu tiên tín hiệu \texttt{start}:} Nhánh \texttt{else if (start)} có ưu tiên cao hơn \texttt{else if (active)}, nên nếu giữ \texttt{start=1} nhiều hơn 1 chu kỳ sẽ đóng băng bộ đếm ở \texttt{c=0}. Ngoài ra \texttt{done} là tín hiệu \textbf{mức} (giữ 1 cho đến lần \texttt{start} kế tiếp).
+  \item \textbf{Kẹp địa chỉ \texttt{s\_c}:} Khi \texttt{c == 29} (chu kỳ xả cuối cùng), \texttt{s\_c} bị kẹp về \texttt{5'd28} để không bao giờ đọc tràn ngoài phạm vi mảng \texttt{S[0:28]}.
+\end{itemize}
+
+\section{Nhóm Cấu hình và Bộ nhớ: \texttt{layer\_cfg}, \texttt{mem\_bank6}, \texttt{mem\_t1}, \texttt{weight\_rom}, \texttt{bn\_rom}, \texttt{addr\_gen}}
+
+Bảng~\ref{tab:mem_group_deep} tóm tắt chuyên sâu vai trò, ràng buộc tổng hợp Quartus và lý do thiết kế cho cả 6 module thuộc nhóm cấu hình và bộ nhớ.
+
+\begin{longtable}{@{}l p{3.8cm} p{4.2cm} p{4.6cm}@{}}
+\caption{Phân tích thiết kế và ràng buộc tổng hợp của 6 module cấu hình \& bộ nhớ}\label{tab:mem_group_deep}\\
+\toprule
+\textbf{Module} & \textbf{Ý nghĩa thiết kế} & \textbf{Suy luận Quartus (EP4CE6)} & \textbf{Ràng buộc / Lưu ý kỹ thuật} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Module} & \textbf{Ý nghĩa thiết kế} & \textbf{Suy luận Quartus (EP4CE6)} & \textbf{Ràng buộc / Lưu ý kỹ thuật} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+\texttt{layer\_cfg} & Cô lập bảng siêu tham số của mạng \texttt{8p-16p-24-32p-32} ra khỏi FSM, giúp dễ thay đổi kích thước mạng mà không sửa \texttt{job\_sched} hay \texttt{conv\_layer}. & 7 Logic Cells, 0 Reg, 0 M9K (thuần tổ hợp). & Các giá trị \texttt{layer = 5..7} rơi vào nhánh \texttt{default} (L4); không có kiểm tra biên runtime. \\
+\texttt{mem\_bank6} & Mẫu chuẩn Simple Dual-Port RAM $1024\times 9$-bit hỗ trợ tái sử dụng 2 pha. Dùng chung 1 định nghĩa cho cả 3 bank \texttt{u\_b0, u\_b1, u\_b2}. & \texttt{u\_b0/b1}: 1 M9K mỗi khối (8,192 b). \texttt{u\_b2}: 1 M9K (6,144 b vì bit 8:6 không dùng bị cắt bỏ). & Độ trễ đọc đúng 1 chu kỳ. Chế độ đọc--ghi đồng thời cùng địa chỉ trả về dữ liệu cũ (\textit{Old data}). Không tự xóa khi reset. \\
+\texttt{mem\_t1} & Chuyên lưu trữ tensor cầu nối \texttt{T1 = out\_L1} ($16\times 16\times 16 = 4,096$ từ $\times$ 6-bit) giữ nguyên vẹn giữa Pha 1 và Pha 2. & 3 M9K (24,576 bits, ghép 3 khối M9K\_X27\_Y\{4,5,8\}). & Phải có \texttt{(* ramstyle = "M9K" *)}; nếu bỏ, 24 Kbit biến thành Flip-Flop sẽ làm tràn chip ngay lập tức! \\
+\texttt{weight\_rom} & Chứa toàn bộ 2,529 từ trọng số 32-bit (8 mã 4-bit/từ). Tách đôi \texttt{2048 + 512} thay vì 1 mảng \texttt{4096}. & \textbf{10 M9K} (8 \texttt{lo\_mem} + 2 \texttt{hi\_mem}, 81,920 b) + 1 FF \texttt{sel\_q}. Tiết kiệm trọn 6 M9K! & \texttt{hi\_mem} có 481 từ thật trên 512 ô (gây cảnh báo Quartus 10850 vô hại, tự điền 0). \texttt{sel\_q} phải đồng bộ với \texttt{lo\_q/hi\_q}. \\
+\texttt{bn\_rom} & Lưu 107 cặp $(M, B_q)$ gấp BatchNorm (107$\times$46 bit = 4,922 bit). Dễ kiểm tra và thay đổi checkpoint mà không đổi cấu trúc M9K. & 541 Logic Cells, 0 Reg, \textbf{0 M9K} (nhờ ép \texttt{ramstyle = "logic"}). & Nếu gỡ thuộc tính \texttt{ramstyle = "logic"}, Quartus sẽ tiêu tốn thêm 2--3 M9K khiến tổng vượt 17/30! \\
+\texttt{addr\_gen} & Thiết kế ban đầu tính địa chỉ tuyến tính $g\cdot H^2 + y\cdot W + x$ kèm cờ \texttt{in\_bounds}. & \textbf{0 LC (không instantiate trong top cuối)}. & Được giữ lại trong \texttt{rtl/} để tham chiếu. Hiện cần waiver hoặc dọn khỏi \texttt{person\_cnn.qsf}. \\
+\end{longtable}
+
+\begin{keyinsight}[Đánh đổi kinh điển: Tại sao tách \texttt{weight\_rom} làm đôi tiết kiệm 6 khối M9K?]
+Khối M9K trên Cyclone IV E có dung lượng vật lý 9,216 bit và chiều sâu tối đa ở chế độ 32-bit/36-bit là $256\times 36$ bit (= 1 M9K). Do đó:
+\begin{itemize}
+  \item Một mảng phẳng $2529\times 32$ bắt buộc trình biên dịch làm tròn chiều sâu lên lũy thừa 2 gần nhất là $4096\times 32 = 16 \times (256\times 32) = \mathbf{16\text{ M9K}}$ (lãng phí $1,567$ từ trống = 38.3\%!).
+  \item Khi tách tại ranh giới 2048 từ: \texttt{lo\_mem} ($2048\times 32 = 8\times 256\times 32$) dùng đúng \textbf{8 M9K} (hiệu suất 100\%!); \texttt{hi\_mem} ($481\to 512\times 32 = 2\times 256\times 32$) dùng đúng \textbf{2 M9K} (chỉ lãng phí 31 từ = 6\%!).
+  \item Chi phí duy nhất của tối ưu hóa này là \textbf{1 Flip-Flop (\texttt{sel\_q})} và \textbf{1 bộ MUX 2:1} 32-bit!
+\end{itemize}
+\end{keyinsight}

@@ -22,25 +22,25 @@ PY
 
 cat > synthesis_ready/person_cnn_top_synth.v <<'EOF'
 `timescale 1ns/1ps
-// Synthesis top: only the pins required by the stream interface.
+// Synthesis top: only the shared SPI pins and the status outputs.
 // Debug/test ports of person_cnn_top stay internal (tied off).
 module person_cnn_top_synth (
     input  wire        clk,
     input  wire        rst_n,
-    input  wire        input_first,
-    input  wire        input_last,
-    input  wire        pixel_valid,
-    input  wire [3:0]  pixel,
-    input  wire [5:0]  pos_x,
-    input  wire [5:0]  pos_y,
+    input  wire        spi_sck,
+    input  wire        spi_mosi,
+    input  wire        spi_cs,
+    output wire        spi_miso,
+    output wire        spi_busy,
+    output wire        spi_result_ready,
     output wire        busy,
     output wire        people
 );
     person_cnn_top u_cnn (
         .clk(clk), .rst_n(rst_n),
-        .input_first(input_first), .input_last(input_last),
-        .pixel_valid(pixel_valid), .pixel(pixel),
-        .pos_x(pos_x), .pos_y(pos_y),
+        .spi_sck(spi_sck), .spi_mosi(spi_mosi), .spi_cs(spi_cs),
+        .spi_miso(spi_miso), .spi_busy(spi_busy),
+        .spi_result_ready(spi_result_ready),
         .busy(busy), .people(people),
         .dbg_s_c(5'd0),
         .dbg_s_data(), .dbg_D(), .dbg_acc_fc0(), .dbg_acc_fc1(),
@@ -63,6 +63,23 @@ echo 'set_global_assignment -name FAMILY "Cyclone IV E"'
 echo 'set_global_assignment -name DEVICE EP4CE6E22C8'
 echo 'set_global_assignment -name TOP_LEVEL_ENTITY person_cnn_top_synth'
 echo 'set_global_assignment -name SDC_FILE person_cnn.sdc'
+echo ''
+echo '# Board pin assignment (EP4CE6E22C8 core board)'
+echo '# clk = CLK50M (X2), rst_n = SW11 reset key, SPI + status on J5 (VIOB).'
+echo '# VIOB (J5 pins 1/3) must be tied to 3.3 V; bank 3/4 has no onboard rail.'
+echo 'set_location_assignment PIN_24 -to clk'
+echo 'set_location_assignment PIN_51 -to rst_n'
+echo 'set_location_assignment PIN_38 -to spi_sck'
+echo 'set_location_assignment PIN_39 -to spi_mosi'
+echo 'set_location_assignment PIN_42 -to spi_cs'
+echo 'set_location_assignment PIN_43 -to spi_miso'
+echo 'set_location_assignment PIN_44 -to busy'
+echo 'set_location_assignment PIN_46 -to people'
+echo 'set_location_assignment PIN_49 -to spi_busy'
+echo 'set_location_assignment PIN_50 -to spi_result_ready'
+for p in clk rst_n spi_sck spi_mosi spi_cs spi_miso busy people spi_busy spi_result_ready; do
+    echo "set_instance_assignment -name IO_STANDARD \"3.3-V LVTTL\" -to $p"
+done
 for v in synthesis_ready/*.v; do
     echo "set_global_assignment -name VERILOG_FILE $(basename "$v")"
 done
@@ -71,11 +88,11 @@ done
 cat > synthesis_ready/README_SYNTHESIS.md <<'EOF'
 # PersonCnn — synthesis-ready bundle
 
-Top: `person_cnn_top_synth` (only the stream pins) · clock 12.5 ns (80 MHz) ·
+Top: `person_cnn_top_synth` (shared SPI pins + status) · clock 12.5 ns (80 MHz) ·
 `rst_n` async low.
 
-Pins (23): clk, rst_n, input_first, input_last, pixel_valid, pixel[3:0],
-pos_x[5:0], pos_y[5:0], busy, people. `person_cnn_top` keeps the debug/test
+Pins (10): clk, rst_n, spi_sck, spi_mosi, spi_cs, spi_miso, spi_busy,
+spi_result_ready, busy, people. `person_cnn_top` keeps the debug/test
 ports and is instantiated inside; they are tied off in the synthesis top.
 
 All RTL `*.v` and initialization `*.mem` are flat here; `$readmemh` paths use

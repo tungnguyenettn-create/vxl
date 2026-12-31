@@ -1,23 +1,23 @@
 `timescale 1ns/1ps
-// Synthesis top: only the pins required by the stream interface.
+// Synthesis top: only the shared SPI pins and the status outputs.
 // Debug/test ports of person_cnn_top stay internal (tied off).
 module person_cnn_top_synth (
     input  wire        clk,
     input  wire        rst_n,
-    input  wire        input_first,
-    input  wire        input_last,
-    input  wire        pixel_valid,
-    input  wire [3:0]  pixel,
-    input  wire [5:0]  pos_x,
-    input  wire [5:0]  pos_y,
+    input  wire        spi_sck,
+    input  wire        spi_mosi,
+    input  wire        spi_cs,
+    output wire        spi_miso,
+    output wire        spi_busy,
+    output wire        spi_result_ready,
     output wire        busy,
     output wire        people
 );
     person_cnn_top u_cnn (
         .clk(clk), .rst_n(rst_n),
-        .input_first(input_first), .input_last(input_last),
-        .pixel_valid(pixel_valid), .pixel(pixel),
-        .pos_x(pos_x), .pos_y(pos_y),
+        .spi_sck(spi_sck), .spi_mosi(spi_mosi), .spi_cs(spi_cs),
+        .spi_miso(spi_miso), .spi_busy(spi_busy),
+        .spi_result_ready(spi_result_ready),
         .busy(busy), .people(people),
         .dbg_s_c(5'd0),
         .dbg_s_data(), .dbg_D(), .dbg_acc_fc0(), .dbg_acc_fc1(),

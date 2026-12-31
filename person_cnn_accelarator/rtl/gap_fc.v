@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 // GAP (sum only) + two-class FC + threshold.
 // Products are registered before the 32-bit accumulation so the FC path is
-// split into two 80 MHz stages.  29 products, 30 cycles.
+// split into two 50 MHz stages.  29 products, 30 cycles.
 module gap_fc (
     input  wire        clk,
     input  wire        rst_n,
@@ -44,7 +44,7 @@ module gap_fc (
     wire signed [31:0] p0 = prod(s_data, fcw[c[4:0]]);
     wire signed [31:0] p1 = prod(s_data, fcw[29 + c[4:0]]);
 
-    always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk) begin
         if (!rst_n) begin
             active <= 1'b0; finished <= 1'b0;
             c <= 6'd0; a0 <= 32'sd0; a1 <= 32'sd0;

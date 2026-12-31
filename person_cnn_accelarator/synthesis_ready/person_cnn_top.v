@@ -8,12 +8,13 @@ module person_cnn_top (
     input  wire        clk,
     input  wire        rst_n,
 
-    input  wire        input_first,
-    input  wire        input_last,
-    input  wire        pixel_valid,
-    input  wire [3:0]  pixel,
-    input  wire [5:0]  pos_x,
-    input  wire [5:0]  pos_y,
+    // Single shared SPI slave port: image packets in, result packet out.
+    input  wire        spi_sck,
+    input  wire        spi_mosi,
+    input  wire        spi_cs,
+    output wire        spi_miso,
+    output reg         spi_busy,
+    output wire        spi_result_ready,
 
     output wire        busy,
     output reg         people,
@@ -39,9 +40,22 @@ module person_cnn_top (
     output wire [5:0]  dbg_q_x,
     output wire [5:0]  dbg_q_data
 );
-    localparam [1:0] T_IDLE = 2'd0, T_RX = 2'd1, T_RUN = 2'd2, T_DEC = 2'd3;
+    localparam [2:0] T_IDLE = 3'd0, T_RX = 3'd1, T_RUN = 3'd2,
+                     T_DEC  = 3'd3, T_RES = 3'd4, T_GAP = 3'd5;
 
-    reg [1:0] tstate;
+    reg [2:0] tstate;
+    reg [6:0] gap_cnt;
+
+    wire img_phase  = (tstate == T_IDLE) || (tstate == T_RX);
+    wire rx_cs      = img_phase ? spi_cs : 1'b1;
+    wire tx_cs      = (tstate == T_RES) ? spi_cs : 1'b1;
+    wire spi_accept = img_phase;
+
+    // ---------------------------------------------------------------- SPI status
+    always @(posedge clk) begin
+        if (!rst_n) spi_busy <= 1'b0;
+        else        spi_busy <= busy;
+    end
 
     // ---------------------------------------------------------------- scheduling
     wire        job_valid, fc_start, all_done;
@@ -61,15 +75,58 @@ module person_cnn_top (
     wire [8:0]  rx_wdata, rx_rdword;
     wire        frame_ready;
 
+    wire        spi_hdr_ok, spi_input_first, spi_input_last, spi_pixel_valid;
+    wire [3:0]  spi_pixel;
+    wire [5:0]  spi_pos_x, spi_pos_y;
+    wire        spi_err_pulse;
+    wire [1:0]  spi_err_code;
+    wire [7:0]  spi_err_count;
+
+    wire        spi_frame_start = spi_hdr_ok && spi_accept;
+    wire        rx_restart     = spi_hdr_ok;
+    wire        rx_input_first = spi_input_first | rx_restart;
+    wire        rx_input_last  = spi_input_last;
+
     rx_buffer u_rx (
-        .clk(clk), .rst_n(rst_n), .accept(tstate == T_IDLE || tstate == T_RX),
-        .input_first(input_first), .input_last(input_last),
-        .pixel_valid(pixel_valid), .pixel(pixel), .pos_x(pos_x), .pos_y(pos_y),
+        .clk(clk), .rst_n(rst_n), .accept(spi_accept),
+        .input_first(rx_input_first), .input_last(rx_input_last),
+        .pixel_valid(spi_pixel_valid), .pixel(spi_pixel),
+        .pos_x(spi_pos_x), .pos_y(spi_pos_y),
         .frame_ready(frame_ready),
         .rd_word(rx_rdword), .rd_addr(rx_raddr), .rd_bank(rx_rbank),
         .we0(rx_we0), .we1(rx_we1), .wr_addr(rx_waddr), .wr_data(rx_wdata)
     );
 
+    spi_collector_oversample #(.RS_LV(0)) u_spi_rx (
+        .clk(clk), .rst_n(rst_n),
+        .sck(spi_sck), .mosi(spi_mosi), .cs(rx_cs),
+        .accept(spi_accept),
+        .hdr_ok(spi_hdr_ok),
+        .input_first(spi_input_first), .input_last(spi_input_last),
+        .pixel_valid(spi_pixel_valid), .pixel(spi_pixel),
+        .pos_x(spi_pos_x), .pos_y(spi_pos_y),
+        .err_pulse(spi_err_pulse), .err_code(spi_err_code),
+        .err_count(spi_err_count)
+    );
+
+    // Sticky per-frame error: any collector error while a frame is being
+    // received invalidates the readback result until the next frame start.
+    reg frame_err_ff;
+    always @(posedge clk) begin
+        if (!rst_n)                       frame_err_ff <= 1'b0;
+        else if (spi_frame_start)         frame_err_ff <= 1'b0;
+        else if (spi_err_pulse &&
+                 img_phase)
+                                          frame_err_ff <= 1'b1;
+    end
+
+    // One-cycle result_valid, asserted one cycle after T_DEC so `people` and
+    // `fc_D` are the freshly registered values.
+    reg result_valid_ff;
+    always @(posedge clk) begin
+        if (!rst_n) result_valid_ff <= 1'b0;
+        else        result_valid_ff <= (tstate == T_DEC);
+    end
     // ---------------------------------------------------------------- conv engine
     wire [11:0] src_addr;
     wire [1:0]  src_bank;
@@ -91,6 +148,20 @@ module person_cnn_top (
     wire        fc_running, fc_done;
     wire signed [31:0] fc_D, fc_a0, fc_a1;
     wire        fc_people;
+
+    // SPI result readback on the shared chip select: result = fc_D,
+    // person = registered people.
+    wire spi_read_done;
+    spi_result_sender #(.RS_LV(0)) u_spi_tx (
+        .clk(clk), .rst_n(rst_n),
+        .sck(spi_sck), .cs(tx_cs),
+        .frame_start(spi_frame_start),
+        .result_valid(result_valid_ff),
+        .result(fc_D), .person(people),
+        .frame_err(frame_err_ff),
+        .miso(spi_miso), .result_ready(spi_result_ready),
+        .read_done(spi_read_done)
+    );
 
     assign conv_s_c = fc_running ? fc_s_c : dbg_s_c;
 
@@ -125,7 +196,7 @@ module person_cnn_top (
 
     wire rx_phase = (tstate == T_IDLE) || (tstate == T_RX);
     reg  rx_bank_d;
-    always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk) begin
         if (!rst_n) rx_bank_d <= 1'b0;
         else if (rx_phase) rx_bank_d <= rx_rbank;
     end
@@ -181,22 +252,41 @@ module person_cnn_top (
     assign dbg_acc_fc1 = fc_a1;
 
     // ---------------------------------------------------------------- top FSM
-    always @(posedge clk or negedge rst_n) begin
+    // T_IDLE  wait for start header
+    // T_RX    image packets; a repeated header restarts the frame
+    // T_RUN   convolution/FC compute
+    // T_DEC   latch result
+    // T_RES   one 48-bit readback on the shared chip select
+    // T_GAP   100 clk after the readback completes; all input refused
+    always @(posedge clk) begin
         if (!rst_n) begin
-            tstate <= T_IDLE;
-            people <= 1'b0;
+            tstate  <= T_IDLE;
+            people  <= 1'b0;
+            gap_cnt <= 7'd0;
         end else begin
             case (tstate)
-                T_IDLE: if (input_first) tstate <= T_RX;
-                T_RX:   if (frame_ready) tstate <= T_RUN;
+                T_IDLE: if (spi_hdr_ok) tstate <= T_RX;
+                T_RX:   if (spi_hdr_ok) tstate <= T_RX;
+                        else if (frame_ready) tstate <= T_RUN;
                 T_RUN:  if (all_done) tstate <= T_DEC;
                 T_DEC: begin
                     people <= fc_people;
-                    tstate <= T_IDLE;
+                    tstate <= T_RES;
                 end
+                T_RES: if (spi_read_done) begin
+                    gap_cnt <= 7'd0;
+                    tstate  <= T_GAP;
+                end
+                T_GAP: begin
+                    if (gap_cnt == 7'd99) tstate <= T_IDLE;
+                    else                  gap_cnt <= gap_cnt + 7'd1;
+                end
+                default: tstate <= T_IDLE;
             endcase
         end
     end
 
-    assign busy = (tstate != T_IDLE);
+    // Busy tracks computation only: its falling edge is the result-ready
+    // interrupt for the SPI master.
+    assign busy = (tstate == T_RUN) || (tstate == T_DEC);
 endmodule

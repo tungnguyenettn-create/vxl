@@ -1,0 +1,1 @@
+Info (10281): Verilog HDL Declaration information at conv_layer.v(39): object "done" differs only in case from object "DONE" in the same scope File: /media/void-dreamers/984e19db-b468-405a-a6a2-95abb78dad4e1/sw/commit_folder/v2/person_cnn_accelarator_v2/synthesis_ready/conv_layer.v Line: 39

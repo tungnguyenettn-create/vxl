@@ -1,0 +1,225 @@
+\chapter[Sổ tay chi tiết từng testbench]{Sổ tay Chi tiết Từng Testbench: Đầu vào, Tham chiếu, Kiểm tra và Gỡ lỗi}
+\label{ch:tb_handbook}
+
+Chương~\ref{ch:tb_deep_dive} đã phân tích kiến trúc tổng thể và bảng các ca kiểm thử của hệ sinh thái testbench. Chương này đóng vai trò \textbf{sổ tay vận hành chi tiết} cho từng tệp testbench thực tế trong kho mã nguồn \texttt{person\_cnn\_accelarator/tb/} --- liệt kê rõ DUT mục tiêu, các tệp dữ liệu golden nạp vào, cơ chế khởi động, lệnh chạy nhanh (Verilator và Icarus Verilog), điều kiện báo lỗi/thoát và hướng dẫn mở waveform khi gỡ lỗi.
+
+\section{tb/tb\_pe\_lane.cpp \& tb/sv/tb\_pe\_lane.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & pe\_lane (Mức 1) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Không đọc tệp ngoài; tự sinh 100,000 bộ ba ngẫu nhiên (\texttt{code, x, acc\_in}). \\
+\textbf{Cơ chế kiểm tra} & So khớp trực tiếp \texttt{acc\_out} (24-bit có dấu) với mô hình bit-accurate \texttt{ref\_lane()} mô phỏng đủ \texttt{e==0}, dịch \texttt{7-e}, đảo dấu và quay vòng modulo $2^{24}$. \\
+\textbf{Tiêu chí PASS / Lỗi} & In tối đa 10 dòng lỗi đầu tiên dạng \texttt{PE MISMATCH code=... x=... acc=... exp=... got=...}; kết thúc \texttt{tb\_pe\_lane: 100000 vectors, 0 fails}. \\
+\textbf{Thời gian \& Vận hành} & Verilator: 0.03 s (C++/SV); iverilog: 1.4 s. Lệnh sóng: \texttt{make -C tb/sv vlwave-tb\_pe\_lane}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_requant\_pool.cpp \& tb/sv/tb\_requant\_pool.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & requant\_pool\_top (Mức 2) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Đọc \texttt{golden\_output\_mem/img0000\_acc\_L0..4.mem}, \texttt{img0000\_out\_L0..4.mem}, \texttt{weight\_mem/bn\_M\_L0..4.mem} và \texttt{bn\_B\_L0..4.mem}. \\
+\textbf{Cơ chế kiểm tra} & Kiểm tra hai tầng: (1) từng phần tử qua \texttt{requant} đối chiếu hàm tham chiếu 41-bit có dấu (kể cả dấu âm, tràn dương $\ge SH+6$, dịch thô/mịn); (2) gom cửa sổ $2\times 2$ cho các tầng có pool (L0, L1, L3) qua \texttt{pool\_unit} và đối chiếu \texttt{out\_L*}. \\
+\textbf{Tiêu chí PASS / Lỗi} & Báo \texttt{REQUANT MISMATCH L... idx=...} hoặc \texttt{POOL/OUT MISMATCH L... idx=...} (giới hạn 10 lỗi đầu). \\
+\textbf{Thời gian \& Vận hành} & Verilator: 0.05 s; iverilog: 1.1 s. Lệnh: \texttt{./scripts/run\_sim.sh run requant}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_rx\_proto.cpp \& tb/sv/tb\_rx\_proto.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & rx\_buffer (Mức 0) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Tự tạo mảng 4,096 pixel giả lập và mô hình bộ nhớ 2 bank (\texttt{u\_b0/u\_b1}) có trễ đọc 1 chu kỳ (\texttt{model\_step()}). \\
+\textbf{Cơ chế kiểm tra} & Chạy tuần tự 7 kịch bản \texttt{RX1..RX7}: raster liên tục, raster có khoảng trống \texttt{pixel\_valid=0}, hoán vị ngẫu nhiên toàn bộ 4,096 vị trí, \texttt{input\_first} restart giữa chừng, \texttt{input\_last} không kèm \texttt{pixel\_valid}, 2 khung nối tiếp (back-to-back), và reset giữa chừng. \\
+\textbf{Tiêu chí PASS / Lỗi} & Sau mỗi kịch bản, \texttt{check\_mem()} giải nén từng nibble từ 2,048 từ nhớ và đối chiếu từng vị trí trong 4,096 pixel. \\
+\textbf{Thời gian \& Vận hành} & Verilator: 0.05 s; iverilog: 1.1 s. Lệnh sóng: \texttt{make -C tb/sv run-tb\_rx\_proto ARGS="+WAVE=1"}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_proto\_top.cpp \& tb/sv/tb\_proto\_top.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Mức 0b) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Nạp 2 ảnh golden khác nhau từ \texttt{golden\_output\_mem/} qua giao thức SPI single-CS (header \texttt{0xA5} + 4,096 gói 32-bit CRC-4). \\
+\textbf{Cơ chế kiểm tra} & Khung A chạy bình thường rồi đọc xả 48-bit. Khung B đợi \texttt{busy=1} thì bơm một loạt gói SPI giả vào đường MOSI để xác nhận lớp bảo vệ \texttt{rx\_cs=1} trong \texttt{T\_RUN} chặn sạch nhiễu, kiểm tra \texttt{busy} hạ đúng lúc và \texttt{people} khớp. \\
+\textbf{Tiêu chí PASS / Lỗi} & Kiểm tra \texttt{busy==0} sau reset, sau Frame A, sau Frame B; đối chiếu $D$ của cả hai khung và \texttt{people}. \\
+\textbf{Thời gian \& Vận hành} & Verilator: 6.5 s; iverilog: 270 s. Lệnh: \texttt{./scripts/run\_sim.sh run proto}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_layer.cpp \& tb/sv/tb\_layer.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Mức 3) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Tham số \texttt{+IMG=<name>} (mặc định \texttt{img0000}) và \texttt{+LAYER=0..4}; nạp \texttt{acc\_L*.mem}, \texttt{out\_L*.mem} và \texttt{fc.mem}. \\
+\textbf{Cơ chế kiểm tra} & Dùng \texttt{tb\_runner} đặt mặt nạ \texttt{layer\_mask = 1 << L} (hoặc \texttt{0x1F} nếu chạy mọi tầng). Mỗi chu kỳ kiểm tra \texttt{dbg\_acc\_v} (8 lane) và \texttt{dbg\_q\_v} đối chiếu golden, đánh dấu bitmap \texttt{seen}. \\
+\textbf{Tiêu chí PASS / Lỗi} & Kết thúc in \texttt{tb\_layer <img/> mask=0x...: cycles=... fails=0 coverage\_ok=1}. Nếu thiếu hoặc lặp bất kỳ phần tử nào thì \texttt{coverage\_ok=0}. \\
+\textbf{Thời gian \& Vận hành} & Verilator: 2.4 s/ảnh; iverilog: 107--120 s/ảnh. Rất lý tưởng để xuất VCD cục bộ cho 1 tầng. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_phase1.cpp \& tb/sv/tb\_phase1.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Mức 3b --- Pha 1) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Tương tự \texttt{tb\_layer} nhưng cố định \texttt{layer\_mask = 0x03} (chỉ kiểm tra L0 và L1). \\
+\textbf{Cơ chế kiểm tra} & Tập trung phát hiện lỗi ranh giới giữa L0 và L1 trên ring buffer 4 hàng \texttt{u\_b2} và ghi kết quả pooled vào \texttt{mem\_t1} (\texttt{u\_t1}). \\
+\textbf{Tiêu chí PASS / Lỗi} & Yêu cầu \texttt{fails=0} và \texttt{coverage\_ok=1} trên toàn bộ tap L0/L1. \\
+\textbf{Thời gian \& Vận hành} & Verilator: $\sim$2.4 s/ảnh. Lệnh: \texttt{./scripts/run\_sim.sh run phase1 +IMG=img0000}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_phase2.cpp \& tb/sv/tb\_phase2.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Mức 3b --- Pha 2) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Cố định \texttt{layer\_mask = 0x1C} (chỉ kiểm tra L2, L3 và L4). \\
+\textbf{Cơ chế kiểm tra} & Tập trung xác thực việc tái sử dụng \texttt{u\_b0/u\_b1} làm ring L2, \texttt{u\_b2} làm ring L3, thứ tự xen kẽ \texttt{K\_L4M/K\_L4L} và mảng cộng dồn \texttt{S[0:28]}. \\
+\textbf{Tiêu chí PASS / Lỗi} & Yêu cầu \texttt{fails=0} và \texttt{coverage\_ok=1} trên toàn bộ tap L2/L3/L4. \\
+\textbf{Thời gian \& Vận hành} & Verilator: $\sim$2.4 s/ảnh. Lệnh: \texttt{./scripts/run\_sim.sh run phase2 +IMG=img0000}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_top.cpp \& tb/sv/tb\_top.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Mức 4) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Tham số \texttt{+IMG=<name>}; bật toàn bộ mặt nạ 5 tầng (\texttt{0x1F}) kèm \texttt{fc.mem}. \\
+\textbf{Cơ chế kiểm tra} & Kiểm tra trọn gói đầu cuối qua giao thức SPI: mọi tap \texttt{acc/out} của 5 tầng, \texttt{S[0..28]}, \texttt{acc\_fc0/1}, \texttt{D}, \texttt{people}, bitmap \texttt{seen} đủ 100\%, VÀ ràng buộc hiệu năng \texttt{cycles < 800,000}. \\
+\textbf{Tiêu chí PASS / Lỗi} & In \texttt{<img/>: D=... people=... cycles=685304 fails=0 coverage\_ok=1}. Lỗi nếu \texttt{cycles >= 800000}. \\
+\textbf{Thời gian \& Vận hành} & Verilator: 2.4 s/ảnh; lưu ý VCD full top rất lớn, nên ưu tiên \texttt{corner0} hoặc \texttt{img0000}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/tb\_regress.cpp \& tb/sv/tb\_regress.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Mức 5) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Đọc \texttt{tb/image\_list.txt} (1,946 mục: 918 dataset + 1,024 random + 4 corner). Hỗ trợ \texttt{+START=} và \texttt{+N=} để chia nhiều luồng song song. \\
+\textbf{Cơ chế kiểm tra} & Lượt đầu chạy nhanh không bật kiểm tra tap từng tầng (chỉ so \texttt{D, people, cycles}). Bất kỳ ảnh nào fail lập tức được \textbf{chạy lại kèm full taps} để định vị chính xác (\texttt{layer, stage, c, y, x}). \\
+\textbf{Tiêu chí PASS / Lỗi} & In tổng kết \texttt{tb\_regress: 1946 images, 0 fails, cycles min=685304 max=685304 avg=685304}. \\
+\textbf{Thời gian \& Vận hành} & Verilator: $\sim$60 phút (chạy 4 mảnh song song còn $\sim$15--20 phút). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/person\_cnn\_all/tb\_all\_golden.cpp \& tb/sv/tb\_all\_golden.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Full Golden + SPI) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Toàn bộ 1,946 ảnh trong \texttt{tb/image\_list.txt}, hỗ trợ chia khoảng \texttt{+FIRST=..+LAST=} và cờ \texttt{+SPI\_ALL=1}. \\
+\textbf{Cơ chế kiểm tra} & So khớp \texttt{D, people, acc\_fc0, acc\_fc1}; thực hiện thêm lượt đọc kết quả SPI 48-bit đầy đủ kèm kiểm tra CRC-8 (init \texttt{0xFF}) trên toàn bộ ảnh góc và mỗi ảnh thứ 128 (hoặc 100\% khi bật \texttt{+SPI\_ALL=1}). Ghi nhận 4 nhóm functional coverage bins. \\
+\textbf{Tiêu chí PASS / Lỗi} & In bảng \texttt{===== FUNCTIONAL COVERAGE =====} và \texttt{[FINISH] PASS images=... checks=...}. \\
+\textbf{Thời gian \& Vận hành} & Thực chạy 4 chunk logs \texttt{c0..c3.log} cho kết quả 1,946/1,946 PASS kể cả 1,946/1,946 SPI PASS. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/spi\_collector\_oversample/tb\_spi\_collector\_oversample.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & spi\_collector\_oversample \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Không đọc tệp ngoài; tự sinh gói 32-bit, header \texttt{0xA5}, gói lỗi CRC-4/header/sync, gói cụt và thừa xung SCK. \\
+\textbf{Cơ chế kiểm tra} & 14 nhóm test (đánh số 1--15, bỏ qua 9) kiểm tra toàn bộ FSM 3 trạng thái, \texttt{accept=0}, \texttt{hdr\_seen\_ff}, bộ đếm chẩn đoán \texttt{pkt\_cnt\_ff} và bộ đếm lỗi bão hòa \texttt{err\_count}. \\
+\textbf{Tiêu chí PASS / Lỗi} & Mỗi check tăng biến \texttt{checks}; watchdog chống treo; kết thúc \texttt{[FINISH] PASS checks=55}. \\
+\textbf{Thời gian \& Vận hành} & Chạy bằng Verilator \texttt{--binary --timing} hoặc iverilog; hỗ trợ target \texttt{make wave}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/spi\_result\_sender/tb\_spi\_result\_sender.\{cpp,sv\}}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & spi\_result\_sender \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Không đọc tệp ngoài; bơm các bộ \texttt{(result, person, frame\_err)} chuẩn, giá trị 0, toàn 1, walking bits. \\
+\textbf{Cơ chế kiểm tra} & 14 nhóm test gồm kiểm tra one-shot readback, CRC-8 init \texttt{0xFF} (xác nhận $D=0\Rightarrow$ \texttt{0x39}), \texttt{frame\_start} hủy gói, abort tại bit 10 giữ gói retry, đọc khi chưa sẵn sàng, và bơm \texttt{result\_valid} giữa lúc đang dịch (\texttt{spi\_read\_inject}). \\
+\textbf{Tiêu chí PASS / Lỗi} & Kết thúc \texttt{[FINISH] PASS checks=113} trên cả hai bản C++ và SystemVerilog độc lập. \\
+\textbf{Thời gian \& Vận hành} & Đảm bảo nhất quán 100\% giữa mô hình 2 trạng thái (Verilator) và 4 trạng thái (iverilog). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/spi\_e2e/tb\_spi\_e2e.cpp \& tb/sv/tb\_spi\_e2e.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (Chỉ chân SPI) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Dùng golden \texttt{corner0} ($D=-48,992$, \texttt{person=0}). \\
+\textbf{Cơ chế kiểm tra} & Thực thi 8 kịch bản lớn (A--H): khung sạch + one-shot, header sai, mất gói đầu, mất gói giữa, mất gói cuối + resync bằng header lặp, bơm gói trong \texttt{T\_RUN}, guard 100 clk + header trong \texttt{T\_RES}, và hủy đọc dở vẫn retry được. \\
+\textbf{Tiêu chí PASS / Lỗi} & Bản C++ kết thúc \texttt{[FINISH] PASS checks=38}. Chỉ truy cập các pad SPI, phản ánh đúng góc nhìn vi điều khiển ngoài. \\
+\textbf{Thời gian \& Vận hành} & Verilator: 37 s. Lệnh: \texttt{cd tb/spi\_e2e \&\& make run}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/person\_cnn\_spi/tb\_person\_cnn\_spi.sv}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top (SV E2E) \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Dùng golden \texttt{corner0}; mô hình SPI Mode 0 chính xác 50 MHz / 2.5 MHz. \\
+\textbf{Cơ chế kiểm tra} & Bản SystemVerilog self-checking kiểm tra đầy đủ ma trận Test 0--8 (thêm ca Test 0 đọc trước khi có kết quả đảm bảo toàn 0 fail CRC). \\
+\textbf{Tiêu chí PASS / Lỗi} & Kết thúc \texttt{[FINISH] PASS checks=50} kèm watchdog. \\
+\textbf{Thời gian \& Vận hành} & Lệnh: \texttt{cd tb/person\_cnn\_spi \&\& make run}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{tb/synth\_ready\_smoke/smoke.cpp}
+\begin{center}\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{DUT / Phạm vi} & person\_cnn\_top\_synth \\
+\midrule
+\textbf{Dữ liệu đầu vào} & Đọc \texttt{golden\_output\_mem/corner0\_in.mem} và kiểm chứng gói phẳng \texttt{synthesis\_ready/}. \\
+\textbf{Cơ chế kiểm tra} & Chứng minh sau khi \texttt{make\_synthesis\_ready.sh} sao chép phẳng RTL + đổi đường dẫn \texttt{\$readmemh} + nối tắt toàn bộ cổng debug, thiết kế vẫn khởi động, tính toán và trả gói 48-bit CRC-8 hợp lệ. \\
+\textbf{Tiêu chí PASS / Lỗi} & Kết thúc \texttt{[FINISH] PASS}. \\
+\textbf{Thời gian \& Vận hành} & Bước bắt buộc trước mỗi lần mở Quartus xuất bitstream \texttt{person\_cnn.sof}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Quy trình gỡ lỗi chuẩn khi một testbench báo FAIL}
+Nhờ cấu trúc phân tầng từ Mức 1 đến Mức 5 và hai phía C++/SV, khi có bất kỳ sai lệch nào xảy ra, kỹ sư không phải mở ngay waveform khổng lồ của toàn mạng mà thực hiện theo đúng thứ tự thu hẹp phạm vi sau:
+\begin{enumerate}
+  \item \textbf{Xác định tầng lỗi bằng \texttt{tb\_regress}:} Đọc dòng \texttt{MISMATCH layer=L stage=S c=C y=Y x=X exp=E got=G} do chế độ tự chạy lại full-tap in ra.
+  \item \textbf{Nếu lỗi ở \texttt{stage=acc}:} Kiểm tra lại \texttt{tb\_pe\_lane} (Mức 1) $\to$ địa chỉ đọc/padding trong \texttt{conv\_layer} $\to$ thứ tự ring buffer ở \texttt{tb\_phase1} hoặc \texttt{tb\_phase2}.
+  \item \textbf{Nếu lỗi ở \texttt{stage=q}:} Chạy \texttt{tb\_requant\_pool} (Mức 2) để tách lỗi số học \texttt{requant} (dấu/tràn/shift) khỏi lỗi đọc prefetch pooling \texttt{dst\_rd\_data}.
+  \item \textbf{Nếu lỗi chỉ xảy ra qua SPI (không xảy ra ở core):} Cô lập lần lượt \texttt{tb\_spi\_collector\_oversample} $\to$ \texttt{tb\_rx\_proto} $\to$ \texttt{tb\_spi\_result\_sender} $\to$ \texttt{tb\_spi\_e2e}.
+  \item \textbf{Khi bắt buộc soi sóng:} Chỉ xuất VCD cho đúng 1 tầng hoặc 1 test đơn vị bằng \texttt{make -C tb/sv run-tb\_rx\_proto ARGS="+WAVE=1"} hoặc \texttt{make -C tb/sv vlwave-tb\_pe\_lane}, giúp tệp VCD gọn nhẹ và mở tức thì trên GTKWave.
+\end{enumerate}
+

@@ -1,0 +1,107 @@
+\chapter{Bộ Lập lịch Fuse, Đệm Nhận Ảnh, Bộ nhớ và Khối GAP/FC}
+\label{ch:sched_mem_fc}
+
+Bên cạnh động cơ tích chập 8 lane ở Chương~\ref{ch:datapath}, hiệu quả bộ nhớ và độ tin cậy của \texttt{person\_cnn\_accelarator} phụ thuộc trực tiếp vào bốn khối điều phối và lưu trữ: bộ lập lịch hai pha \texttt{job\_sched.v}, bộ nhận dòng pixel đọc--sửa--ghi \texttt{rx\_buffer.v}, các khối nhớ M9K/logic (\texttt{mem\_bank6.v}, \texttt{mem\_t1.v}, \texttt{weight\_rom.v}, \texttt{bn\_rom.v}, \texttt{layer\_cfg.v}) và khối phân loại cuối \texttt{gap\_fc.v}.
+
+\section{Bộ lập lịch Fuse hai pha (\texttt{job\_sched.v})}
+
+Mỗi \textit{job} do \texttt{job\_sched.v} (164 dòng) phát ra tương ứng với việc tính toán \textbf{một hàng đầu ra} của một tầng tích chập. Tổng cộng một ảnh cần đúng \textbf{136 job}: 64 hàng L0 + 32 hàng L1 + 16 hàng L2 + 16 hàng L3 + 8 hàng L4.
+
+Nguyên tắc an toàn dữ liệu giữa hai tầng liền kề có cửa sổ $3\times 3$ và pooling $2\times 2$:
+\begin{itemize}
+  \item \textbf{Pha 1 (Fuse L0 + L1):} Duyệt chỉ số hàng pooled của L1 là $q = 0..15$. Để tính hai hàng conv $2q$ và $2q+1$ của L1 (nhằm tạo hàng pooled $q$ ghi vào \texttt{T1}), cần các hàng pooled của L0 từ $2q-1$ đến $2q+2$. Do đó bộ lập lịch đảm bảo \texttt{next\_l0} được sinh đến tận $\text{tgt}_0 = \min(2q+2, 31)$ trước khi phát cặp hàng L1 ($2q$ rồi $2q+1$). Vì ring buffer L0 chứa được 4 hàng liên tiếp, dữ liệu cũ chỉ bị ghi đè sau khi L1 đã đọc xong.
+  \item \textbf{Pha 2 (Fuse L2 + L3 + L4):} Duyệt chỉ số hàng pooled của L3 là $pq = 0..7$. Tương tự, \texttt{next\_l2} được sinh đến $\text{tgt}_2 = \min(2pq+2, 15)$ trước khi phát cặp hàng L3 ($2pq$ rồi $2pq+1$). Đặc biệt, ngay sau khi hoàn tất cặp hàng L3 cho $pq \ge 1$ (lúc này đã đủ hàng pooled L3 là $pq-2, pq-1, pq$ trong ring buffer \texttt{u\_b2}!), bộ lập lịch chèn ngay job L4 cho hàng $pq-1$ (\texttt{K\_L4M})! Hàng L4 cuối cùng (\texttt{row = 7}, \texttt{K\_L4L}) được phát sau khi $pq$ đạt 8.
+\end{itemize}
+
+Bảng~\ref{tab:sched_states} liệt kê 9 trạng thái FSM và 9 loại job (\texttt{kind}) của \texttt{job\_sched.v}.
+
+\begin{table}[htbp]
+\centering
+\caption{Máy trạng thái và mã loại công việc trong \texttt{job\_sched.v}}
+\label{tab:sched_states}
+\small
+\begin{tabular}{@{}l c p{9.5cm}@{}}
+\toprule
+\textbf{Trạng thái / Loại} & \textbf{Mã} & \textbf{Chức năng} \\
+\midrule
+\texttt{S\_IDLE} & \texttt{4'd0} & Khởi tạo \texttt{q=0, next\_l0=0, pq=0, next\_l2=0, last\_l4=0}. \\
+\texttt{S\_P1CK} & \texttt{4'd1} & Kiểm tra điều kiện Pha 1: chuyển sang \texttt{S\_P2CK} khi \texttt{q==16}; nếu \texttt{next\_l0 <= tgt0} phát \texttt{K\_L0A}, ngược lại phát \texttt{K\_L1A}. \\
+\texttt{S\_ISSUE} & \texttt{4'd2} & Phát xung \texttt{job\_valid = 1} trong 1 chu kỳ cho \texttt{conv\_layer}. \\
+\texttt{S\_WAIT} & \texttt{4'd3} & Đợi barrier \texttt{job\_done = 1} (đảm bảo toàn bộ pipeline drain hoàn tất). \\
+\texttt{S\_AFTER} & \texttt{4'd4} & Xử lý nối cặp hàng (\texttt{L0A$\to$L0B}, \texttt{L1A$\to$L1B}, \texttt{L3A$\to$L3B$\to$L4M}) và tăng bộ đếm. \\
+\texttt{S\_P2CK} & \texttt{4'd5} & Kiểm tra điều kiện Pha 2: khi \texttt{pq==8} phát \texttt{K\_L4L} (\texttt{row=7}), sau đó sang \texttt{S\_FCST}. \\
+\texttt{S\_FCST} / \texttt{S\_FCW} & \texttt{4'd6/7} & Phát \texttt{fc\_start = 1} và đợi \texttt{fc\_done = 1}. \\
+\texttt{S\_DONE} & \texttt{4'd8} & Giữ \texttt{all\_done = 1} cho tới khi top hạ tín hiệu \texttt{run}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mô phỏng chính xác dãy lệnh của \texttt{job\_sched.v} cho thấy 12 job đầu tiên là:
+\begin{Verbatim}[fontsize=\scriptsize, numbers=none]
+[(L0,0), (L0,1), (L0,2), (L0,3), (L0,4), (L0,5), (L1,0), (L1,1), (L0,6), (L0,7), (L0,8), (L0,9)]
+\end{Verbatim}
+và 12 job cuối cùng là:
+\begin{Verbatim}[fontsize=\scriptsize, numbers=none]
+[(L3,11), (L4,4), (L2,13), (L2,14), (L3,12), (L3,13), (L4,5), (L2,15), (L3,14), (L3,15), (L4,6), (L4,7)]
+\end{Verbatim}
+Tổng chi phí điều phối thuần của \texttt{job\_sched} từ \texttt{S\_IDLE} đến \texttt{S\_FCST} là đúng \textbf{347 chu kỳ} (chưa tính \texttt{conv\_layer} và \texttt{gap\_fc}) --- chỉ bằng \textbf{0.05\%} tổng thời gian suy luận!
+
+\section{Bộ đệm nhận ảnh đọc--sửa--ghi (\texttt{rx\_buffer.v})}
+
+Trong pha nhận ảnh, hai pixel 4-bit liên tiếp được đóng gói chung vào một từ 9-bit của ngân hàng \texttt{u\_b0} hoặc \texttt{u\_b1} (nibble thấp cho địa chỉ chẵn, nibble cao cho địa chỉ lẻ). Vì bộ nhớ M9K có \textbf{registered read} (độ trễ 1 chu kỳ), thao tác đọc--sửa--ghi (RMW) không thể hoàn tất trong 1 chu kỳ tổ hợp. Để vẫn tiếp nhận được \textbf{1 pixel/clock liên tục} ngay cả khi có thứ tự ghi ngẫu nhiên và có hai pixel liên tiếp rơi vào cùng một từ nhớ (\textit{same-word back-to-back hit}), \texttt{rx\_buffer.v} (136 dòng) triển khai một \textbf{write cache 1 từ} điều khiển bởi FSM 7 trạng thái (Hình~\ref{fig:rx_buf_fsm}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw=navy, fill=softbg, rounded corners=3pt, minimum width=1.85cm, minimum height=0.85cm, align=center, font=\sffamily\scriptsize\bfseries},
+  sthl/.style={st, draw=teal, fill=softteal},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, color=navy},
+  lbl/.style={font=\sffamily\tiny, color=slate, align=center}
+]
+  \node[st] (idle) at (0,0) {\texttt{S\_IDLE}};
+  \node[st] (rx) at (2.8,0) {\texttt{S\_RX}};
+  \node[sthl] (rd) at (5.7,1.2) {\texttt{S\_RD}\\{\tiny read in flight}};
+  \node[sthl] (ca) at (5.7,-1.2) {\texttt{S\_CACHE}\\{\tiny dirty merged}};
+  \node[st, draw=amber!85!black, fill=softamber!40] (rdl) at (9.1,1.2) {\texttt{S\_RD\_L}\\{\tiny last seen}};
+  \node[st, draw=amber!85!black, fill=softamber!40] (cal) at (9.1,-1.2) {\texttt{S\_CACHE\_L}\\{\tiny flush last}};
+  \node[st, draw=teal, fill=teal!15] (rdy) at (12.2,0) {\texttt{S\_READY}\\{\tiny \texttt{frame\_ready=1}}};
+
+  \draw[arr] (idle) -- node[above, lbl] {\texttt{first}} (rx);
+  \draw[arr] (idle.north) |- node[pos=0.35, above, lbl] {\texttt{take \& first}} (rd.west);
+  \draw[arr] (rx) -- node[above left, lbl] {\texttt{take}} (rd);
+  \draw[arr] (rd) -- node[left, lbl] {no take} (ca);
+  \draw[arr] (ca) -- node[below left, lbl] {flush write} (rx);
+  \draw[arr] (rd) edge[bend left=18] node[right, lbl] {\texttt{same\_word}} (ca);
+  \draw[arr] (ca) edge[loop below] node[below, lbl] {\texttt{same\_word}} (ca);
+  \draw[arr] (rd) -- node[above, lbl] {\texttt{take \& last}} (rdl);
+  \draw[arr] (ca) -- node[below, lbl] {\texttt{take \& last}} (cal);
+  \draw[arr] (rdl) -- node[right, lbl] {no take} (cal);
+  \draw[arr] (cal) -- node[below right, lbl] {flush write} (rdy);
+\end{tikzpicture}
+\caption{Máy trạng thái 7 trạng thái của \texttt{rx\_buffer.v} hỗ trợ ghi ngẫu nhiên, gộp cùng từ không nghẽn (\texttt{same\_word}) và chốt khung an toàn (\texttt{S\_RD\_L}/\texttt{S\_CACHE\_L}).}
+\label{fig:rx_buf_fsm}
+\end{figure}
+
+Một chi tiết tinh tế trong \texttt{rx\_buffer.v} là xử lý trường hợp \textbf{nhận \texttt{input\_first} không kèm \texttt{pixel\_valid}} (khi header \texttt{0xA5} kích hoạt \texttt{rx\_restart = spi\_hdr\_ok}): dòng lệnh \texttt{else if (accept \& input\_first \& \textasciitilde pixel\_valid)} hủy sạch cache cũ, hạ \texttt{ready <= 0} và chuyển thẳng về \texttt{S\_RX}. Nhờ đó, việc gửi lại header \texttt{0xA5} giữa chừng luôn khôi phục sạch sẽ một khung mới mà không cần reset toàn chip.
+
+\section{Khối phân loại cuối (\texttt{gap\_fc.v})}
+
+Khối \texttt{gap\_fc.v} (77 dòng) nhận mảng 29 tổng không gian $S[0..28]$ (16-bit) từ \texttt{conv\_layer.v} và tính điểm số hai lớp bằng phương pháp dịch bit + cộng (không dùng DSP):
+\begin{itemize}
+  \item Trọng số \texttt{fcw[0:57]} được nạp từ \texttt{weight\_mem/fc\_w.mem} với thuộc tính \texttt{(* ramstyle = "logic" *)} (0 M9K). Chỉ số \texttt{0..28} ứng với lớp 0 (\texttt{no\_person}), \texttt{29..57} ứng với lớp 1 (\texttt{person}).
+  \item Để đảm bảo đạt tần số mục tiêu 50--80~MHz, phép tính tích \texttt{prod(s\_data, fcw)} được \textbf{chốt qua tầng thanh ghi trung gian \texttt{p0\_r, p1\_r}} trước khi cộng dồn vào \texttt{a0, a1} (32-bit có dấu). Do đó toàn bộ pha GAP+FC chỉ tốn đúng \textbf{30 chu kỳ} (29 chu kỳ phát + 1 chu kỳ tích lũy cuối).
+  \item Quyết định phân loại: \texttt{D = a1 - a0}, \texttt{people = (\$signed(D) > 32'sd2688)}.
+\end{itemize}
+
+\section{Các khối nhớ, bảng cấu hình và ghi chú về \texttt{addr\_gen.v}}
+
+\begin{itemize}
+  \item \textbf{\texttt{layer\_cfg.v} (20 dòng):} Bảng tra tổ hợp 7 Logic Cells chứa thông số $(C_{\text{in}}, C_{\text{out}}, H=W, \text{groups}, \text{pool})$ cho 5 tầng L0--L4.
+  \item \textbf{\texttt{mem\_bank6.v} (20 dòng) \& \texttt{mem\_t1.v} (18 dòng):} Hai mẫu suy luận Simple Dual-Port BRAM đồng bộ chuẩn của Quartus (\texttt{dout\_r <= mem[rd\_addr]; if (we) mem[addr] <= din;}). Chế độ đọc--ghi đồng thời trả dữ liệu cũ (\textit{Old data}).
+  \item \textbf{\texttt{weight\_rom.v} (23 dòng):} Hai mảng \texttt{lo\_mem[0:2047]} và \texttt{hi\_mem[0:511]} có thanh ghi chọn \texttt{sel\_q <= addr[11]} đi cùng chu kỳ với \texttt{lo\_q/hi\_q} để đảm bảo độ trễ đồng nhất 1 chu kỳ.
+  \item \textbf{\texttt{bn\_rom.v} (40 dòng):} Chứa 10 mảng nhỏ (\texttt{M0..M4} 16-bit, \texttt{B0..B4} 30-bit) gắn \texttt{(* ramstyle = "logic" *)}. Trên EP4CE6 tiêu tốn 541 Logic Cells, 0 Register và 0 M9K.
+\end{itemize}
+
+\begin{gapbox}[Ghi nhận trung thực về module \texttt{addr\_gen.v}]
+Tệp \texttt{rtl/addr\_gen.v} (26 dòng) vẫn tồn tại trong thư mục \texttt{rtl/} và dự án Quartus (\texttt{person\_cnn.qsf}), nhưng \textbf{không được instantiate ở bất kỳ đâu trong thiết kế cuối cùng}. Nguyên nhân là khi tối ưu hóa đường địa chỉ theo kiểu ring buffer 4 hàng cho hai pha trong \texttt{conv\_layer.v}, công thức ánh xạ đặc thù (\texttt{l1\_addr}, \texttt{l2\_addr}, \texttt{l3\_log}, \texttt{l4\_addr}) đã được viết trực tiếp bên trong \texttt{conv\_layer.v} để dễ pipe và tránh phép nhân \texttt{hw * hw} thừa. Cả \texttt{doc/vplan/README.md} lẫn \texttt{addr\_gen\_vplan.md} đều ghi nhận trung thực tình trạng này (độ bao phủ 0\%, cần waiver hoặc dọn bỏ trước khi sign-off chính thức).
+\end{gapbox}

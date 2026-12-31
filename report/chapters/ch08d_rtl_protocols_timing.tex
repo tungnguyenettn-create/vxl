@@ -1,0 +1,1394 @@
+\chapter[Hồ sơ giao thức và ràng buộc 18 khối RTL]{Hồ sơ Giao thức, Reset, Định thời và Ràng buộc Sử dụng 18 Khối RTL}
+\label{ch:rtl_protocols}
+
+Chương này tổng hợp có cấu trúc toàn bộ thông số giao thức giao tiếp (\textit{Interface Protocol}), hành vi reset (\textit{Reset Behavior}), đặc tính định thời (\textit{Timing Characteristics}), mô tả chức năng (\textit{Functional Description}) và ràng buộc sử dụng (\textit{Usage Constraints}) của cả 18 module RTL trích xuất từ bộ tài liệu kỹ thuật gốc \texttt{person\_cnn\_accelarator/doc/*.md}. Nội dung được trình bày hoàn toàn dưới dạng đặc tả kỹ thuật (bảng, danh sách và phân tích), không chép nguyên văn mã nguồn Verilog.
+
+\section{Đặc tả vận hành: \texttt{person\_cnn\_top}}
+\label{sec:proto_person_cnn_top}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l@{}}\toprule
+\textbf{Signal} & \textbf{Direction} & \textbf{Width} & \textbf{Description} & \textbf{} & \textbf{} \\ \midrule
+sck, mosi, cs & pads $\to$ collector & 1 each & Mode-0 SPI input; cs is the shared net &  &  \\
+accept & top FSM $\to$ collector & 1 & tstate == T\_IDLE \textbackslash\{\} & \textbackslash\{\} & T\_RX \\
+hdr\_ok & collector $\to$ top & 1 & Valid 0xA5 header accepted &  &  \\
+pixel\_valid, input\_first, input\_last & collector $\to$ rx\_buffer & 1 each & Registered beat and position flags &  &  \\
+pixel, pos\_x, pos\_y & collector $\to$ rx\_buffer & 4/6/6 & Decoded pixel and position &  &  \\
+err\_pulse, err\_code, err\_count & collector $\to$ top & 1/2/8 & Error visibility; err\_pulse feeds the sticky frame\_err &  &  \\
+\bottomrule\end{tabular}\end{center}
+
+hdr\_ok restarts rx\_buffer and drives the frame-start pulse; the pixel beat
+is connected directly, with no external stream mux.
+
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l X X@{}}\toprule
+\textbf{Signal} & \textbf{Direction} & \textbf{Width} & \textbf{Description} \\ \midrule
+accept & top $\to$ rx\_buffer & 1 & Stream accepted \\
+frame\_ready & rx\_buffer $\to$ top & 1 & Full frame written; T\_RX $\to$ T\_RUN \\
+input\_*, pixel\_valid, pixel, pos\_* & collector $\to$ rx\_buffer & --- & Pixel beat \\
+\bottomrule\end{tabularx}\end{center}
+
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l X X@{}}\toprule
+\textbf{Signal} & \textbf{Direction} & \textbf{Width} & \textbf{Description} \\ \midrule
+frame\_start & top $\to$ sender & 1 & Accepted header; invalidates the old packet \\
+result\_valid & top $\to$ sender & 1 & One cycle after T\_DEC \\
+result & fc\_D $\to$ sender & 32 & Class difference \\
+person & people $\to$ sender & 1 & Classification flag \\
+frame\_err & top $\to$ sender & 1 & Sticky collector error for this frame \\
+cs & top $\to$ sender & 1 & Shared chip select, routed only in T\_RES \\
+read\_done & sender $\to$ top & 1 & Complete 48-bit read; T\_RES $\to$ T\_GAP \\
+spi\_miso & sender $\to$ pad & 1 & Serial readback \\
+spi\_result\_ready & sender $\to$ pad & 1 & Packet available \\
+\bottomrule\end{tabularx}\end{center}
+
+CRC-8 uses poly 8'h07 and \textbf{init 8'hFF}. This makes an all-zero 48-bit
+frame invalid, so a second readback or a MISO stuck low cannot pass as a real
+packet. A legitimate D=0 result still carries crc8 = 8'h39. The master must
+recompute CRC with the same init.
+\subsection{Hành vi Reset}
+
+Synchronous, active-low. rst\_n is sampled on the rising clk edge; there is no
+asynchronous reset path. On reset the top FSM returns to T\_IDLE, people and
+spi\_busy clear, the SPI collector/sender state and counters clear, and
+rx\_buffer returns to IDLE. Hold rst\_n low for at least one clk edge
+(20 ns at 50 MHz). The packed image RAM is not cleared.
+
+
+
+SPI-slave front end. Two-flop synchronization of sck/mosi/cs, rising-edge
+strobe, 32-bit shift, header/tail/1010 sync/CRC-4 check. An 8-bit 0xA5
+header in its own CS interval pulses hdr\_ok and resets the packet counter; a
+repeated header restarts the frame. Emits an accept-qualified beat;
+input\_first on valid (0,0), input\_last on valid (63,63). A refused beat
+or bad packet pulses err\_*. Key ports: sck, mosi, cs, accept,
+hdr\_ok, pixel\_valid, input\_first, input\_last, pixel[3:0],
+pos\_x[5:0], pos\_y[5:0], err\_pulse, err\_code[1:0], err\_count[7:0].
+Full detail:
+[spi\_collector\_oversample.md](spi\_collector\_oversample.md).
+
+
+Stream receiver for the 64$\times$64 4-bit image. Packs two pixels into 9-bit words via
+a pipelined read-modify-write with a one-word cache; frame\_ready latches after
+the last pixel. Key ports: accept, input\_first/last, pixel\_valid, pixel,
+pos\_x/pos\_y, frame\_ready, rd\_addr/rd\_bank/rd\_word, we0/we1,
+wr\_addr/wr\_data. Full detail: [rx\_buffer.md](rx\_buffer.md).
+
+
+Fused row scheduler. Interleaves rows across the three phases and drives the
+convolution and classifier starts; asserts all\_done. Key ports: run,
+job\_done, fc\_done, job\_valid, job\_layer[2:0], job\_row[5:0],
+all\_done. Full detail: [job\_sched.md](job\_sched.md).
+
+
+Combinational layer constants for 8p-16p-24-32p-32: cin[5:0], cout[5:0],
+hw[6:0], groups[2:0], pool. Full detail: [layer\_cfg.md](layer\_cfg.md).
+
+
+Row job engine: eight power-of-two MAC lanes, shared time-multiplexed
+BatchNorm requantization, inline 2$\times$2 max pooling, and the final-layer sum
+accumulation. Key ports: start, layer, row, config inputs, src\_* memory
+read, dst\_* memory write, done. Instantiates weight\_rom, pe\_array,
+bn\_rom. Full detail: [conv\_layer.md](conv\_layer.md).
+
+
+2529$\times$32 packed weight ROM with registered read, split into a 2048-word low bank
+and a 512-word high bank (10 M9K). Initialized from
+rom\_packed/w\_packed\_lo.mem and w\_packed\_hi.mem. Full detail:
+[weight\_rom.md](weight\_rom.md).
+
+
+Per-layer, per-channel folded BatchNorm m[15:0] / bq[29:0] lookup, forced to
+logic. Initialized from weight\_mem/bn\_*.mem. Full detail:
+[bn\_rom.md](bn\_rom.md).
+
+
+Eight power-of-two MAC lanes with 24-bit wrapping accumulators (pe\_array), and
+the single lane (pe\_lane) that decodes \{sign, e2, e1, e0\} and adds
+$\pm$ (x << (7-e)). Full detail: [pe\_array.md](pe\_array.md),
+[pe\_lane.md](pe\_lane.md).
+
+
+mem\_bank6: 1024$\times$9 single-write, registered-read bank (three instances).
+mem\_t1: 4096$\times$6 registered-read RAM. Full detail:
+[mem\_bank6.md](mem\_bank6.md), [mem\_t1.md](mem\_t1.md).
+
+
+Classifier. Reads the 29 level-4 pooled activations, computes two FC scores,
+D = acc\_fc1 - acc\_fc0, and people = D > 2688. Products are registered for
+50 MHz timing. Key ports: start, s\_c[4:0], s\_data[15:0],
+acc\_fc0/acc\_fc1 (signed 32), D (signed 32), people, done, running.
+Full detail: [gap\_fc.md](gap\_fc.md).
+
+
+Readback front end. Latches \{frame\_err, person, result\} on result\_valid,
+builds a 48-bit CRC-8 packet while the shared cs is high, preloads the MSB
+before the first SCK edge, and shifts 48 bits. A complete read consumes the
+packet: read\_done pulses, result\_ready falls, and a second read returns
+zero. frame\_start also invalidates a stale packet. Key ports:
+sck, cs, frame\_start, result\_valid, result[31:0], person,
+frame\_err, miso, result\_ready, read\_done. Full detail:
+[spi\_result\_sender.md](spi\_result\_sender.md).
+
+
+addr\_gen (source address/padding), pool\_unit (2$\times$2 max), requant
+(acc$\cdot$M+Bq clamp), and requant\_pool\_top (test wrapper) are combinational
+helpers exercised by unit benches; they are not instantiated in the production
+top.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Single clock domain: clk at 50 MHz (20 ns). No other clock; the SPI pins are
+\end{itemize}
+asynchronous inputs captured through two-flop synchronizers.
+\begin{itemize}\small
+  \item Frame accept: 8-bit header 0xA5, then 4096 pixel packets, one CS-low
+\end{itemize}
+interval each.
+\begin{itemize}\small
+  \item Inference: tb\_top reports 685,304 clk between the end of the image feed
+\end{itemize}
+and spi\_busy falling (13.71 ms at 50 MHz). The measurement includes the
+handoff from T\_RX to T\_RUN.
+\begin{itemize}\small
+  \item Result handshake: spi\_busy falls at result registration; spi\_result\_ready
+\end{itemize}
+rises within 2 clk. The readback transaction is one 48-bit burst on the
+same spi\_cs.
+\begin{itemize}\small
+  \item After the readback CS rise the top refuses all SPI input for 100 clk
+\end{itemize}
+(T\_GAP) before accepting the next header.
+\begin{itemize}\small
+  \item No fixed frame-start-to-result latency; it is bounded by the scheduler and the
+\end{itemize}
+inference time above.
+
+
+The top FSM sequences T\_IDLE $\to$ T\_RX $\to$ T\_RUN $\to$ T\_DEC $\to$ T\_RES $\to$ T\_GAP $\to$ T\_IDLE.
+In T\_IDLE it waits for an accepted 0xA5 header. T\_RX writes the 64$\times$64
+image into rx\_buffer; frame\_ready on the (63,63) pixel moves to T\_RUN,
+where job\_sched issues the interleaved convolution rows and then the
+classifier. T\_DEC registers people and result\_valid; T\_RES serves
+exactly one 48-bit readback, and T\_GAP blocks all SPI input for 100 clk.
+A rejected packet, refused beat or frame-boundary mismatch is counted by the
+collector and latched into frame\_err until the next accepted header.
+\subsection{Mô tả chức năng chi tiết}
+These numbers are from the pre-merge build and have not been re-measured after
+the single-chip-select change. Re-run synthesis before using them for sign-off.
+
+Source: synth/person\_cnn\_top/synth\_report.md (Quartus Prime 25.1std Lite, full
+compile, top person\_cnn\_top\_synth).
+
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l@{}}\toprule
+\textbf{Field} & \textbf{Value} \\ \midrule
+Target part & Cyclone IV E EP4CE6E22C8 \\
+Clock constraint & 20.000 ns (50 MHz) \\
+Synthesis mode & Quartus full compile (fit + timing + power) \\
+Date & 2026-12-12 \\
+\bottomrule\end{tabularx}\end{center}
+
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l X X@{}}\toprule
+\textbf{Resource} & \textbf{Used} & \textbf{Available} & \textbf{Utilization} \\ \midrule
+Logic elements & 4,106 & 6,272 & 65\% \\
+Combinational functions & 3,836 & 6,272 & 61\% \\
+Dedicated registers & 1,488 & 6,272 & 24\% \\
+M9K blocks & 16 & 30 & 53\% \\
+Memory bits & 129,024 & 276,480 & 47\% \\
+Embedded 9-bit multipliers & 4 & 30 & 13\% \\
+PLLs & 0 & 2 & 0\% \\
+I/O pins & 11 & 92 & 12\% \\
+\bottomrule\end{tabularx}\end{center}
+
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l@{}}\toprule
+\textbf{Metric} & \textbf{Value} \\ \midrule
+Clock period & 20.000 ns (50 MHz) \\
+WNS (setup) & +4.062 ns \\
+TNS (setup) & 0.000 ns \\
+Hold slack & +0.452 ns \\
+\textbf{Fmax} & \textbf{62.74 MHz} \\
+Status & \textbf{PASS} \\
+\bottomrule\end{tabularx}\end{center}
+
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l@{}}\toprule
+\textbf{Domain} & \textbf{Power} \\ \midrule
+Core dynamic & 30.06 mW \\
+Core static & 43.49 mW \\
+I/O thermal & 18.86 mW \\
+\textbf{Total thermal} & \textbf{92.41 mW} \\
+\bottomrule\end{tabularx}\end{center}
+
+
+184 warnings, 0 errors, 1 critical warning (no exact pin locations; the
+portable project leaves pin assignment to the board). No inferred latches, no
+multi-driven nets. Pre-existing truncated-assignment and memory-file-size
+warnings are in the calculation RTL.
+
+Full synthesis artifacts: synth/person\_cnn\_top/
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+
+
+
+
+Master steps:
+
+1. At startup, if spi\_result\_ready = 1, read and discard the stale result
+first; otherwise the top is in T\_RES and will ignore the header.
+2. Send the 0xA5 header, then the 4096 image packets.
+3. Use the \textbf{falling edge} of spi\_busy as an edge-triggered interrupt, or
+poll spi\_result\_ready. Do not poll spi\_busy == 0 right after the last
+packet: it is already low during T\_RX.
+4. In the ISR, wait for spi\_result\_ready = 1 before pulling spi\_cs low.
+The packet loads one to two clk after spi\_busy falls.
+5. Read exactly 48 bits on the same spi\_cs, then raise spi\_cs.
+6. Wait at least 100 clk after the CS rise before sending the next header.
+
+If the result is pending and the master does not read, the top stays in
+T\_RES indefinitely; a header will not start a frame. Only a complete read or
+a reset recovers.
+
+
+
+tb\_top measures 685,304 clk between the end of the image feed and
+spi\_busy falling (13.71 ms at 50 MHz). The 100-clk guard is counted from the
+readback CS rise, not from spi\_busy falling.
+
+A standalone copy of this integration guide is in
+[person\_cnn\_top\_spi\_master\_guide.md](person\_cnn\_top\_spi\_master\_guide.md).
+
+\section{Đặc tả vận hành: \texttt{conv\_layer}}
+\label{sec:proto_conv_layer}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+\textbf{Job start.} start is sampled only in IDLE. Assert it for one cycle with
+layer, row, and the cfg\_* values stable; it is ignored in any other state.
+busy rises on the following cycle and done pulses for one cycle when the row
+is finished. Do not change any input while busy = 1.
+
+\textbf{Source read.} src\_addr/src\_bank/src\_nib are combinational for the tap
+being issued; the memory must return that word on src\_word one cycle later.
+src\_bank\_d is the registered bank select aligned with src\_word, for the
+top-level read mux.
+
+\textbf{Destination read (pooling).} When cfg\_pool = 1 and the engine processes an
+odd row, an odd column, it asserts dst\_rd\_en with dst\_rd\_addr/dst\_rd\_bank;
+dst\_rd\_data must arrive one cycle later and is max-combined with the new
+value before the write.
+
+\textbf{Destination write.} dst\_we, dst\_addr, dst\_bank, dst\_data are
+registered and write on the following cycle. L4 jobs never write
+(dst\_we = 0).
+
+\textbf{L4 sums.} For layer = 4, no write occurs; the value is added to S[c3].
+An external reader addresses the array through s\_rd\_c and gets s\_rd\_data
+combinationally in the same cycle.
+
+\textbf{One job, one row.} start is whole-row granular; there is no per-pixel or
+per-tap handshake.
+
+Example transaction (one job):
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l@{}}\toprule
+\textbf{Cycle} & \textbf{start} & \textbf{state} & \textbf{busy} & \textbf{done} & \textbf{Effect} \\ \midrule
+1 & 1 & IDLE & 0 & 0 & Job accepted; config captured; L4 row 0 clears S \\
+2 & 0 & CLR & 1 & 0 & Accumulators cleared; first tap issued \\
+3 ... ntap+2 & 0 & ACC & 1 & 0 & 9$\cdot$cfg\_cin taps accumulate; start here is ignored \\
+ntap+3 ... ntap+13 & 0 & DRAIN & 1 & 0 & 8 lanes requantized/written; pool prefetch and write \\
+ntap+14 & 0 & DONE & 1 & 1 & Job complete \\
+ntap+15 & 0 & IDLE & 0 & 0 & Ready for the next start \\
+\bottomrule\end{tabular}\end{center}
+\subsection{Hành vi Reset}
+Synchronous, active-low (rst\_n sampled on the rising clk edge). state resets to IDLE and busy/done are 0.
+All control registers reset to 0: x, g, a\_ci, a\_k, counters, iss,
+flush, valid\_d, nib\_d, src\_bank\_d, v1/v2/v3, pix\_p, codes\_p,
+valid\_p, tap\_v/tap\_v\_q/tap\_v\_p, wgt\_base, dst\_we, dst\_addr,
+dst\_bank, dst\_data, and the 29-entry S array. The hold pooling cache is
+\textbf{not} reset (it is overwritten before use within every pooled row pair).
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Per job (row): 1 cycle start accept + 1 cycle CLR + ntap ACC cycles + 11
+\end{itemize}
+DRAIN cycles, where ntap = 9 $\times$ cfg\_cin; done is one cycle in DONE.
+So done occurs 13 + 9$\cdot$cfg\_cin clocks after the accept cycle.
+\begin{itemize}\small
+  \item Requantization pipeline: S0 select $\to$ S1 product register $\to$ S2 clamp register
+\end{itemize}
+$\to$ S3 pool/write-decision register. A lane's memory write lands 4 clocks after
+its issue (three pipeline registers plus the registered write port).
+\begin{itemize}\small
+  \item DRAIN issues 8 lanes in 8 consecutive cycles, then 3 flush cycles.
+  \item Source read latency expected by the engine: 1 clock.
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+For each output column x = 0 ... cfg\_hw-1 and each output group
+g = 0 ... cfg\_groups-1, the engine accumulates all cfg\_cin $\times$ 3 $\times$ 3 taps into
+the eight lane accumulators (lane i = output channel 8g+i). Taps outside
+the padded feature map contribute zero. Weight codes come one cycle ahead from
+weight\_rom, 32 bits = eight 4-bit codes. On each issue cycle one lane's
+24-bit accumulator and its per-channel BatchNorm multiplier/bias (from
+bn\_rom) feed the shared requant arithmetic of [requant](requant.md):
+signed total = acc$\cdot$m + bq, shift by the layer constant, clamp negative to 0
+and overflow to 63.
+
+Lanes beyond cfg\_cout in the final partial group are masked from writing.
+
+Per-layer constants implemented in this module:
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l l@{}}\toprule
+\textbf{layer} & \textbf{Source} & \textbf{Source bank} & \textbf{Destination} & \textbf{Dest bank} & \textbf{sh} & \textbf{Weight base} \\ \midrule
+0 & packed 64$\times$64 image & img\_word[10] & L0 ring & 2 & 19 & 0 \\
+1 & L0 ring & 2 & T1 & 3 & 21 & 9 \\
+2 & T1 & 3 & L2 ring & a3[10] & 22 & 153 \\
+3 & L2 ring & l3[10] & L3 ring & 2 & 22 & 585 \\
+4 & L3 ring & 2 & S[] sums & --- & 23 & 1413 \\
+\bottomrule\end{tabular}\end{center}
+
+L0, L1 and L3 rows are stored with a 4-row ring index (iy[1:0],
+row[5:1] \& 3) because the scheduler keeps only a few rows live.
+
+\textbf{Pooling.} For pooled layers the engine writes one value per output pixel:
+the max over the 2$\times$2 window. Even-row values are combined in the hold[] cache
+(even/odd column), and odd-row values are max-combined with the previously
+written even-row word read through the destination read port. Therefore the
+engine assumes rows are issued in increasing order and that x sweeps
+0...hw-1; the scheduler guarantees this.
+
+\textbf{L4 accumulation.} Layer 4 does not write memory; it adds each quantized
+value into S[c3], a 16-bit wrapping sum. Only the first job of an L4 image
+(row == 0) clears the array.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item layer, row, and all cfg\_* must be stable from the start cycle until
+\end{itemize}
+done; the engine reads them throughout.
+\begin{itemize}\small
+  \item start must be a one-cycle pulse in IDLE; pulses while busy are ignored.
+  \item The source memory must be registered-read with exactly one cycle of latency
+\end{itemize}
+and must use src\_bank\_d to select the returning word.
+\begin{itemize}\small
+  \item The destination memory read must also be one cycle; dst\_rd\_data is sampled
+\end{itemize}
+the cycle after dst\_rd\_en.
+\begin{itemize}\small
+  \item cfg\_cout may be less than 8$\cdot$cfg\_groups; the partial final group is masked.
+\end{itemize}
+cfg\_groups must equal ceil(cfg\_cout/8) for full coverage.
+\begin{itemize}\small
+  \item For layer = 4, the first job of the image must be row = 0 to clear S;
+\end{itemize}
+jobs must then be issued in increasing row order because S accumulates.
+\begin{itemize}\small
+  \item Pooled layers require increasing row order and internally swept columns;
+\end{itemize}
+do not issue pooled jobs out of order.
+\begin{itemize}\small
+  \item Weight addresses must stay within 0--2528 for weight\_rom.
+  \item Debug outputs are observation-only; they are not part of the functional
+\end{itemize}
+contract, and s\_rd\_data/s\_rd\_c are the only sum-array interface.
+
+\section{Đặc tả vận hành: \texttt{pe\_array}}
+\label{sec:proto_pe_array}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+No handshake. clear and en are level controls sampled every clock:
+
+\begin{itemize}\small
+  \item clear = 1: every accumulator becomes 0 at the next clock edge.
+  \item clear = 0, en = 1: every accumulator adds its lane product at the next edge.
+  \item clear = 0, en = 0: accumulators hold.
+\end{itemize}
+
+acc\_flat is the registered accumulator state, always valid.
+\subsection{Hành vi Reset}
+Synchronous, active-low (rst\_n sampled on the rising clk edge). All eight accumulators reset to
+signed 24'd0.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Reset/clear to accumulator: 1 clock.
+  \item en to accumulator update: 1 clock.
+  \item No pipeline stages beyond the accumulator itself; acc\_flat represents
+\end{itemize}
+state, not a per-cycle result.
+\subsection{Mô tả chức năng chi tiết}
+For each lane i, pe\_lane computes acc[i] + product(codes[4*i +: 4], x).
+The array exposes all accumulators concatenated so the caller can select one
+lane per issue cycle (used by conv\_layer for time-multiplexed requantization).
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item clear dominates en; the caller must deassert clear in the cycle before
+\end{itemize}
+it intends to accumulate (as conv\_layer does in its CLR state).
+\begin{itemize}\small
+  \item Accumulators wrap at 24 bits; no saturation or overflow flag.
+  \item All eight lanes share the same x, so one issue computes one tap across eight
+\end{itemize}
+output channels.
+\begin{itemize}\small
+  \item acc\_flat slices are signed; consumers must apply \$signed.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{pe\_lane}}
+\label{sec:proto_pe_lane}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake. acc\_out is a function of code, x, and
+acc\_in in the same cycle.
+\subsection{Hành vi Reset}
+No state; no reset port.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency.
+\subsection{Mô tả chức năng chi tiết}
+Weight encoding: code[2:0] = e. If e == 0 the weight is exactly zero.
+Otherwise the magnitude is 2\textasciicircum{}(0-e) with 7 fractional bits, so the arithmetic
+product is:
+
+\begin{itemize}\small
+  \item sh = 7 - e (range 0--6)
+  \item mag = x << sh (up to 63 << 6 = 4032, held in 12 bits)
+  \item prod = code[3] ? -mag : +mag
+\end{itemize}
+
+acc\_out = acc\_in + sign\_extend(prod) truncated to 24 bits, i.e. the
+accumulator wraps modulo 2\textasciicircum{}24 on overflow instead of saturating.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item Arithmetic is combinational; code and x must be stable during the cycle
+\end{itemize}
+the consuming accumulator samples acc\_out.
+\begin{itemize}\small
+  \item Accumulation wraps (no saturation, no overflow flag). Range management is the
+\end{itemize}
+responsibility of the caller.
+\begin{itemize}\small
+  \item e == 0 is the only zero-weight encoding; it is not "negative zero".
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{requant}}
+\label{sec:proto_requant}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake.
+\subsection{Hành vi Reset}
+No state; no reset port.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency. The caller must register the result if a
+timing-closed pipeline is needed (as conv\_layer does).
+\subsection{Mô tả chức năng chi tiết}
+The 24-bit accumulator is split into a low 12-bit unsigned part and a high
+12-bit signed part:
+
+
+Then:
+
+
+So negative totals clamp to 0, positive overflow clamps to 63, and in-range
+values are truncated by the shift and masked to 6 bits.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item acc, m, bq, sh must be stable in the sampling cycle (combinational).
+  \item sh is intended for 0--23; sh + 6 must stay below 41 for the overflow mask
+\end{itemize}
+to be meaningful. Values from conv\_layer are 19--23.
+\begin{itemize}\small
+  \item Overflow is saturated, not wrapped; there is no overflow flag output.
+  \item The coarse path shifts right only (arithmetic on the signed total), so
+\end{itemize}
+sh[4:3] != 0 combined with a negative total is already covered by the
+neg clamp, not by the shift itself.
+
+\section{Đặc tả vận hành: \texttt{pool\_unit}}
+\label{sec:proto_pool_unit}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake.
+\subsection{Hành vi Reset}
+No state; no reset port.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency.
+\subsection{Mô tả chức năng chi tiết}
+y = max(max(a,b), max(c,d)) on unsigned values. Ties are irrelevant because
+only the maximum value is returned.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item Inputs are unsigned; do not drive signed/negative encodings.
+  \item No valid; the output always reflects the current inputs.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{requant\_pool\_top}}
+\label{sec:proto_requant_pool_top}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake. q and py are valid in the same cycle
+as their inputs.
+\subsection{Hành vi Reset}
+No state; no reset port.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency.
+\subsection{Mô tả chức năng chi tiết}
+q = requant(acc, m, bq, sh) and py = max(pa, pb, pc, pd). See
+[requant](requant.md) and [pool\_unit](pool\_unit.md) for the arithmetic.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item Test-only module; do not use in synthesis of the IP.
+  \item Behavior is the sum of the two submodules; no added logic.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{job\_sched}}
+\label{sec:proto_job_sched}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+\begin{itemize}\small
+  \item run gates the scheduler: while run = 0 the FSM is forced to IDLE and
+\end{itemize}
+all\_done is cleared. Assert run for the whole inference.
+\begin{itemize}\small
+  \item job\_valid = 1 for exactly one cycle per job, together with stable
+\end{itemize}
+job\_layer/job\_row. The consumer (conv\_layer) must sample it.
+\begin{itemize}\small
+  \item job\_done must pulse (or be high) for the cycle the current convolution row
+\end{itemize}
+completes; the scheduler leaves WAIT on it.
+\begin{itemize}\small
+  \item fc\_start is a one-cycle strobe to gap\_fc.
+  \item fc\_done ends the FC wait.
+  \item all\_done is a level that stays high until run drops or a new run leaves
+\end{itemize}
+IDLE; the top uses it to enter the decision state.
+\subsection{Hành vi Reset}
+Synchronous, active-low (rst\_n sampled on the rising clk edge). state = S\_IDLE, kind = 0, q = 0, next\_l0 = 0,
+pq = 0, next\_l2 = 0, last\_l4 = 0, all\_done = 0, job\_layer = 0,
+job\_row = 0. job\_valid and fc\_start are state decodes and are 0 in IDLE.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Job issue: job\_valid one cycle in S\_ISSUE, one cycle after the decision
+\end{itemize}
+state; job\_done is awaited in S\_WAIT.
+\begin{itemize}\small
+  \item Between two jobs there is at least one S\_AFTER cycle (and possibly a check
+\end{itemize}
+cycle), so job\_valid is never back-to-back.
+\begin{itemize}\small
+  \item The full inference issues 32 L0 + 32 L1 rows, 16 L2 + 16 L3 rows, and 8 L4
+\end{itemize}
+rows, then one FC start; total run time is dominated by the per-row
+conv\_layer processing.
+\begin{itemize}\small
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+\textbf{Phase 1} (q = 0..15): maintain next\_l0, the next L0 pooled row that must
+exist. While next\_l0 <= min(2q+2, 31), issue L0 jobs in even/odd pairs
+(job\_row = 2*next\_l0, then +1), incrementing next\_l0 after each even row.
+When the L0 ring is far enough ahead, issue the two L1 convolution rows
+2q and 2q+1; L1 pooling writes T1. Then increment q.
+
+Note that job\_row for L0 is \{next\_l0[4:0], 1'b0\} and the second half of the
+pair is +1, so an L0 job set covers rows 2*next\_l0 and 2*next\_l0+1 --- one
+pooled input row's worth of convolution rows.
+
+\textbf{Phase 2} (pq = 0..7): maintain next\_l2 = next L2 row, bounded by
+min(2*pq+2, 15). Produce L2 row jobs one at a time while behind, otherwise
+issue L3 rows 2*pq and 2*pq+1. After the L3 pair, issue the L4 row
+pq-1 that is now ready (for pq > 0), then increment pq. At pq == 8, issue
+the final L4 row 7 once, then start FC.
+
+\textbf{Finish.} S\_FCST pulses fc\_start; S\_FCW waits for fc\_done; S\_DONE
+holds all\_done = 1.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item run must be high only while the memory ring state is valid and the top is
+\end{itemize}
+in its RUN state; dropping run resets the scheduler to IDLE and clears
+all\_done.
+\begin{itemize}\small
+  \item job\_done must be seen by the scheduler; a one-cycle pulse is sufficient but
+\end{itemize}
+it must not be missed while in S\_WAIT.
+\begin{itemize}\small
+  \item job\_layer/job\_row are stable while job\_valid = 1 and change while
+\end{itemize}
+job\_valid = 0; sample them with the strobe.
+\begin{itemize}\small
+  \item fc\_done must be level or a pulse after fc\_start; a missed pulse leaves
+\end{itemize}
+the scheduler in S\_FCW.
+\begin{itemize}\small
+  \item Do not start a new run (drop and re-assert run) while a job is outstanding;
+\end{itemize}
+the scheduler returns to IDLE without draining.
+\begin{itemize}\small
+  \item Phase schedule assumes the layer constants in layer\_cfg (L0 64$\to$32, L1
+\end{itemize}
+32$\to$16, L2 16, L3 16$\to$8, L4 8).
+
+\section{Đặc tả vận hành: \texttt{gap\_fc}}
+\label{sec:proto_gap_fc}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+\begin{itemize}\small
+  \item start is sampled every clock and dominates: while start = 1 the block
+\end{itemize}
+re-initializes and stays in the active state. Assert start for one cycle.
+\begin{itemize}\small
+  \item During running, s\_c presents the index of the activation the module reads
+\end{itemize}
+on the next clock; the source must return that value on s\_data in the same
+cycle it is presented (combinational read, as the S array in conv\_layer).
+\begin{itemize}\small
+  \item done is a level output: it stays high until the next start.
+  \item acc\_fc0, acc\_fc1, D, people are valid when done = 1 and remain valid
+\end{itemize}
+until the next start.
+
+start is a simple always-accepted one-cycle strobe; no cycle table needed.
+\subsection{Hành vi Reset}
+Synchronous, active-low (rst\_n sampled on the rising clk edge). active, finished, c, a0, a1, p0\_r,
+p1\_r reset to 0. done and running are 0 after reset.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Start to done: 30 clocks after a one-cycle start (29 products plus the
+\end{itemize}
+drain of the last registered product).
+\begin{itemize}\small
+  \item Two-stage datapath: product register, then 32-bit accumulation.
+  \item One classification per start; new start may be issued immediately after
+\end{itemize}
+done.
+\begin{itemize}\small
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+The FC weights are two 29-entry rows of 4-bit power-of-two codes stored in
+weight\_mem/fc\_w.mem (58 entries). For code \{s, e2, e1, e0\}:
+
+
+Each cycle c increments 0..29. The module presents s\_c = c (clamped to 28
+while draining) and accumulates the *previous* cycle's registered products into
+a0/a1 (first 29 entries are class 0, entries 29..57 class 1). After the last
+product is accumulated, running drops and done rises.
+
+D = acc\_fc1 - acc\_fc0; people = (D > 2688) evaluated as signed comparison.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item start must be a single-cycle pulse; holding it high freezes the block in
+\end{itemize}
+its initialized state (it has priority over the active path).
+\begin{itemize}\small
+  \item The activation source must be combinational (or zero-latency) on s\_c; a
+\end{itemize}
+registered source would shift the accumulation by one.
+\begin{itemize}\small
+  \item s\_c is clamped to 28 after c reaches 29, so a registered source that
+\end{itemize}
+responds late reads entry 28.
+\begin{itemize}\small
+  \item D is a 32-bit signed difference; people is a strictly-greater comparison
+\end{itemize}
+against +2688.
+\begin{itemize}\small
+  \item Weights load from weight\_mem/fc\_w.mem at elaboration (relative path).
+  \item done is level, not a pulse: sample it once and do not expect it to clear
+\end{itemize}
+until the next start.
+
+\section{Đặc tả vận hành: \texttt{layer\_cfg}}
+\label{sec:proto_layer_cfg}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake.
+\subsection{Hành vi Reset}
+No state; no reset port.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency.
+\subsection{Mô tả chức năng chi tiết}
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l@{}}\toprule
+\textbf{layer} & \textbf{cin} & \textbf{cout} & \textbf{hw} & \textbf{groups} & \textbf{pool} \\ \midrule
+0 & 1 & 8 & 64 & 1 & 1 \\
+1 & 8 & 16 & 32 & 2 & 1 \\
+2 & 16 & 23 & 16 & 3 & 0 \\
+3 & 23 & 31 & 16 & 4 & 1 \\
+other (L4) & 31 & 29 & 8 & 4 & 0 \\
+\bottomrule\end{tabular}\end{center}
+
+groups = ceil(cout/8); the last group is partially masked by conv\_layer.
+Note L3 keeps hw = 16 while pooling (its output ring is the L4 8$\times$8 map).
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item layer values above 4 all decode to L4; only 0--4 are meaningful.
+  \item Outputs are constants for a given layer; the caller must hold layer stable
+\end{itemize}
+while depending on them.
+\begin{itemize}\small
+  \item groups $\times$ 8 may exceed cout; the final group is partial by design.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{mem\_bank6}}
+\label{sec:proto_mem_bank6}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+No handshake. Writes occur on clk when we = 1. Reads are synchronous
+(address registered, data available one clock later); there is no read-enable,
+so a read is issued every cycle. When rd\_addr equals addr in a write cycle,
+dout returns the pre-write contents (read-before-write).
+\subsection{Hành vi Reset}
+No reset. Memory contents are X/undefined until written; dout likewise.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Read latency: 1 clock.
+  \item Throughput: one read per clock, one write per clock (independent ports).
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+A 1024-entry, 9-bit RAM with a registered output register, written so Quartus
+infers an M9K block (ramstyle = "M9K").
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item Contents after reset are undefined; every location must be initialized by the
+\end{itemize}
+system before it is read meaningfully.
+\begin{itemize}\small
+  \item One read and one write may occur in the same cycle, but a same-address
+\end{itemize}
+collision returns the old value.
+\begin{itemize}\small
+  \item dout always reflects the read issued in the previous cycle; there is no
+\end{itemize}
+way to suppress a read.
+
+\section{Đặc tả vận hành: \texttt{mem\_t1}}
+\label{sec:proto_mem_t1}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+No handshake. Write on we = 1; read is issued every cycle and data appears
+one clock later. A same-cycle same-address collision returns the pre-write
+value.
+\subsection{Hành vi Reset}
+No reset. Contents are undefined after power-up/reset until written.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Read latency: 1 clock.
+  \item Throughput: one read and one write per clock.
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+4096-entry RAM with a registered output, ramstyle = "M9K".
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item Contents undefined until written.
+  \item Same-address read/write collision returns the old value.
+  \item Read port is free-running; there is no read-enable.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{weight\_rom}}
+\label{sec:proto_weight_rom}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+No handshake. A new address may be presented every clock; dout corresponds to
+the address presented in the previous cycle.
+\subsection{Hành vi Reset}
+No reset. The arrays are initialized at elaboration from the .mem files
+(initial \$readmemh); in simulation they are X until the file is loaded.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Read latency: 1 clock.
+  \item Throughput: one word per clock.
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+addr[11] selects the bank: addresses 0--2047 read lo\_mem[addr[10:0]], and
+addresses 2048--2528 read hi\_mem[addr[8:0]] (of 512 entries, 481 used). The
+bank select is registered alongside the data, so a mixed sequence is safe.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item Maximum valid address is 2528; addresses 2529--4095 read unused/undefined
+\end{itemize}
+locations.
+\begin{itemize}\small
+  \item The high bank is 512 words but only 481 are loaded; do not rely on the rest.
+  \item \$readmemh paths are relative to the simulation working directory; synthesis
+\end{itemize}
+relies on the Quartus memory-initialization flow.
+\begin{itemize}\small
+  \item One-cycle read latency must be accounted for by the caller (as
+\end{itemize}
+conv\_layer's issued-one-cycle-ahead scheme does).
+
+\section{Đặc tả vận hành: \texttt{bn\_rom}}
+\label{sec:proto_bn_rom}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake.
+\subsection{Hành vi Reset}
+No state. Arrays are initialized at elaboration from the .mem files via
+initial \$readmemh.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency.
+\subsection{Mô tả chức năng chi tiết}
+Ten 32-entry arrays (M0--M4, B0--B4) are initialized from
+weight\_mem/bn\_M\_L0.mem ... bn\_M\_L4.mem and bn\_B\_L*.mem. layer selects the
+array pair:
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l@{}}\toprule
+\textbf{layer} & \textbf{Arrays} \\ \midrule
+0 & M0 / B0 \\
+1 & M1 / B1 \\
+2 & M2 / B2 \\
+3 & M3 / B3 \\
+other & M4 / B4 \\
+\bottomrule\end{tabularx}\end{center}
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item c must be 0--31; each channel index addresses every layer's array, so the
+\end{itemize}
+caller must select the layer explicitly.
+\begin{itemize}\small
+  \item Layer values above 3 all map to L4; do not rely on any other encoding.
+  \item Combinational: layer and c must be stable in the sampling cycle.
+  \item .mem paths are relative to the simulation working directory.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{rx\_buffer}}
+\label{sec:proto_rx_buffer}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+\textbf{Pixel stream.} There is no ready/back-pressure signal. When accept = 1 and
+pixel\_valid = 1, the pixel is consumed that cycle. Pixels may be supplied
+every cycle; the module sustains one pixel per cycle. input\_first (with
+accept) starts a frame and, when accompanied by pixel\_valid, is consumed as
+the first pixel. input\_first without pixel\_valid restarts reception without
+consuming a pixel. input\_last marks the final pixel and must be accompanied by
+pixel\_valid; an input\_last without pixel\_valid is ignored.
+
+\textbf{Memory side.} The module issues a read (rd\_addr, rd\_bank) for a word and
+expects rd\_word in the following cycle (one cycle of registered read latency).
+It writes a word back (we0/we1, wr\_addr, wr\_data) when the stream moves
+to a different word, or at frame end.
+
+\textbf{Framing.} frame\_ready is a level, asserted 3--4 cycles after the last pixel
+is accepted, and stays high until the next accepted input\_first.
+
+Word address: pix\_addr = \{pos\_y, pos\_x\}; the packed word is
+pix\_addr[11:1] (win) and pix\_addr[0] (nib) selects the low (0) or high
+(1) nibble. Bit 10 of win selects the bank (we0/we1, rd\_bank); bits 9:0
+are the address.
+
+Example transaction (raster order, including a stream gap):
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l l l@{}}\toprule
+\textbf{Cycle} & \textbf{input\_first} & \textbf{pixel\_valid} & \textbf{input\_last} & \textbf{pixel / pos} & \textbf{State after} & \textbf{Memory action} & \textbf{Effect} \\ \midrule
+1 & 1 & 1 & 0 & p0 / (0,0) & RD & read word 0 & Frame starts; word 0 read, pixel pending \\
+2 & 0 & 1 & 0 & p1 / (1,0) & CACHE & --- & Same word: p1 merges with read data \\
+3 & 0 & 1 & 0 & p2 / (2,0) & RD & write word 0, read word 1 & Word 0 flushed; p2 pending \\
+4 & 0 & 0 & 0 & --- & CACHE & --- & Stream gap; word 1 read data merges \\
+5 & 0 & 1 & 0 & p3 / (3,0) & CACHE & --- & Same word: p3 merges with p2 \\
+6 & 0 & 1 & 0 & p4 / (4,0) & RD & write word 1, read word 2 & Word 1 flushed; p4 pending \\
+... &  &  &  &  &  &  & one pixel per cycle \\
+N-1 & 0 & 1 & 0 & p4094 / (62,63) & RD & write word 2046, read word 2047 & First pixel of final word pending \\
+N & 0 & 1 & 1 & p4095 / (63,63) & CACHE\_L & --- & Last pixel merges with pending read \\
+N+1 & 0 & 0 & 0 & --- & READY & write word 2047 & Final word flushed \\
+N+2 & 0 & 0 & 0 & --- & READY & --- & Completion latched into ready \\
+N+3 & 0 & 0 & 0 & --- & READY & --- & frame\_ready high \\
+\bottomrule\end{tabular}\end{center}
+
+There is no back-pressure path; a stalled upstream appears as cycles with
+pixel\_valid = 0. During such gaps the module resolves a pending read into the
+cache (as in cycle 4) and writes back a dirty cached word once the read is
+resolved.
+\subsection{Hành vi Reset}
+Synchronous, active-low (rst\_n sampled on the rising clk edge). On reset
+the FSM enters IDLE, and ready, cw\_addr, cw\_data, pend\_pix, pend\_nib
+reset to 0. The combinational memory outputs (rd\_addr, rd\_bank, we0,
+we1, wr\_addr, wr\_data) default to 0 when the cache is empty and no pixel
+is taken; they are not registered state.
+
+Reset discards any partially received frame and any pending read/write; the
+packed image memory is not cleared by this module.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Pixel throughput: one pixel per clock while accept = 1; back-to-back pixels
+\end{itemize}
+share the one-word cache, so no wait states are inserted.
+\begin{itemize}\small
+  \item Read-merge pipeline: one cycle from read issue (rd\_addr/rd\_bank) to
+\end{itemize}
+rd\_word.
+\begin{itemize}\small
+  \item A word's pixels complete one cycle after its first pixel when a read was
+\end{itemize}
+required; the same-word merge uses the register result.
+\begin{itemize}\small
+  \item Frame-ready latency: 3 clocks after the last pixel if it hits the cached word
+\end{itemize}
+(RD/CACHE $\to$ CACHE\_L path), 4 clocks if it starts a new word
+(RD\_L needs one extra cycle to resolve its read).
+\begin{itemize}\small
+  \item Single clock domain.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+A frame occupies 4096 pixels packed into 2048 nine-bit words, addressed
+\{pos\_y, pos\_x\} >> 1 across two 1024-word banks. For each incoming pixel the
+module determines its word and nibble:
+
+\begin{itemize}\small
+  \item If the word is already in the one-entry cache, the pixel merges in place with
+\end{itemize}
+no memory access.
+\begin{itemize}\small
+  \item Otherwise the module needs the word's current contents: it issues a read,
+\end{itemize}
+and in the same cycle writes out the previous cached word (merged with the
+pending read result if that result has not arrived yet).
+
+When the stream has no pixel (pixel\_valid = 0 or accept = 0), a pending
+read is merged into the cache, and once resolved the dirty cached word is
+written back. input\_last marks the frame complete: the cache is flushed, the
+completion is latched, and frame\_ready remains high until the next accepted
+input\_first.
+
+input\_first always discards stale cache state: with pixel\_valid it starts a
+fresh read; without pixel\_valid it restarts reception and drops the cached
+word and any pending read result.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item input\_first must be asserted with accept = 1. With pixel\_valid = 1 it
+\end{itemize}
+starts a frame; with pixel\_valid = 0 it restarts reception and discards any
+cached word and pending read.
+\begin{itemize}\small
+  \item input\_last must mark the true final pixel and be accompanied by
+\end{itemize}
+pixel\_valid = 1; without pixel\_valid it is ignored and the frame never
+completes.
+\begin{itemize}\small
+  \item Every pixel in the frame must be supplied exactly once; there is no
+\end{itemize}
+back-pressure and no gap or duplicate detection.
+\begin{itemize}\small
+  \item pos\_x/pos\_y define the packing address; they must be in 0--63 for a 64$\times$64
+\end{itemize}
+frame (2048 words, banks 0/1).
+\begin{itemize}\small
+  \item rd\_word must arrive exactly one cycle after rd\_addr/rd\_bank; the merge
+\end{itemize}
+uses the value present in the cycle after the read.
+\begin{itemize}\small
+  \item accept must stay asserted until frame\_ready; deasserting it mid-frame
+\end{itemize}
+stalls acceptance while the cache/pending pipeline still drains.
+\begin{itemize}\small
+  \item frame\_ready is a level, not a pulse; it clears only on the next accepted
+\end{itemize}
+input\_first.
+
+\section{Đặc tả vận hành: \texttt{spi\_collector\_oversample}}
+\label{sec:proto_spi_collector_oversample}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+
+Mode 0 (CPOL = 0, CPHA = 0), MSB first. sck idles low, cs idles high. A
+frame starts with an 8-bit header 0xA5 in its own cs-low interval, followed
+by 4096 pixel packets. Each pixel packet uses exactly 32 SCK cycles (4 bytes)
+in one cs-low interval. MOSI is sampled on SCK rising edges. A partial
+transaction is discarded when cs rises early; exactly 8 edges with byte
+0xA5 is an accepted header, and any other short transaction is a protocol
+error. Extra SCK edges after bit 31 and before cs rises are ignored and
+reported as a protocol error.
+
+A repeated 0xA5 header while a frame is in progress aborts the current frame:
+the packet counter resets and hdr\_ok pulses, so the top restarts reception.
+Pixel packets are accepted only after a header (hdr\_seen); a packet sent
+without a header is rejected.
+
+Packet layout (bytes sent in order, MSB first; bit positions are the bit index
+within each byte):
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l@{}}\toprule
+\textbf{Byte} & \textbf{Bit 7} & \textbf{Bits 6:3} & \textbf{Bits 2:0} & \textbf{Meaning} \\ \midrule
+0 & 0 & 1, pixel[3:0] $\to$ bits 5:2 & 10 (bits 1:0) & full layout \{2'b01, pixel[3:0], 2'b10\}: header 01, pixel, tail 10 \\
+1 & 1 & 1, pos\_x[5:4] $\to$ bits 5:4 & pos\_x[3:0] & full layout \{2'b11, pos\_x[5:0]\}: header 11, column \\
+2 & 0 & 0, pos\_y[5:4] $\to$ bits 5:4 & pos\_y[3:0] & full layout \{2'b00, pos\_y[5:0]\}: header 00, row \\
+3 & bits 7:4 1010 & bits 3:0 crc4 & --- & sync nibble 1010 plus CRC-4 \\
+\bottomrule\end{tabular}\end{center}
+
+Equivalently, byte 3 is \{4'b1010, crc4\}: \textbf{bits 7:4 = 1010, bits 3:0 = crc4}.
+
+CRC-4: poly x\textasciicircum{}4+x+1 (tap word 4'h3), init 4'hF, MSB first over the 24
+bits \{byte0, byte1, byte2\} (pixel, pos\_x, pos\_y with their headers and tail).
+A packet is \textbf{valid} only if byte 0 header and tail, byte 1 header, byte 2
+header, the 1010 sync nibble, and the CRC-4 match. ("Valid
+packet" is the protocol term; it is unrelated to the accept input, which is
+the downstream consumption condition.)
+
+
+pixel\_valid is a one-cycle pulse. pixel, pos\_x, pos\_y, and the matching
+frame flag are registered in the same cycle and remain stable until the next
+accepted packet. input\_first and input\_last are asserted \textbf{only} in a
+cycle where pixel\_valid is high; both are 0 in every other cycle. hdr\_ok
+is a separate one-cycle pulse with no pixel beat.
+
+accept is sampled in the cycle the 32nd bit is decoded:
+
+\begin{itemize}\small
+  \item accept = 1 and a header was seen: the beat is emitted (pixel\_valid = 1).
+  \item accept = 1 but no header was seen: err\_pulse/err\_code = 11 (protocol).
+  \item accept = 0: no beat is emitted; err\_pulse/err\_code = 10 report the
+\end{itemize}
+refused beat.
+
+The module does not generate a busy flag. person\_cnn\_top routes its own
+busy output, which is high only during compute. Input acceptance is governed
+by the top FSM: image states accept, compute and the post-readback guard do
+not.
+
+Event sequence for one packet:
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l X X@{}}\toprule
+\textbf{Event} & \textbf{State before} & \textbf{Action} & \textbf{State after} \\ \midrule
+cs\_sync low & S\_IDLE & Clear bit counter and shift register & S\_RECV \\
+sck\_rise, bit\_cnt 0--30 & S\_RECV & Shift mosi\_sync into sr\_ff, increment bit\_cnt & S\_RECV \\
+cs\_sync high before bit 31 & S\_RECV & Abort, clear counter, err\_code = 11 & S\_IDLE \\
+sck\_rise, bit\_cnt = 31 & S\_RECV & Decode \{sr\_ff[30:0], mosi\_sync\}; apply valid/accept gate & S\_DONE \\
+cs\_sync high & S\_DONE & --- & S\_IDLE \\
+sck\_rise & S\_DONE & Ignore data, err\_code = 11 & S\_DONE \\
+\bottomrule\end{tabularx}\end{center}
+
+Beat-level examples at the decode cycle (cycle N) and the following cycle
+(N+1):
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l l@{}}\toprule
+\textbf{Cycle} & \textbf{accept} & \textbf{packet valid} & \textbf{pixel\_valid} & \textbf{input\_first / input\_last} & \textbf{err\_pulse / err\_code} & \textbf{Effect} \\ \midrule
+N & 1 & yes, (0,0) & 0 & 0 / 0 & 0 / 00 & Decode, register beat \\
+N+1 & 1 & --- & 1 & 1 / 0 & 0 / 00 & Frame starts \\
+N & 1 & yes, (63,63) & 0 & 0 / 0 & 0 / 00 & Decode, register beat \\
+N+1 & 1 & --- & 1 & 0 / 1 & 0 / 00 & Frame ends \\
+N & 0 & yes & 0 & 0 / 0 & 0 / 00 & Decode; beat refused \\
+N+1 & 0 & --- & 0 & 0 / 0 & 1 / 10 & Error visible, no beat \\
+N & 1 & no & 0 & 0 / 0 & 0 / 00 & Decode; bad packet \\
+N+1 & 1 & --- & 0 & 0 / 0 & 1 / 01 & Error visible, no beat \\
+\bottomrule\end{tabular}\end{center}
+
+
+input\_first accompanies the accepted valid pixel at pos\_x = 0, pos\_y = 0.
+input\_last accompanies the accepted valid pixel at pos\_x = 63, pos\_y = 63.
+A packet counter runs internally as a debug consistency check (see §10); it
+does \textbf{not} define the frame.
+\subsection{Hành vi Reset}
+Synchronous, active at RS\_LV (rst\_n == RS\_LV). On reset the FSM enters
+S\_IDLE; the synchronizers, SCK history, bit counter, shift register, debug
+packet counter, error counter, and all output registers reset to 0.
+
+Every module in the design now uses the same synchronous, active-low reset,
+sampled on the rising clk edge. Hold rst\_n low for at least one clk edge.
+rst\_n is the fixed project port name regardless of RS\_LV (CodingStyle §1);
+with RS\_LV = 1 the name does not indicate polarity --- the assertion condition
+is rst\_n == RS\_LV.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Clock domain: single clk at 50 MHz. sck, mosi, and cs are
+\end{itemize}
+asynchronous inputs synchronized through two flip-flops; they are not clock
+domains.
+\begin{itemize}\small
+  \item Supported SCK: nominal 2.5 MHz, max 12.5 MHz (clk / 4 at 50 MHz).
+  \item Bit acquisition: one MOSI bit per detected SCK rising edge, 32 bits per
+\end{itemize}
+packet.
+\begin{itemize}\small
+  \item Decode timing: on the 32nd rising edge the module decodes
+\end{itemize}
+\{sr\_ff[30:0], mosi\_sync\} in that same clk cycle and registers the result.
+\begin{itemize}\small
+  \item Packet duration: 32 SCK cycles = 640 clk cycles = 12.8 $\mu$s at 2.5 MHz SCK.
+  \item Full frame (4096 packets): 131072 SCK cycles = 52.43 ms at 2.5 MHz SCK.
+  \item Output latency: pixel\_valid is registered one clk after the synchronized
+\end{itemize}
+32nd SCK rising edge; at most 4 clk cycles from the physical pin event,
+including two-flop synchronization and edge detection.
+\begin{itemize}\small
+  \item Output pulse width: one clk cycle for pixel\_valid, both flags, and
+\end{itemize}
+err\_pulse.
+\begin{itemize}\small
+  \item Throughput: one accepted packet per 32 SCK cycles ($\le$ 78k packets/s at
+\end{itemize}
+2.5 MHz); no back-pressure.
+\subsection{Mô tả chức năng chi tiết}
+The module synchronizes sck, mosi, and cs through two flip-flops, detects
+rising edges of the synchronized SCK, and shifts MOSI into a 32-bit register on
+each detected edge while cs is low. After 32 bits it decodes the four bytes
+and validates the fixed header/tail bits, the sync nibble, and the three
+CRC-4.
+
+A valid packet is emitted as a pixel beat only when accept is high. The beat
+carries the decoded pixel and position and a position-derived frame flag:
+input\_first at (0,0), input\_last at (63,63). Invalid packets, beats
+refused because accept was low, partial packets aborted by cs, extra SCK
+edges, and frame-boundary count mismatches all raise err\_pulse with an
+err\_code and increment the saturating err\_count. cs rising clears the
+receive state and aborts a partial packet.
+
+Because frame flags come from positions, a corrupted or lost packet leaves a
+hole in its own frame and does not shift later frames. A lost (0,0) costs
+that frame only; the next (0,0) resynchronizes.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item SCK must not exceed clk / 4 (12.5 MHz at 50 MHz); 2.5 MHz is the operating
+\end{itemize}
+point. A skewed duty cycle or large clock jitter eats the 4$\times$ oversampling
+margin.
+\begin{itemize}\small
+  \item The master must keep cs low at least 5 clk cycles (100 ns at 50 MHz)
+\end{itemize}
+before the first SCK rising edge and at least 3 clk cycles (60 ns) after the
+last falling edge, and must keep cs high at least 3 clk cycles between
+transactions so the synchronizers see the boundary.
+\begin{itemize}\small
+  \item Exactly 8 SCK rising edges per header interval and 32 per packet interval.
+  \item A header is accepted only in T\_IDLE or T\_RX. A new frame may start only
+\end{itemize}
+when spi\_busy = 0, spi\_result\_ready = 0, and the 100-clk guard has
+expired. spi\_busy alone is not sufficient: it is low during T\_RX, T\_RES,
+and T\_GAP.
+\begin{itemize}\small
+  \item If a frame stalls, send a new 0xA5 header followed by the whole frame. The
+\end{itemize}
+header resets the packet counter and pulses hdr\_ok, which restarts
+rx\_buffer; this is the only resynchronization path. A packet retransmitted
+without a header is rejected.
+\begin{itemize}\small
+  \item (0,0) must be the first packet of a frame and (63,63) the last. Position
+\end{itemize}
+flags assume raster order; a shuffled stream can assert input\_last early.
+A frame with a missing or duplicated packet raises err\_code = 11 at
+(63,63).
+\begin{itemize}\small
+  \item The top must build a sticky per-frame frame\_err\_ff from err\_pulse (set on
+\end{itemize}
+any error during reception, cleared on the next accepted header) and pass it
+to spi\_result\_sender as frame\_err, so the master learns the readback
+result is untrusted and retransmits the frame. Without it, a hole silently
+leaves the previous frame's pixel (or power-up garbage) and the CNN result
+looks valid.
+\begin{itemize}\small
+  \item busy is a combinational tstate decode; the top registers it as
+\end{itemize}
+spi\_busy for the pad. Use spi\_busy on the master side.
+\begin{itemize}\small
+  \item accept must stay high for the whole frame. It is high only in T\_IDLE and
+\end{itemize}
+T\_RX; during compute, result-pending, and the guard, the top masks the
+collector's cs high, so packets and headers are ignored without an error.
+\begin{itemize}\small
+  \item A dropped pixel is not repaired by rx\_buffer: it merges incoming nibbles
+\end{itemize}
+against existing memory, so a hole leaves the previous frame's pixel in that
+location. The top should treat any err\_pulse during reception as a reason
+to discard that frame and ask the master to retransmit.
+\begin{itemize}\small
+  \item pkt\_cnt\_ff is a debug consistency check only. On (0,0) it must read 0 and
+\end{itemize}
+on (63,63) it must read 4095; a mismatch raises err\_code = 11 (the frame
+had a hole or duplicate) but does not change the frame flags.
+\begin{itemize}\small
+  \item input\_first and input\_last are single-cycle pulses, asserted only with
+\end{itemize}
+pixel\_valid; downstream logic must sample them with clk.
+\begin{itemize}\small
+  \item rst\_n is synchronous and active-low; hold it low for at least one clk
+\end{itemize}
+edge. All modules in the design share this reset, so no reset synchronizer is
+required. The port name does not indicate polarity when RS\_LV = 1.
+\begin{itemize}\small
+  \item Integration: this module is a submodule of person\_cnn\_top. The top feeds it
+\end{itemize}
+the shared spi\_cs only in T\_IDLE/T\_RX, drives accept from the internal
+rx\_buffer.accept net, uses hdr\_ok to restart rx\_buffer and as the
+frame-start pulse, and routes the beat outputs to the rx\_buffer stream
+inputs. The master-facing busy pin is spi\_busy, the registered copy of the
+top's busy; it is not a collector output. MISO is driven by
+spi\_result\_sender; this module never drives miso.
+
+\section{Đặc tả vận hành: \texttt{spi\_result\_sender}}
+\label{sec:proto_spi_result_sender}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+\textbf{SPI side.} Mode 0 (CPOL = 0, CPHA = 0), MSB first. sck idles low, cs
+idles high. The master reads only while result\_ready = 1. A read transaction
+is one cs-low interval with exactly 48 SCK cycles: cs falls at least
+5 clk cycles before the first SCK rising edge, 48 bits are clocked, and
+cs stays low at least 3 clk cycles after the last rising edge. The master
+samples miso on SCK rising edges. After the 48th bit, miso drives 0 until
+cs rises.
+
+\textbf{Packet format} (48 bits, MSB first):
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l@{}}\toprule
+\textbf{Bits} & \textbf{Content} \\ \midrule
+47:16 & result[31:0] \\
+15 & person \\
+14 & frame\_err \\
+13:8 & 6'b0 reserved \\
+7:0 & crc8 \\
+\bottomrule\end{tabularx}\end{center}
+
+Byte view:
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l@{}}\toprule
+\textbf{Byte} & \textbf{Content} \\ \midrule
+0 & result[31:24] \\
+1 & result[23:16] \\
+2 & result[15:8] \\
+3 & result[7:0] \\
+4 & \{person, frame\_err, 6'b000000\} \\
+5 & crc8 \\
+\bottomrule\end{tabularx}\end{center}
+
+crc8 = CRC-8, polynomial x\textasciicircum{}8+x\textasciicircum{}2+x+1 (tap word 8'h07), init 8'hFF, MSB
+first, computed over the 40 bits \{result[31:0], person, frame\_err, 6'b0\}. The
+master recomputes it and discards the packet on mismatch. Because the init is
+nonzero, an all-zero 48-bit frame is invalid: a second read or a stuck-low
+MISO fails CRC. A real D=0 packet carries crc8 = 8'h39. frame\_err = 1 means
+the pixel frame that produced this result had at least one collector error
+(rejected/refused packet or a frame-boundary mismatch); the result is
+untrustworthy and should trigger a frame retransmit.
+
+\textbf{Result handshake.} result\_valid is a one-cycle input pulse. It is latched
+into an internal pending register. The packet is built (tx\_ff) only while
+cs is high; result\_ready is asserted when tx\_ff holds a complete
+packet. A complete 48-bit read clears result\_ready, clears tx\_loaded, and
+pulses read\_done. A second read returns zero. An aborted read (CS rising
+before bit 48) keeps the packet and result\_ready, so the master may retry.
+frame\_start (accepted header) clears result\_ready, tx\_loaded, and any
+pending result.
+
+Event sequence for one readback:
+
+\begin{center}\scriptsize\begin{tabularx}{\textwidth}{@{}l l X X@{}}\toprule
+\textbf{Event} & \textbf{State before} & \textbf{Action} & \textbf{State after} \\ \midrule
+result\_valid, cs\_sync high & S\_IDLE & CRC + load tx\_ff, set result\_ready & S\_IDLE \\
+cs\_sync low, tx\_loaded & S\_IDLE & Clear bit counter, preload miso with bit 47 & S\_SHIFT \\
+sck\_rise, bit 0--46 & S\_SHIFT & Shift tx\_ff, drive next bit, increment counter & S\_SHIFT \\
+sck\_rise, bit 47 & S\_SHIFT & Drive miso = 0 & S\_DONE \\
+cs\_sync high & S\_SHIFT & Abort; keep packet and result\_ready & S\_IDLE \\
+cs\_sync high & S\_DONE & Complete; clear result\_ready/tx\_loaded, pulse read\_done & S\_IDLE \\
+frame\_start & any & Clear result\_ready, tx\_loaded, pending result & unchanged \\
+\bottomrule\end{tabularx}\end{center}
+
+Beat-level example:
+
+\begin{center}\tiny\begin{tabular}{@{}l l l l l l l@{}}\toprule
+\textbf{Cycle} & \textbf{cs\_sync} & \textbf{sck\_rise} & \textbf{bit\_cnt} & \textbf{miso} & \textbf{result\_ready} & \textbf{State after} \\ \midrule
+N & 0 & 0 & 0 & tx[47] & 1 & S\_SHIFT \\
+N+k & 0 & 1 & 0 & tx[46] (next bit) & 1 & S\_SHIFT \\
+... &  &  &  &  &  &  \\
+N+m & 0 & 1 & 47 & 0 & 1 & S\_DONE \\
+M & 1 & --- & 47 & 0 & 1 & S\_IDLE \\
+F & --- & --- & --- & 0 & 0 & S\_IDLE (frame\_start) \\
+\bottomrule\end{tabular}\end{center}
+\subsection{Hành vi Reset}
+Synchronous, active at RS\_LV (rst\_n == RS\_LV). On reset the FSM enters
+S\_IDLE; the synchronizers, SCK history, bit counter, result latch, pending
+flag, TX register, tx\_loaded, miso, and result\_ready reset to 0.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+\begin{itemize}\small
+  \item Clock domain: single clk at 50 MHz. sck and cs are asynchronous
+\end{itemize}
+inputs synchronized through two flip-flops.
+\begin{itemize}\small
+  \item Supported SCK: $\le$ clk/8 (6.25 MHz at 50 MHz); 2.5 MHz recommended.
+  \item Transaction: 48 SCK cycles. 19.2 $\mu$s at 2.5 MHz.
+  \item MISO timing: bit 47 is preloaded after cs\_sync falls; each later bit is
+\end{itemize}
+registered on the detected SCK rising edge, 2--3 clk after the physical edge
+and at least 5 clk before the next edge.
+\begin{itemize}\small
+  \item result\_valid to result\_ready: 1 clk when cs is high; deferred until
+\end{itemize}
+the current readback ends and cs returns high otherwise.
+\begin{itemize}\small
+  \item result\_ready clear: one clk after a complete 48-bit read (read\_done),
+\end{itemize}
+or on frame\_start.
+\begin{itemize}\small
+  \item Throughput: one 48-bit readback per result; a second read returns zero.
+\end{itemize}
+\subsection{Mô tả chức năng chi tiết}
+The module synchronizes sck and cs through two flip-flops and detects
+rising edges of the synchronized SCK. A one-cycle result\_valid latches
+\{frame\_err, person, result\} into an internal pending register. While cs
+is high, a pending result is expanded into the 48-bit packet
+\{result, person, frame\_err, 6'b0, crc8\}, loaded into the TX shift register,
+and announced on result\_ready.
+
+When the master lowers cs, the FSM copies the stored packet into a
+per-transaction shift register, preloads miso with the packet MSB, and shifts
+the remaining bits out on SCK rising edges. After 48 bits miso is held
+at 0. A complete read (CS rising in S\_DONE) consumes the packet: read\_done
+pulses, result\_ready clears, tx\_loaded clears, and a second read returns
+zero. An early cs high aborts the transaction but keeps the packet available,
+so the master may retry. frame\_start also invalidates the result.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item SCK must not exceed clk/8 (6.25 MHz at 50 MHz); 2.5 MHz is recommended.
+  \item The master must read only while result\_ready = 1.
+  \item cs must be low at least 5 clk cycles before the first SCK rising edge
+\end{itemize}
+and at least 3 clk cycles after the last rising edge. Exactly 48 SCK cycles
+per cs-low interval.
+\begin{itemize}\small
+  \item result\_valid must be a one-cycle pulse; result, person, and frame\_err
+\end{itemize}
+must be stable in that cycle. result\_valid must be generated one cycle
+after the people/D registers update (see integration below); an untimed
+result\_valid in the T\_DEC cycle latches the previous frame's person.
+\begin{itemize}\small
+  \item A result arriving during a readback is latched but not loaded until the
+\end{itemize}
+transaction ends and cs returns high.
+\begin{itemize}\small
+  \item An aborted transaction (cs high before bit 48) leaves result\_ready = 1
+\end{itemize}
+and the packet intact; the master may retry.
+\begin{itemize}\small
+  \item A completed read clears result\_ready and pulses read\_done; the packet is
+\end{itemize}
+consumed and a second read returns zero. A CRC failure must be recovered by
+re-running the frame, not by rereading.
+\begin{itemize}\small
+  \item frame\_start clears result\_ready and any pending result. The top asserts
+\end{itemize}
+it on an accepted 0xA5 header.
+\begin{itemize}\small
+  \item result\_ready is \textbf{not} a "not busy" signal for the next image frame; that
+\end{itemize}
+is spi\_busy. After reset both are 0. If result\_ready is 1 at startup, the
+top is in T\_RES; consume that result before sending a header.
+\begin{itemize}\small
+  \item Integration: this module is a submodule of person\_cnn\_top. The top wires
+\end{itemize}
+frame\_start from the accepted header, cs from the shared spi\_cs (routed
+only in T\_RES), result from fc\_D, person from people with
+result\_valid delayed one cycle, and frame\_err from a sticky top register
+set by collector err\_pulse. read\_done returns to the top FSM.
+\begin{itemize}\small
+  \item miso is driven by this module. The collector has no MISO driver.
+\end{itemize}
+
+\section{Đặc tả vận hành: \texttt{addr\_gen}}
+\label{sec:proto_addr_gen}
+\subsection{Giao thức giao tiếp (Interface Protocol)}
+Purely combinational; no handshake.
+\subsection{Hành vi Reset}
+No state; no reset port.
+\subsection{Đặc tính định thời (Timing Characteristics)}
+Combinational; no clocked latency.
+\subsection{Mô tả chức năng chi tiết}
+
+Layout assumption (from the source header): one memory word holds 8 channels of
+6 bits; the group stride is H*W; spatial order is y*W + x.
+\subsection{Ràng buộc sử dụng (Usage Constraints)}
+\begin{itemize}\small
+  \item in\_bounds = 0 means the tap reads padding (zero); the caller must force the
+\end{itemize}
+activation to zero rather than consuming addr.
+\begin{itemize}\small
+  \item addr is truncated to 12 bits, so the full address range must fit 4096 words.
+  \item The src\_img layout (packed two 4-bit pixels per word) differs from the
+\end{itemize}
+feature-map layout; addr for src\_img = 1 is a spatial pixel index, not the
+packed word index.
+\begin{itemize}\small
+  \item Not instantiated by the production RTL; integration must come from the caller.
+\end{itemize}
+

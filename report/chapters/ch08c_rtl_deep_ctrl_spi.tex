@@ -1,0 +1,144 @@
+\chapter{Phân tích Chuyên sâu Nhóm Module Điều khiển, Đệm ảnh và SPI}
+\label{ch:rtl_deep_ctrl}
+
+Nếu nhóm tính toán ở Chương~\ref{ch:rtl_deep_compute} quyết định tốc độ và độ chính xác số học của mạng CNN, thì 6 module điều khiển, đệm ảnh và giao tiếp SPI dưới đây (\texttt{person\_cnn\_top}, \texttt{person\_cnn\_top\_synth}, \texttt{job\_sched}, \texttt{rx\_buffer}, \texttt{spi\_collector\_oversample}, \texttt{spi\_result\_sender}) quyết định \textbf{độ tin cậy hệ thống, khả năng phục hồi lỗi và tính toàn vẹn dữ liệu ngoài đời thực}.
+
+\section{\texttt{person\_cnn\_top.v} --- Trục điều phối và Tầng bảo vệ Hệ thống}
+
+\texttt{person\_cnn\_top.v} chỉ chiếm 122 Logic Cells riêng (18 Register riêng), nhưng mọi bất biến (\textit{system invariants}) quan trọng nhất của thiết kế đều tập trung tại đây:
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng chuyển trạng thái và định tuyến tín hiệu chi tiết trong \texttt{person\_cnn\_top.v}}
+\label{tab:top_fsm_detail}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l c c c c c X@{}}
+\toprule
+\textbf{Trạng thái} & \texttt{img\_phase} & \texttt{rx\_cs} & \texttt{tx\_cs} & \texttt{busy} & \textbf{Điều kiện rời} & \textbf{Hành vi \& Ý nghĩa an toàn} \\
+\midrule
+\texttt{T\_IDLE} (0) & 1 & \texttt{spi\_cs} & 1 & 0 & \texttt{spi\_hdr\_ok} $\to$ \texttt{T\_RX} & Chờ header \texttt{0xA5}; mọi gói pixel đến sớm bị collector báo \texttt{ERR\_PROTO}. \\
+\texttt{T\_RX} (1) & 1 & \texttt{spi\_cs} & 1 & 0 & \texttt{frame\_ready} $\to$ \texttt{T\_RUN} & Nhận 4,096 gói pixel. Header \texttt{0xA5} lặp lại tự giữ \texttt{T\_RX} và restart \texttt{rx\_buffer}. \\
+\texttt{T\_RUN} (2) & 0 & 1 & 1 & 1 & \texttt{all\_done} $\to$ \texttt{T\_DEC} & Đang chạy 136 job conv + FC; SPI bị che hoàn toàn (không sinh lỗi, không đổi RAM). \\
+\texttt{T\_DEC} (3) & 0 & 1 & 1 & 1 & (1 clk) $\to$ \texttt{T\_RES} & Chốt \texttt{people <= fc\_people}; chu kỳ kế tiếp dựng \texttt{result\_valid\_ff = 1}. \\
+\texttt{T\_RES} (4) & 0 & 1 & \texttt{spi\_cs} & 0 & \texttt{spi\_read\_done} $\to$ \texttt{T\_GAP} & Phục vụ 1 lần đọc 48-bit. Header gửi trong lúc này bị collector bỏ qua vì \texttt{rx\_cs=1}. \\
+\texttt{T\_GAP} (5) & 0 & 1 & 1 & 0 & \texttt{gap\_cnt==99} $\to$ \texttt{T\_IDLE} & Khóa cả RX lẫn TX đúng 100 clk (2~$\mu$s @ 50 MHz) chống nhiễu đuôi CS. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Bốn đường ghép nối tinh tế dễ gây lỗi nếu bỏ sót}
+\begin{enumerate}
+  \item \textbf{Ghép \texttt{rx\_input\_first = spi\_input\_first | rx\_restart}:} Khi header \texttt{0xA5} đến, \texttt{rx\_restart = spi\_hdr\_ok} được phát lên mà không có \texttt{pixel\_valid}. Điều này ép \texttt{rx\_buffer} xóa cache cũ và nhảy về \texttt{S\_RX}. Sau đó gói pixel \texttt{(0,0)} đến kèm cả \texttt{spi\_input\_first} lẫn \texttt{spi\_pixel\_valid} mới thực sự bắt đầu nạp pixel 0.
+  \item \textbf{Quản lý cờ lỗi dính \texttt{frame\_err\_ff}:} Cờ này bị xóa bởi \texttt{spi\_frame\_start = spi\_hdr\_ok \&\& spi\_accept} và bị gài lên \texttt{1} bởi bất kỳ \texttt{spi\_err\_pulse} nào trong \texttt{img\_phase}. Cần lưu ý: nếu một gói bị mất hẳn trên đường dây (master bỏ qua không gửi, không sinh xung \texttt{spi\_err\_pulse}), chính bộ đếm chẩn đoán \texttt{pkt\_cnt\_ff} bên trong collector sẽ phát hiện lệch khi nhận gói \texttt{(63,63)} (lúc đó \texttt{pkt\_cnt\_ff != 4095}) và vẫn kích hoạt \texttt{ERR\_PROTO} $\to$ \texttt{frame\_err\_ff = 1}!
+  \item \textbf{Mux chia sẻ cổng đọc/ghi RAM giữa RX, Conv và FC:}
+  \begin{itemize}
+    \item Trong \texttt{rx\_phase = (T\_IDLE || T\_RX)}: \texttt{bank\_rd} thuộc về \texttt{rx\_raddr}, \texttt{u\_b0/u\_b1} nhận lệnh ghi từ \texttt{rx\_we0/rx\_we1}.
+    \item Trong \texttt{T\_RUN}: \texttt{bank\_rd} ưu tiên đường prefetch pool \texttt{dst\_rd\_addr[9:0]} khi \texttt{dst\_rd\_en = 1}, nếu không sẽ phục vụ \texttt{src\_addr[9:0]}. Điều này hoàn toàn không xung đột vì \texttt{dst\_rd\_en} chỉ bật ở pha \texttt{DRAIN} khi bộ phát tap \texttt{ACC} đã dừng!
+    \item Cổng đọc \texttt{conv\_s\_c} của mảng \texttt{S[0:28]} được mux giữa \texttt{fc\_s\_c} (khi \texttt{fc\_running = 1}) và \texttt{dbg\_s\_c} (chỉ dùng cho testbench).
+  \end{itemize}
+  \item \textbf{Phân biệt \texttt{busy} và \texttt{spi\_busy}:} Cả hai cùng mang mức logic \texttt{(tstate == T\_RUN || tstate == T\_DEC)}, nhưng \texttt{spi\_busy} đi qua 1 flip-flop để đảm bảo sạch glitch trước khi ra pad FPGA nối thẳng vào ngắt GPIO21 của ESP32 / D5 của FT232H.
+\end{enumerate}
+
+\section{\texttt{person\_cnn\_top\_synth.v} --- Vai trò của Lớp bọc Tổng hợp}
+
+Tại sao lại phải tách riêng \texttt{person\_cnn\_top\_synth.v} (31 dòng) thay vì tổng hợp trực tiếp \texttt{person\_cnn\_top.v}?
+\begin{itemize}
+  \item \texttt{person\_cnn\_top.v} có tới \textbf{35 cổng} (gồm 25 cổng debug \texttt{dbg\_*} rất rộng: 8 bus 24-bit = 192 chân!). Nếu tổng hợp trực tiếp lên EP4CE6E22C8 (chỉ có 92 chân I/O!), Quartus sẽ báo lỗi \textbf{không đủ chân vật lý}!
+  \item Lớp bọc \texttt{person\_cnn\_top\_synth.v} cố định \texttt{dbg\_s\_c = 5'd0}, bỏ trống toàn bộ các ngõ ra \texttt{dbg\_*}, và chỉ phơi bày đúng \textbf{10 chân giao tiếp thực tế} (\texttt{clk, rst\_n, spi\_sck, spi\_mosi, spi\_cs, spi\_miso, spi\_busy, spi\_result\_ready, busy, people}). Nhờ đó trình tối ưu hóa của Quartus cắt bỏ hoàn toàn đường dây debug thừa mà không cần dùng \texttt{`ifdef} phức tạp làm khác biệt giữa mã mô phỏng và mã silicon.
+\end{itemize}
+
+\section{\texttt{job\_sched.v} --- Điều phối An toàn Trên Ring Buffer 4 Hàng}
+
+Bộ lập lịch \texttt{job\_sched.v} (148 Logic Cells, 49 Register) thực chất là một \textbf{máy chứng minh điều kiện phụ thuộc dữ liệu bằng phần cứng} (\textit{hardware dependency enforcer}):
+\begin{itemize}
+  \item \textbf{Trong Pha 1 ($q = 0..15$):} Cặp hàng L1 $(2q, 2q+1)$ có trường tiếp nhận $3\times 3$ trải qua các hàng pooled của L0 là $[2q-1,\ 2q+2]$. Bằng cách kiểm tra điều kiện \texttt{next\_l0 <= min(2*q+2, 31)} trước khi phát L1, ring buffer 4 hàng \texttt{u\_b2} luôn chứa đúng 4 hàng mới nhất mà L1 cần. Ví dụ tại $q=0$: sinh L0 các cặp hàng \texttt{(0,1)}, \texttt{(2,3)}, \texttt{(4,5)} $\Rightarrow$ tạo đủ 3 hàng pooled L0 là \texttt{0, 1, 2} rồi mới phát L1 \texttt{(0,1)}. Từ $q=1$ trở đi, mỗi bước chỉ cần sinh thêm 2 hàng pooled mới của L0 (4 hàng conv) rồi chạy 1 cặp L1!
+  \item \textbf{Trong Pha 2 ($pq = 0..7$):} Tương tự, sinh L2 đến $\min(2pq+2, 15)$ rồi chạy cặp hàng L3 $(2pq, 2pq+1)$ để hoàn tất hàng pooled $pq$ của L3 ghi vào \texttt{u\_b2}. Ngay khi có đủ dữ liệu cho hàng $pq-1$ của L4 (tức sau khi L3 ghi xong $pq$, vì cửa sổ $3\times 3$ của L4 hàng $pq-1$ cần hàng L3 từ $pq-2$ đến $pq$), job \texttt{K\_L4M} được chạy \emph{ngay lập tức} trước khi \texttt{u\_b2} kịp quay vòng ghi đè!
+  \item \textbf{Barrier cứng \texttt{S\_WAIT}:} Bộ lập lịch không bao giờ phát \texttt{job\_valid} mới trước khi thấy \texttt{job\_done = 1}. Điều này loại bỏ 100\% nguy cơ hai job đọc/ghi đè lên nhau trên \texttt{u\_b0/u\_b1/u\_b2/u\_t1} hay thanh ghi \texttt{hold[]}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Thứ tự xen kẽ đầy đủ của Pha 1 (96 jobs) và Pha 2 (40 jobs) trong \texttt{job\_sched.v}}
+\label{tab:sched_trace_summary}
+\small
+\begin{tabular}{@{}l c c c p{6.2cm}@{}}
+\toprule
+\textbf{Bước} & \textbf{L0 rows} & \textbf{L1 rows} & \textbf{L2/L3/L4 rows} & \textbf{Ghi chú phụ thuộc dữ liệu trên ring 4 hàng} \\
+\midrule
+P1, $q=0$ & 0..5 (6) & 0, 1 (2) & --- & Tạo hàng pooled L0 = 0, 1, 2 vào \texttt{u\_b2} (slot 0,1,2). \\
+P1, $q=1$ & 6..9 (4) & 2, 3 (2) & --- & Ghi đè slot 3, 0 (hàng L0=3,4); L1 cần L0=1..4 (đủ!). \\
+P1, $q=2..14$ & 4 rows/$q$ & 2 rows/$q$ & --- & Chế độ ổn định: 1 cặp L1 ghi 1 hàng vào \texttt{T1}. \\
+P1, $q=15$ & 62, 63 (đủ) & 30, 31 (2) & --- & \texttt{tgt0} kẹp tại 31; không phát quá biên ảnh. \\
+P2, $pq=0$ & --- & --- & L2: 0..2; L3: 0,1 & Chưa đủ hàng L3=1 nên chưa chạy L4 hàng 0. \\
+P2, $pq=1..6$ & --- & --- & L2: +2; L3: +2; L4: $pq-1$ & Ngay sau L3 cặp $pq$, chạy L4 hàng $pq-1$. \\
+P2, $pq=7$ & --- & --- & L2: 15; L3: 14,15; L4: 6 & Kết thúc toàn bộ L2 và L3. \\
+P2, $pq=8$ & --- & --- & L4: 7 (\texttt{K\_L4L}) & Hàng L4 cuối cùng dùng biên padding dưới; sang \texttt{S\_FCST}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{\texttt{rx\_buffer.v} --- Chiến lược Xử lý Mọi Tình huống Biên của Dòng Pixel}
+
+\texttt{rx\_buffer.v} (81 Logic Cells, 32 Register) xử lý một bài toán phần cứng kinh điển: \textbf{làm sao ghi ngẫu nhiên 4-bit vào RAM 9-bit đóng gói 2 pixel/từ với độ trễ đọc 1 chu kỳ mà không làm tụt thông lượng dưới 1 pixel/clock?} Bảng~\ref{tab:rx_edge_cases} giải thích cách FSM 7 trạng thái xử lý từng tình huống khó.
+
+\begin{table}[htbp]
+\centering
+\caption{Cách \texttt{rx\_buffer.v} xử lý các tình huống biên quan trọng của dòng pixel}
+\label{tab:rx_edge_cases}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Tình huống biên} & \textbf{Cơ chế xử lý bên trong \texttt{rx\_buffer.v}} \\
+\midrule
+Hai pixel liên tiếp cùng từ nhớ (\texttt{same\_word}) & Xảy ra ở mọi cặp $(2k, 2k+1)$ khi gửi kiểu raster! Thay vì flush rồi đọc lại (tốn 2 clk), bit mới được trộn thẳng vào dữ liệu cache (\texttt{d\_pend\_q} nếu read đang bay, \texttt{cw\_merge} nếu read đã xong) mà \textbf{không truy cập RAM}. \\
+Chuyển sang từ nhớ mới khi từ cũ chưa xong đọc & Ở chu kỳ \texttt{take}, mạch vừa phát lệnh \textbf{ghi từ cũ} (lấy giá trị \texttt{d\_pend} đã trộn từ \texttt{rd\_word}) vừa phát lệnh \textbf{đọc từ mới} cùng lúc vì \texttt{mem\_bank6} có 1 cổng đọc + 1 cổng ghi độc lập! \\
+Khoảng nghỉ giữa luồng (\texttt{pixel\_valid = 0}) & Ở trạng thái \texttt{S\_RD}, chu kỳ nghỉ đầu tiên trộn \texttt{rd\_word} vào \texttt{cw\_data} rồi sang \texttt{S\_CACHE}. Chu kỳ nghỉ thứ hai xả (flush) \texttt{cw\_data} xuống RAM và về \texttt{S\_RX}. \\
+\texttt{input\_last} không đi kèm \texttt{pixel\_valid} & Điều kiện \texttt{take} bằng 0 $\Rightarrow$ \textbf{bỏ qua hoàn toàn}, không bao giờ chốt nhầm \texttt{frame\_ready}! (Đã kiểm ở kịch bản \texttt{RX5} của \texttt{tb\_rx\_proto}.) \\
+Pixel cuối rơi vào từ mới vs từ đang cache & Nếu từ mới $\to$ \texttt{S\_RD\_L} (tốn 4 clk tới \texttt{frame\_ready}); nếu từ đang cache $\to$ \texttt{S\_CACHE\_L} (tốn 3 clk tới \texttt{frame\_ready}). \\
+\texttt{input\_first} không kèm \texttt{pixel\_valid} & Nhánh ưu tiên từ mọi trạng thái (do header \texttt{0xA5}): hủy sạch cache cũ, hạ \texttt{ready <= 0}, quay thẳng về \texttt{S\_RX}. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{\texttt{spi\_collector\_oversample.v} --- Phân tích Chi tiết Đường đi Lỗi và Bộ đếm}
+
+Khối \texttt{spi\_collector\_oversample.v} (149 Logic Cells, 81 Register) là ``lá chắn'' đầu tiên bảo vệ lõi CNN khỏi nhiễu dây nhảy, sai xung SCK hay gói dữ liệu hỏng từ master. Dưới đây là 6 điểm kỹ thuật cần đặc biệt lưu ý khi đọc hoặc kiểm thử khối này:
+\begin{enumerate}
+  \item \textbf{Cách phân biệt header \texttt{0xA5} với giao dịch cụt (abort):} Cả hai đều xảy ra khi \texttt{cs\_sync\_ff} lên 1 ở trạng thái \texttt{S\_RECV} (trước bit 31). Mạch kiểm tra chính xác điều kiện \texttt{hdr\_valid = (bit\_cnt\_ff == 6'd8) \&\& (sr\_ff[7:0] == 8'hA5)}. Chỉ cần sai 1 xung (7 hoặc 9 xung SCK) hoặc sai 1 bit trong byte \texttt{0xA5}, sự kiện lập tức bị phân loại thành lỗi \texttt{ERR\_PROTO}.
+  \item \textbf{Phân biệt \texttt{ERR\_REFUSED} khi header đến lúc \texttt{accept = 0}:} Nếu master gửi đúng header \texttt{0xA5} đúng 8 xung nhưng \texttt{accept == 0}, mạch không phát \texttt{hdr\_ok} mà phát \texttt{err\_pulse} kèm \texttt{err\_code = ERR\_REFUSED (2'b10)} (lưu ý ở cấp \texttt{person\_cnn\_top}, trong các pha \texttt{T\_RUN/T\_DEC/T\_RES/T\_GAP}, \texttt{rx\_cs} vốn bị khóa ở 1 nên collector không hề nhìn thấy giao dịch đó).
+  \item \textbf{Xử lý gói thừa xung SCK (\texttt{extra\_evt}):} Sau bit thứ 32 (\texttt{bit\_cnt\_ff == 31}), FSM chuyển sang \texttt{S\_DONE} và khóa \texttt{bit\_cnt\_ff}. Nếu master vô tình phát thêm xung thứ 33 trước khi nhả CS, dữ liệu của gói 32-bit \emph{không} bị làm hỏng nhưng mạch phát ngay \texttt{ERR\_PROTO}.
+  \item \textbf{Đặt lại \texttt{hdr\_seen\_ff} sau gói \texttt{(63,63)}:} Ngay khi chấp nhận gói pixel cuối cùng \texttt{(63,63)}, cờ \texttt{hdr\_seen\_ff} tự động xóa về 0. Do đó, khung ảnh tiếp theo \textbf{bắt buộc} phải mở đầu lại bằng header \texttt{0xA5} mới!
+  \item \textbf{Bộ đếm lỗi bão hòa \texttt{err\_count[7:0]}:} Chỉ tăng khi \texttt{err\_count != 255}, tránh hiện tượng tràn quay vòng về 0 gây hiểu nhầm rằng không có lỗi.
+  \item \textbf{Tại sao \texttt{pixel\_valid} và \texttt{err\_pulse} là xung 1 chu kỳ?} Để đảm bảo mỗi sự kiện chỉ được đếm/tiêu thụ đúng một lần ở miền 50 MHz mà không cần mạch phát hiện cạnh lại ở \texttt{rx\_buffer} hay \texttt{person\_cnn\_top}.
+\end{enumerate}
+
+\section{\texttt{spi\_result\_sender.v} --- Phân tích Chi tiết Các Đường Tranh chấp (\textit{Race Conditions})}
+
+\texttt{spi\_result\_sender.v} (176 Logic Cells, 138 Register) phải xử lý khéo léo các tình huống biên hiếm gặp giữa hai phía nội bộ (\texttt{clk 50 MHz}) và bên ngoài (\texttt{sck, cs}):
+\begin{itemize}
+  \item \textbf{Tranh chấp 1: \texttt{result\_valid} đến đúng lúc đang đọc dở gói trước (\texttt{cs\_sync == 0}):} Mạch vẫn chốt an toàn kết quả mới vào \texttt{res\_ff} và dựng \texttt{res\_pend\_ff = 1}, nhưng \emph{chỉ nạp sang \texttt{tx\_ff}} sau khi \texttt{cs\_sync} quay lại mức 1. Nhờ vậy gói đang truyền trên dây không bao giờ bị xé đôi giữa 2 ảnh khác nhau!
+  \item \textbf{Tranh chấp 2: \texttt{result\_valid} đến đúng chu kỳ \texttt{load\_now}:} Trong nhánh \texttt{if (load\_now)}, dòng lệnh \texttt{res\_pend\_ff <= result\_valid;} (thay vì xóa cứng về 0) giúp giữ lại cờ chờ cho kết quả vừa mới đến đúng chu kỳ đó --- không bị nuốt mất gói!
+  \item \textbf{Tranh chấp 3: \texttt{read\_complete} xảy ra cùng chu kỳ với \texttt{frame\_start}:} \texttt{read\_complete} có độ ưu tiên cao nhất trong khối \texttt{always}, xóa \texttt{tx\_loaded\_ff}, \texttt{result\_ready}, \texttt{res\_pend\_ff} và phát \texttt{read\_done = 1}.
+  \item \textbf{Bảo vệ đường \texttt{miso}:} Bất cứ khi nào FSM ở \texttt{S\_IDLE}, \texttt{S\_DONE}, hoặc bị abort (\texttt{S\_SHIFT \&\& cs\_sync\_ff}), \texttt{miso} đều bị ép chặt về \texttt{1'b0} (không để nổi/giữ bit cũ của gói trước).
+  \item \textbf{Tại sao \texttt{spi\_result\_sender} tốn 138 Flip-Flop (nhiều hơn collector 81 FF)?} Vì phải giữ đồng thời 3 thanh ghi lớn: \texttt{res\_ff} (34-bit) + \texttt{tx\_ff} (48-bit) + \texttt{tx\_sr\_ff} (48-bit) = 130 FF, cộng thêm synchronizer và bộ đếm bit!
+\end{itemize}
+
+\begin{engnote}[Bảng kiểm tra chéo tài nguyên nhóm Điều khiển \& SPI (Quartus Dec 13)]
+Tổng tài nguyên của cả 6 khối điều phối, đệm ảnh và giao tiếp ngoại vi ngoài \texttt{conv\_layer/gap\_fc/RAM}:
+\begin{center}\small
+\begin{tabular}{@{}l r r r l@{}}
+\toprule
+\textbf{Khối} & \textbf{LC} & \textbf{Reg} & \textbf{M9K} & \textbf{Tỷ trọng LE (trên 4,082)} \\
+\midrule
+\texttt{person\_cnn\_top\_synth} + \texttt{top} (riêng) & 123 & 18 & 0 & 3.0\% \\
+\texttt{job\_sched} & 148 & 49 & 0 & 3.6\% \\
+\texttt{rx\_buffer} & 81 & 32 & 0 & 2.0\% \\
+\texttt{spi\_collector\_oversample} & 149 & 81 & 0 & 3.6\% \\
+\texttt{spi\_result\_sender} & 176 & 138 & 0 & 4.3\% \\
+\midrule
+\textbf{Tổng hạ tầng hệ thống} & \textbf{677} & \textbf{318} & \textbf{0} & \textbf{16.6\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Chỉ với \textbf{16.6\% tổng số LE và 0 M9K}, dự án đã trang bị đầy đủ bộ lập lịch fuse hai pha, RMW write cache và giao tiếp SPI single-CS có bảo vệ CRC-4/CRC-8 công nghiệp!
+\end{engnote}

@@ -1,0 +1,203 @@
+[iter_p2w4a6_in4] device: cuda  out: runs/new_run
+  loaded 5000/40688 images from data/dataset_full/val
+  loaded 10000/40688 images from data/dataset_full/val
+  loaded 15000/40688 images from data/dataset_full/val
+  loaded 20000/40688 images from data/dataset_full/val
+  loaded 25000/40688 images from data/dataset_full/val
+  loaded 30000/40688 images from data/dataset_full/val
+  loaded 35000/40688 images from data/dataset_full/val
+  loaded 40000/40688 images from data/dataset_full/val
+  loaded 5000/176509 images from data/dataset_full/train
+  loaded 10000/176509 images from data/dataset_full/train
+  loaded 15000/176509 images from data/dataset_full/train
+  loaded 20000/176509 images from data/dataset_full/train
+  loaded 25000/176509 images from data/dataset_full/train
+  loaded 30000/176509 images from data/dataset_full/train
+  loaded 35000/176509 images from data/dataset_full/train
+  loaded 40000/176509 images from data/dataset_full/train
+  loaded 45000/176509 images from data/dataset_full/train
+  loaded 50000/176509 images from data/dataset_full/train
+  loaded 55000/176509 images from data/dataset_full/train
+  loaded 60000/176509 images from data/dataset_full/train
+  loaded 65000/176509 images from data/dataset_full/train
+  loaded 70000/176509 images from data/dataset_full/train
+  loaded 75000/176509 images from data/dataset_full/train
+  loaded 80000/176509 images from data/dataset_full/train
+  loaded 85000/176509 images from data/dataset_full/train
+  loaded 90000/176509 images from data/dataset_full/train
+  loaded 95000/176509 images from data/dataset_full/train
+  loaded 100000/176509 images from data/dataset_full/train
+  loaded 105000/176509 images from data/dataset_full/train
+  loaded 110000/176509 images from data/dataset_full/train
+  loaded 115000/176509 images from data/dataset_full/train
+  loaded 120000/176509 images from data/dataset_full/train
+  loaded 125000/176509 images from data/dataset_full/train
+  loaded 130000/176509 images from data/dataset_full/train
+  loaded 135000/176509 images from data/dataset_full/train
+  loaded 140000/176509 images from data/dataset_full/train
+  loaded 145000/176509 images from data/dataset_full/train
+  loaded 150000/176509 images from data/dataset_full/train
+  loaded 155000/176509 images from data/dataset_full/train
+  loaded 160000/176509 images from data/dataset_full/train
+  loaded 165000/176509 images from data/dataset_full/train
+  loaded 170000/176509 images from data/dataset_full/train
+  loaded 175000/176509 images from data/dataset_full/train
+train (167684, 1, 64, 64) (person=88441, none=79243)  calib (8825, 1, 64, 64)  val (40688, 1, 64, 64) (person=20030, none=20658)
+
+=== train (float): arch 8p-16p-24-32p-32, 100 epochs
+  [float] ep 1/100 loss 0.5807 val_acc 0.6670 auc 0.7424 rec@5%FPR 0.253 (10s)
+  [float] ep 2/100 loss 0.5275 val_acc 0.6937 auc 0.7762 rec@5%FPR 0.292 (11s)
+  [float] ep 3/100 loss 0.5034 val_acc 0.6839 auc 0.7763 rec@5%FPR 0.302 (11s)
+  [float] ep 4/100 loss 0.4876 val_acc 0.7147 auc 0.8041 rec@5%FPR 0.372 (11s)
+  [float] ep 5/100 loss 0.4732 val_acc 0.6421 auc 0.7967 rec@5%FPR 0.373 (11s)
+  [float] ep 6/100 loss 0.4649 val_acc 0.7262 auc 0.8066 rec@5%FPR 0.389 (11s)
+  [float] ep 7/100 loss 0.4554 val_acc 0.7232 auc 0.7939 rec@5%FPR 0.373 (10s)
+  [float] ep 8/100 loss 0.4503 val_acc 0.6848 auc 0.7894 rec@5%FPR 0.358 (11s)
+  [float] ep 9/100 loss 0.4471 val_acc 0.7409 auc 0.8217 rec@5%FPR 0.423 (11s)
+  [float] ep 10/100 loss 0.4424 val_acc 0.7313 auc 0.8126 rec@5%FPR 0.409 (11s)
+  [float] ep 11/100 loss 0.4382 val_acc 0.6999 auc 0.8016 rec@5%FPR 0.373 (11s)
+  [float] ep 12/100 loss 0.4336 val_acc 0.7483 auc 0.8257 rec@5%FPR 0.446 (11s)
+  [float] ep 13/100 loss 0.4320 val_acc 0.7215 auc 0.8236 rec@5%FPR 0.452 (10s)
+  [float] ep 14/100 loss 0.4297 val_acc 0.7205 auc 0.8196 rec@5%FPR 0.427 (11s)
+  [float] ep 15/100 loss 0.4281 val_acc 0.7515 auc 0.8344 rec@5%FPR 0.457 (11s)
+  [float] ep 16/100 loss 0.4246 val_acc 0.7497 auc 0.8331 rec@5%FPR 0.458 (11s)
+  [float] ep 17/100 loss 0.4229 val_acc 0.7569 auc 0.8410 rec@5%FPR 0.477 (11s)
+  [float] ep 18/100 loss 0.4222 val_acc 0.7084 auc 0.8187 rec@5%FPR 0.445 (11s)
+  [float] ep 19/100 loss 0.4213 val_acc 0.7512 auc 0.8264 rec@5%FPR 0.459 (10s)
+  [float] ep 20/100 loss 0.4189 val_acc 0.7573 auc 0.8399 rec@5%FPR 0.483 (11s)
+  [float] ep 21/100 loss 0.4174 val_acc 0.7669 auc 0.8473 rec@5%FPR 0.493 (11s)
+  [float] ep 22/100 loss 0.4168 val_acc 0.7588 auc 0.8417 rec@5%FPR 0.484 (11s)
+  [float] ep 23/100 loss 0.4159 val_acc 0.7629 auc 0.8378 rec@5%FPR 0.483 (11s)
+  [float] ep 24/100 loss 0.4141 val_acc 0.7171 auc 0.8472 rec@5%FPR 0.498 (11s)
+  [float] ep 25/100 loss 0.4130 val_acc 0.6971 auc 0.8345 rec@5%FPR 0.473 (10s)
+  [float] ep 26/100 loss 0.4117 val_acc 0.7447 auc 0.8277 rec@5%FPR 0.466 (11s)
+  [float] ep 27/100 loss 0.4116 val_acc 0.7560 auc 0.8341 rec@5%FPR 0.480 (11s)
+  [float] ep 28/100 loss 0.4104 val_acc 0.7493 auc 0.8322 rec@5%FPR 0.466 (11s)
+  [float] ep 29/100 loss 0.4093 val_acc 0.7479 auc 0.8349 rec@5%FPR 0.474 (11s)
+  [float] ep 30/100 loss 0.4078 val_acc 0.7542 auc 0.8320 rec@5%FPR 0.476 (11s)
+  [float] ep 31/100 loss 0.4080 val_acc 0.7680 auc 0.8440 rec@5%FPR 0.492 (10s)
+  [float] ep 32/100 loss 0.4069 val_acc 0.7579 auc 0.8334 rec@5%FPR 0.490 (11s)
+  [float] ep 33/100 loss 0.4057 val_acc 0.7266 auc 0.8125 rec@5%FPR 0.427 (11s)
+  [float] ep 34/100 loss 0.4043 val_acc 0.7408 auc 0.8213 rec@5%FPR 0.442 (11s)
+  [float] ep 35/100 loss 0.4044 val_acc 0.7593 auc 0.8499 rec@5%FPR 0.513 (11s)
+  [float] ep 36/100 loss 0.4033 val_acc 0.7498 auc 0.8408 rec@5%FPR 0.476 (11s)
+  [float] ep 37/100 loss 0.4024 val_acc 0.7401 auc 0.8410 rec@5%FPR 0.498 (10s)
+  [float] ep 38/100 loss 0.4016 val_acc 0.7687 auc 0.8456 rec@5%FPR 0.491 (11s)
+  [float] ep 39/100 loss 0.4004 val_acc 0.7696 auc 0.8545 rec@5%FPR 0.528 (11s)
+  [float] ep 40/100 loss 0.4016 val_acc 0.7681 auc 0.8469 rec@5%FPR 0.493 (11s)
+  [float] ep 41/100 loss 0.3991 val_acc 0.7462 auc 0.8382 rec@5%FPR 0.474 (11s)
+  [float] ep 42/100 loss 0.3987 val_acc 0.7655 auc 0.8477 rec@5%FPR 0.500 (11s)
+  [float] ep 43/100 loss 0.3985 val_acc 0.7654 auc 0.8511 rec@5%FPR 0.524 (11s)
+  [float] ep 44/100 loss 0.3963 val_acc 0.7669 auc 0.8488 rec@5%FPR 0.510 (11s)
+  [float] ep 45/100 loss 0.3970 val_acc 0.7384 auc 0.8398 rec@5%FPR 0.495 (11s)
+  [float] ep 46/100 loss 0.3956 val_acc 0.7736 auc 0.8539 rec@5%FPR 0.516 (11s)
+  [float] ep 47/100 loss 0.3945 val_acc 0.7734 auc 0.8532 rec@5%FPR 0.517 (11s)
+  [float] ep 48/100 loss 0.3940 val_acc 0.7660 auc 0.8451 rec@5%FPR 0.501 (10s)
+  [float] ep 49/100 loss 0.3939 val_acc 0.7739 auc 0.8536 rec@5%FPR 0.517 (11s)
+  [float] ep 50/100 loss 0.3940 val_acc 0.7683 auc 0.8460 rec@5%FPR 0.500 (11s)
+  [float] ep 51/100 loss 0.3932 val_acc 0.7638 auc 0.8418 rec@5%FPR 0.500 (11s)
+  [float] ep 52/100 loss 0.3920 val_acc 0.7638 auc 0.8522 rec@5%FPR 0.527 (11s)
+  [float] ep 53/100 loss 0.3906 val_acc 0.7636 auc 0.8405 rec@5%FPR 0.490 (11s)
+  [float] ep 54/100 loss 0.3911 val_acc 0.7753 auc 0.8564 rec@5%FPR 0.528 (11s)
+  [float] ep 55/100 loss 0.3905 val_acc 0.7830 auc 0.8598 rec@5%FPR 0.530 (8s)
+  [float] ep 56/100 loss 0.3896 val_acc 0.7741 auc 0.8530 rec@5%FPR 0.518 (11s)
+  [float] ep 57/100 loss 0.3886 val_acc 0.7804 auc 0.8568 rec@5%FPR 0.526 (11s)
+  [float] ep 58/100 loss 0.3900 val_acc 0.7626 auc 0.8529 rec@5%FPR 0.514 (11s)
+  [float] ep 59/100 loss 0.3872 val_acc 0.7742 auc 0.8517 rec@5%FPR 0.521 (11s)
+  [float] ep 60/100 loss 0.3888 val_acc 0.7692 auc 0.8536 rec@5%FPR 0.527 (11s)
+  [float] ep 61/100 loss 0.3855 val_acc 0.7576 auc 0.8493 rec@5%FPR 0.516 (10s)
+  [float] ep 62/100 loss 0.3864 val_acc 0.7674 auc 0.8553 rec@5%FPR 0.525 (11s)
+  [float] ep 63/100 loss 0.3863 val_acc 0.7784 auc 0.8571 rec@5%FPR 0.531 (11s)
+  [float] ep 64/100 loss 0.3838 val_acc 0.7739 auc 0.8556 rec@5%FPR 0.524 (11s)
+  [float] ep 65/100 loss 0.3843 val_acc 0.7684 auc 0.8536 rec@5%FPR 0.522 (11s)
+  [float] ep 66/100 loss 0.3839 val_acc 0.7739 auc 0.8516 rec@5%FPR 0.520 (11s)
+  [float] ep 67/100 loss 0.3829 val_acc 0.7746 auc 0.8549 rec@5%FPR 0.535 (10s)
+  [float] ep 68/100 loss 0.3823 val_acc 0.7786 auc 0.8558 rec@5%FPR 0.527 (11s)
+  [float] ep 69/100 loss 0.3821 val_acc 0.7781 auc 0.8588 rec@5%FPR 0.529 (11s)
+  [float] ep 70/100 loss 0.3822 val_acc 0.7791 auc 0.8575 rec@5%FPR 0.539 (11s)
+  [float] ep 71/100 loss 0.3814 val_acc 0.7744 auc 0.8536 rec@5%FPR 0.525 (11s)
+  [float] ep 72/100 loss 0.3802 val_acc 0.7822 auc 0.8604 rec@5%FPR 0.539 (11s)
+  [float] ep 73/100 loss 0.3798 val_acc 0.7762 auc 0.8564 rec@5%FPR 0.537 (10s)
+  [float] ep 74/100 loss 0.3805 val_acc 0.7726 auc 0.8528 rec@5%FPR 0.533 (11s)
+  [float] ep 75/100 loss 0.3811 val_acc 0.7752 auc 0.8558 rec@5%FPR 0.534 (11s)
+  [float] ep 76/100 loss 0.3799 val_acc 0.7755 auc 0.8596 rec@5%FPR 0.541 (11s)
+  [float] ep 77/100 loss 0.3794 val_acc 0.7789 auc 0.8615 rec@5%FPR 0.546 (11s)
+  [float] ep 78/100 loss 0.3783 val_acc 0.7771 auc 0.8591 rec@5%FPR 0.536 (11s)
+  [float] ep 79/100 loss 0.3792 val_acc 0.7759 auc 0.8605 rec@5%FPR 0.543 (10s)
+  [float] ep 80/100 loss 0.3785 val_acc 0.7795 auc 0.8569 rec@5%FPR 0.538 (11s)
+  [float] ep 81/100 loss 0.3762 val_acc 0.7827 auc 0.8600 rec@5%FPR 0.545 (11s)
+  [float] ep 82/100 loss 0.3778 val_acc 0.7813 auc 0.8611 rec@5%FPR 0.544 (11s)
+  [float] ep 83/100 loss 0.3776 val_acc 0.7765 auc 0.8591 rec@5%FPR 0.544 (11s)
+  [float] ep 84/100 loss 0.3766 val_acc 0.7805 auc 0.8594 rec@5%FPR 0.538 (11s)
+  [float] ep 85/100 loss 0.3764 val_acc 0.7753 auc 0.8619 rec@5%FPR 0.547 (10s)
+  [float] ep 86/100 loss 0.3765 val_acc 0.7814 auc 0.8602 rec@5%FPR 0.545 (11s)
+  [float] ep 87/100 loss 0.3768 val_acc 0.7837 auc 0.8604 rec@5%FPR 0.543 (11s)
+  [float] ep 88/100 loss 0.3758 val_acc 0.7798 auc 0.8611 rec@5%FPR 0.546 (11s)
+  [float] ep 89/100 loss 0.3747 val_acc 0.7791 auc 0.8607 rec@5%FPR 0.548 (11s)
+  [float] ep 90/100 loss 0.3760 val_acc 0.7796 auc 0.8572 rec@5%FPR 0.539 (11s)
+  [float] ep 91/100 loss 0.3748 val_acc 0.7809 auc 0.8616 rec@5%FPR 0.547 (10s)
+  [float] ep 92/100 loss 0.3750 val_acc 0.7805 auc 0.8607 rec@5%FPR 0.547 (11s)
+  [float] ep 93/100 loss 0.3747 val_acc 0.7841 auc 0.8600 rec@5%FPR 0.542 (11s)
+  [float] ep 94/100 loss 0.3753 val_acc 0.7793 auc 0.8604 rec@5%FPR 0.545 (11s)
+  [float] ep 95/100 loss 0.3742 val_acc 0.7827 auc 0.8606 rec@5%FPR 0.543 (11s)
+  [float] ep 96/100 loss 0.3749 val_acc 0.7847 auc 0.8616 rec@5%FPR 0.543 (11s)
+  [float] ep 97/100 loss 0.3734 val_acc 0.7790 auc 0.8612 rec@5%FPR 0.545 (10s)
+  [float] ep 98/100 loss 0.3736 val_acc 0.7778 auc 0.8613 rec@5%FPR 0.550 (11s)
+  [float] ep 99/100 loss 0.3734 val_acc 0.7775 auc 0.8613 rec@5%FPR 0.548 (11s)
+  [float] ep 100/100 loss 0.3739 val_acc 0.7797 auc 0.8607 rec@5%FPR 0.543 (11s)
+saved runs/new_run/float.pt
+
+=== prune: from runs/new_run/float.pt, iter_epochs 3, prune_tol 0.005
+  stage 1/5: layer 0 quantized + weights frozen, retraining later layers
+  [L0] ep 1/3 loss 0.4126 val_acc 0.7708 auc 0.8479 rec@5%FPR 0.507 (12s)
+  [L0] ep 2/3 loss 0.3962 val_acc 0.7680 auc 0.8482 rec@5%FPR 0.509 (12s)
+  [L0] ep 3/3 loss 0.3928 val_acc 0.7727 auc 0.8514 rec@5%FPR 0.516 (11s)
+    layer 0: kept 8/8 filters (removed 0), cal-split AUC 0.9016 -> 0.9016
+  stage 2/5: layer 1 quantized + weights frozen, retraining later layers
+  [L1] ep 1/3 loss 0.3967 val_acc 0.7698 auc 0.8463 rec@5%FPR 0.503 (8s)
+  [L1] ep 2/3 loss 0.3937 val_acc 0.7721 auc 0.8513 rec@5%FPR 0.512 (9s)
+  [L1] ep 3/3 loss 0.3898 val_acc 0.7716 auc 0.8518 rec@5%FPR 0.513 (9s)
+    layer 1: kept 16/16 filters (removed 0), cal-split AUC 0.9014 -> 0.9014
+  stage 3/5: layer 2 quantized + weights frozen, retraining later layers
+  [L2] ep 1/3 loss 0.3960 val_acc 0.7708 auc 0.8503 rec@5%FPR 0.511 (8s)
+  [L2] ep 2/3 loss 0.3950 val_acc 0.7657 auc 0.8493 rec@5%FPR 0.508 (8s)
+  [L2] ep 3/3 loss 0.3918 val_acc 0.7723 auc 0.8506 rec@5%FPR 0.512 (8s)
+    layer 2: kept 24/24 filters (removed 0), cal-split AUC 0.9010 -> 0.9010
+  stage 4/5: layer 3 quantized + weights frozen, retraining later layers
+  [L3] ep 1/3 loss 0.3956 val_acc 0.7718 auc 0.8502 rec@5%FPR 0.514 (8s)
+  [L3] ep 2/3 loss 0.3935 val_acc 0.7744 auc 0.8520 rec@5%FPR 0.519 (8s)
+  [L3] ep 3/3 loss 0.3930 val_acc 0.7714 auc 0.8508 rec@5%FPR 0.515 (8s)
+    layer 3: kept 29/32 filters (removed 3), cal-split AUC 0.8996 -> 0.8951
+  stage 5/5: layer 4 quantized + weights frozen, retraining later layers
+  [L4] ep 1/3 loss 0.4060 val_acc 0.7676 auc 0.8449 rec@5%FPR 0.498 (8s)
+  [L4] ep 2/3 loss 0.4052 val_acc 0.7669 auc 0.8442 rec@5%FPR 0.498 (8s)
+  [L4] ep 3/3 loss 0.4036 val_acc 0.7654 auc 0.8447 rec@5%FPR 0.497 (8s)
+    layer 4: kept 29/32 filters (removed 3), cal-split AUC 0.8969 -> 0.8921
+  final: quantize FC, tune only logit scale + bias for 1 epoch
+  [FC] ep 1/1 loss 0.4190 val_acc 0.7628 auc 0.8433 rec@5%FPR 0.487 (8s)
+kept channels [8, 16, 24, 29, 29]  threshold (calib split) +0.0562
+saved runs/new_run/model.pt
+
+=== eval runs/new_run/model.pt on val (40688 images)
+arch 8p-16p-24-32p-32  kept channels [8, 16, 24, 29, 29]
+acc 0.7627  acc@thr 0.7611  auc 0.8434  rec@5%FPR 0.491  rec@1%FPR 0.276
+
+confusion @ thr 0.0
+                 pred no_person   pred person
+  no_person            17619          3039
+  person                6618         13412
+  acc 0.7627  precision 0.8153  recall 0.6696  specificity 0.8529  F1 0.7353
+
+confusion @ tuned thr +0.0562
+                 pred no_person   pred person
+  no_person            17791          2867
+  person                6852         13178
+  acc 0.7611  precision 0.8213  recall 0.6579  specificity 0.8612  F1 0.7306
+
+hardware estimate (EP4CE6, fclk 50 MHz, rough):
+  P=1  LUT~ 1335 ( 21% of 6272)  mem~ 148.7 kbit (M9K~19/30)  mult=1  params=18571   100.3 FPS  fits? yes
+  P=2  LUT~ 1946 ( 31% of 6272)  mem~ 148.7 kbit (M9K~19/30)  mult=2  params=18571   195.8 FPS  fits? yes
+  P=4  LUT~ 3168 ( 51% of 6272)  mem~ 148.7 kbit (M9K~19/30)  mult=4  params=18571   373.6 FPS  fits? yes
+  P=8  LUT~ 5612 ( 89% of 6272)  mem~ 148.7 kbit (M9K~19/30)  mult=8  params=18571   724.0 FPS  fits? NO
+
+saved runs/new_run/eval.json

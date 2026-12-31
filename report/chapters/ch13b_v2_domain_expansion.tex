@@ -1,0 +1,254 @@
+\chapter[Phiên bản v2: Mở rộng domain (RTL bất biến)]{Phiên bản v2: Mở rộng Domain trên \texttt{dataset\_full} với Kiến trúc RTL Không Đổi}
+\label{ch:v2_domain_expansion}
+
+Sau khi hoàn tất và kiểm chứng đầy đủ phiên bản v1 (\texttt{person\_cnn\_accelarator/}) trên phần cứng thực tế, nhóm tiếp tục triển khai phiên bản \textbf{v2} (\texttt{v2/person\_cnn\_accelarator\_v2/}) nhằm trả lời một câu hỏi kiến trúc quan trọng: \textit{khi mở rộng đáng kể tập dữ liệu sang miền ảnh đa dạng hơn (\texttt{dataset\_full}: nhiều kịch bản người, cận cảnh, góc đặt và điều kiện sáng khác nhau), bộ tăng tốc phần cứng có cần thiết kế lại RTL hay không?}
+
+Kết quả thực nghiệm chứng minh mạnh mẽ tính mô-đun hóa của thiết kế: \textbf{15 / 18 tệp RTL giữ nguyên 100\% từng byte}, \textbf{kiến trúc vi xử lý/datapath/FSM/SPI/bộ nhớ hoàn toàn bất biến}; chỉ cần thay mới dữ liệu trọng số--tham số (\texttt{.mem}) và chỉnh đúng \textbf{10 dòng hằng số cấu hình instance} ở 3 tệp RTL (\texttt{layer\_cfg.v}, \texttt{conv\_layer.v}, \texttt{gap\_fc.v}) cùng \textbf{3 dòng} ở 2 header testbench. Toàn bộ nội dung v1 ở các chương trước được giữ nguyên để đối chiếu song song với v2 trong chương này.
+
+\begin{engnote}[Lưu ý về tính trung thực dữ liệu nguồn v2]
+Thư mục ảnh gốc \texttt{/media/void-dreamers/.../sw/dataset\_full} nằm ngoài phạm vi truy cập trực tiếp của môi trường dựng báo cáo nên báo cáo không tự liệt kê cây thư mục ảnh thô bên trong. Toàn bộ số lượng ảnh huấn luyện/kiểm thử (\textbf{176,509 train + 40,688 val = 217,197 ảnh}), kết quả cắt tỉa, chỉ số đánh giá, thông số tổng hợp Quartus và thử nghiệm tiền xử lý webcam trong chương này đều được trích xuất trực tiếp từ các tệp có trong kho mã nguồn: \texttt{v2/CHANGE.md}, \texttt{v2/person\_cnn\_rtl\_export\_new\_run/\{train.log,eval.json,SUMMARY.md\}}, \texttt{v2/golden\_output*.ipynb}, \texttt{v2/person\_cnn\_accelarator\_v2/synthesis\_ready/*} và \texttt{webcam\_opt/opt\_results.json}.
+\end{engnote}
+
+\section{Mở rộng dữ liệu \texttt{dataset\_full}, quá trình huấn luyện và cắt tỉa lặp}
+
+Trong phiên bản v2, mô hình giữ nguyên khung kiến trúc \texttt{8p-16p-24-32p-32} (trọng số Power-of-2 4-bit, kích hoạt 6-bit, đầu vào 4-bit) nhưng được huấn luyện lại từ đầu trên tập \texttt{dataset\_full} lớn hơn gấp hơn hai trăm lần so với tập đánh giá nhỏ 918--921 ảnh ở v1:
+\begin{itemize}
+  \item \textbf{Tập huấn luyện (\texttt{train}):} \textbf{176,509 ảnh} (gồm các mẫu người ở nhiều khoảng cách, cận cảnh, góc nhìn và nền phức tạp).
+  \item \textbf{Tập kiểm thử (\texttt{val}):} \textbf{40,688 ảnh} (cân bằng giữa \textbf{20,030 \textit{person}} và \textbf{20,658 \textit{no\_person}}).
+  \item \textbf{Tổng cộng:} \textbf{217,197 ảnh} ($\sim$10--12 giây/epoch trên GPU CUDA trong \texttt{train.log}).
+\end{itemize}
+
+Hình~\ref{fig:v2_train_curve} minh họa diễn biến hội tụ của pha huấn luyện float 100 epoch (đạt đỉnh ở epoch~100: \texttt{loss = 0.3739}, \texttt{val\_acc = 0.7797}, \texttt{AUC = 0.8607}, \texttt{rec@5\%FPR = 0.543}). Sau pha float, mô hình trải qua 5 giai đoạn lượng tử hóa đóng băng từng tầng kết hợp cắt tỉa lặp (\texttt{iter\_epochs = 3}, \texttt{prune\_tol = 0.005}), kết quả chi tiết được tổng hợp trong Bảng~\ref{tab:v2_pruning_stages}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.92\textwidth, height=6.0cm,
+  xlabel={Epoch (pha huấn luyện float trên 176,509 ảnh)},
+  ylabel={Giá trị chỉ số (\texttt{loss} / \texttt{val\_acc} / \texttt{AUC})},
+  xmin=0, xmax=102, ymin=0.33, ymax=0.92,
+  grid=major, grid style={dashed, rulegray!70},
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=-1, font=\sffamily\footnotesize, draw=rulegray, fill=white}
+]
+  \addplot[color=navy, mark=*, mark size=1.6pt, line width=1.1pt] coordinates {
+    (1,0.5807) (5,0.4732) (10,0.4424) (15,0.4281) (20,0.4189) (25,0.4130) (30,0.4078)
+    (35,0.4044) (40,0.4016) (50,0.3940) (60,0.3888) (70,0.3822) (80,0.3785) (90,0.3760) (100,0.3739)
+  };
+  \addplot[color=teal, mark=square*, mark size=1.5pt, line width=1.1pt] coordinates {
+    (1,0.6670) (5,0.6421) (10,0.7313) (15,0.7515) (20,0.7573) (25,0.6971) (30,0.7542)
+    (35,0.7593) (40,0.7681) (50,0.7683) (60,0.7692) (70,0.7791) (80,0.7795) (90,0.7796) (100,0.7797)
+  };
+  \addplot[color=amber!85!black, mark=triangle*, mark size=1.8pt, line width=1.1pt] coordinates {
+    (1,0.7424) (5,0.7967) (10,0.8126) (15,0.8344) (20,0.8399) (25,0.8345) (30,0.8320)
+    (35,0.8499) (40,0.8469) (50,0.8460) (60,0.8536) (70,0.8575) (80,0.8569) (90,0.8572) (100,0.8607)
+  };
+  \legend{\texttt{train loss},\texttt{val\_acc},\texttt{val AUC}}
+\end{axis}
+\end{tikzpicture}
+\caption{Đường cong hội tụ pha huấn luyện float 100 epoch của phiên bản v2 (trích từ \texttt{v2/person\_cnn\_rtl\_export\_new\_run/train.log}).}
+\label{fig:v2_train_curve}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Chi tiết 5 giai đoạn QAT và cắt tỉa lặp của mô hình v2 (\texttt{train.log})}
+\label{tab:v2_pruning_stages}
+\small
+\begin{tabular}{@{}c c c c c c@{}}
+\toprule
+\textbf{Giai đoạn} & \textbf{Kênh gốc} & \textbf{Giữ lại} & \textbf{Loại bỏ} & \textbf{Cal-split AUC (trước $\to$ sau)} & \textbf{Val AUC sau retrain} \\
+\midrule
+L0 & 8 & 8 & 0 & $0.9016 \to 0.9016$ & 0.8514 \\
+L1 & 16 & 16 & 0 & $0.9014 \to 0.9014$ & 0.8518 \\
+L2 & 24 & 24 & 0 & $0.9010 \to 0.9010$ & 0.8506 \\
+L3 & 32 & \textbf{29} & 3 & $0.8996 \to 0.8951$ & 0.8508 \\
+L4 & 32 & \textbf{29} & 3 & $0.8969 \to 0.8921$ & 0.8447 \\
+FC (1 ep) & $29\times 2$ & $29\times 2$ & 0 & --- & \textbf{0.8433} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả cuối cùng của v2 cho vectơ kênh \textbf{\texttt{kept = [8, 16, 24, 29, 29]}} (tổng cộng \textbf{18,513 trọng số tích chập + 58 trọng số FC = 18,571 tham số}). Bảng~\ref{tab:v1_vs_v2_overview} đối chiếu toàn diện giữa phiên bản v1 và phiên bản v2 trên cả khía cạnh học máy, tham số lượng tử hóa, hiệu năng chu kỳ và tài nguyên FPGA.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu toàn diện phiên bản v1 (\texttt{iter\_p2w4a6\_in4}) và v2 (\texttt{runs/new\_run} trên \texttt{dataset\_full})}
+\label{tab:v1_vs_v2_overview}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l X X c@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Phiên bản v1} & \textbf{Phiên bản v2} & \textbf{Tác động RTL} \\
+\midrule
+Kiến trúc mạng & \texttt{8p-16p-24-32p-32} & \texttt{8p-16p-24-32p-32} & Giữ nguyên \\
+Cấu hình \texttt{pools} & \texttt{[1, 1, 0, 1, 0]} & \texttt{[1, 1, 0, 1, 0]} & Giữ nguyên \\
+Tập đánh giá (\texttt{val}) & 918--921 ảnh & \textbf{40,688 ảnh} (train 176,509) & Mở rộng domain \\
+Số kênh \texttt{kept} & \texttt{[8, 16, 23, 31, 29]} & \textbf{\texttt{[8, 16, 24, 29, 29]}} & Chỉ sửa hằng số \\
+\texttt{SH} (dịch requant) & \texttt{[19, 21, 22, 22, 23]} & \textbf{\texttt{[19, 21, 22, 23, 22]}}* & Sửa mux \texttt{sh} \\
+Ngưỡng \texttt{T} (tuned) & \texttt{2688} (\texttt{T\_argmax=1879}) & \textbf{\texttt{12912}} (\texttt{T\_at\_thr0=11234}) & Sửa \texttt{localparam T} \\
+Clip kích hoạt \texttt{c\_clip} & \texttt{[8, 4, 4, 2, 4]} & \texttt{[8, 4, 4, 4, 4]} & Đóng gói trong $M, B_q$ \\
+Số từ ROM đóng gói & 2,529 words (\texttt{2048+481}) & \textbf{2,493 words} (\texttt{2048+445}) & Vừa sẵn 2,560 \\
+Địa chỉ nền \texttt{bases} & \texttt{[0, 9, 153, 585, 1413]} & \textbf{\texttt{[0, 9, 153, 585, 1449]}} & 1 hằng số L4 \\
+Độ chính xác \texttt{acc@thr0} & 0.7427 (tuned: 0.7438) & \textbf{0.7627} (tuned: 0.7611) & +2.00\% acc \\
+Chỉ số \textbf{AUC} & 0.8142 & \textbf{0.8434} & \textbf{+0.0292 AUC} \\
+\texttt{rec@5\%FPR} / \texttt{rec@1\%FPR} & --- & \textbf{0.4912} / \textbf{0.2763} & Đo mới trên 40.7k ảnh \\
+Chu kỳ MAC / ảnh & 578,304 & \textbf{582,912} (+4,608) & Không đổi FSM \\
+Tổng chu kỳ / ảnh & 685,304 (13.706 ms) & \textbf{689,912} (13.798 ms) & Tăng 0.67\% \\
+Tốc độ vs 1-lane unpadded & 6.54$\times$ (4.483M) & \textbf{6.45$\times$} (4.447M) & Vẫn $\ge 6\times$ \\
+Logic Elements (Quartus) & 4,082 / 6,272 (65\%) & \textbf{4,116 / 6,272 (66\%)} & +34 LE \\
+Dedicated Registers & 1,498 / 6,272 (24\%) & \textbf{1,498 / 6,272 (24\%)} & \textbf{Giữ nguyên} \\
+Block RAM M9K & 16 / 30 (53\%, 129,024 b) & \textbf{16 / 30 (53\%, 129,024 b)} & \textbf{Giữ nguyên} \\
+Embedded DSP9 & 4 / 30 (13\%) & \textbf{4 / 30 (13\%)} & \textbf{Giữ nguyên} \\
+$F_{\max}$ (Slow 85$^\circ$C, 20 ns) & 62.06 MHz (+3.887 ns) & \textbf{61.90 MHz} (+3.844 ns) & Đạt 50 MHz dư rộng \\
+\bottomrule
+\end{tabularx}
+\par\vspace{2pt}{\footnotesize *Ở v2, \texttt{SH[2]} được hạ từ 23 xuống 22 để \texttt{Bq} vừa khít thanh ghi 30-bit có dấu có sẵn trong \texttt{bn\_rom.v}. Bảng ma trận nhầm lẫn trên 40,688 ảnh \texttt{val} tại \texttt{thr=0}: TN=17,619, FP=3,039, FN=6,618, TP=13,412 (Precision 0.8153, Recall 0.6696, Specificity 0.8529, F1 0.7353); tại \texttt{thr=+0.0562} ($T=12,912$): TN=17,791, FP=2,867, FN=6,852, TP=13,178 (Precision 0.8213, Recall 0.6579, Specificity 0.8612, F1 0.7306).}
+\end{table}
+
+\section{Chứng minh thực tế: 15/18 module RTL giữ nguyên, chỉ đổi instance}
+
+Chạy đối chiếu trực tiếp \texttt{diff -rq person\_cnn\_accelarator/rtl v2/person\_cnn\_accelarator\_v2/rtl} xác nhận tuyệt đối: \textbf{chỉ có đúng 3 tệp khác biệt}, còn lại \textbf{15/18 tệp RTL trùng khớp 100\% từng byte}:
+\begin{itemize}
+  \item \textbf{15 module RTL bất biến:} \texttt{person\_cnn\_top.v}, \texttt{weight\_rom.v}, \texttt{bn\_rom.v}, \texttt{mem\_bank6.v}, \texttt{mem\_t1.v}, \texttt{job\_sched.v}, \texttt{pe\_array.v}, \texttt{pe\_lane.v}, \texttt{requant.v}, \texttt{pool\_unit.v}, \texttt{requant\_pool\_top.v}, \texttt{addr\_gen.v}, \texttt{rx\_buffer.v},\\ \texttt{spi\_collector\_oversample.v}, \texttt{spi\_result\_sender.v}.
+  \item \textbf{3 module RTL chỉ sửa đúng 10 dòng hằng số} và \textbf{2 header testbench chỉ sửa 3 dòng} (chi tiết ở Bảng~\ref{tab:v2_exact_diffs}).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Toàn bộ 13 dòng hằng số thay đổi giữa v1 và v2 (trích từ \texttt{diff -u} và \texttt{v2/CHANGE.md})}
+\label{tab:v2_exact_diffs}
+\scriptsize
+\begin{tabular}{@{}l l l l p{4.2cm}@{}}
+\toprule
+\textbf{Tệp} & \textbf{Tín hiệu / Vị trí} & \textbf{Giá trị v1} & \textbf{Giá trị v2} & \textbf{Ý nghĩa phần cứng} \\
+\midrule
+\texttt{rtl/layer\_cfg.v} & L2 \texttt{cout} & \texttt{6'd23} & \textbf{\texttt{6'd24}} & Số kênh ra tầng L2 \\
+\texttt{rtl/layer\_cfg.v} & L3 \texttt{cin, cout} & \texttt{23, 31} & \textbf{\texttt{24, 29}} & Kích thước tầng L3 \\
+\texttt{rtl/layer\_cfg.v} & L4 \texttt{cin} (\texttt{cout=29}) & \texttt{6'd31} & \textbf{\texttt{6'd29}} & Kênh vào L4 (N=29 giữ nguyên) \\
+\texttt{rtl/conv\_layer.v} & \texttt{l3\_log}, \texttt{e2} & \texttt{13'd23} & \textbf{\texttt{13'd24}} & Stride ring buffer L2 (\texttt{kept[2]}) \\
+\texttt{rtl/conv\_layer.v} & \texttt{l4\_addr}, \texttt{e3} & \texttt{12'd31} & \textbf{\texttt{12'd29}} & Stride ring buffer L3 (\texttt{kept[3]}) \\
+\texttt{rtl/conv\_layer.v} & \texttt{layer\_base} L4 & \texttt{16'd1413} & \textbf{\texttt{16'd1449}} & Offset ROM trọng số L4 (\texttt{rom\_map}) \\
+\texttt{rtl/conv\_layer.v} & \texttt{sh} mux (L3, L4) & \texttt{5'd22, 5'd23} & \textbf{\texttt{5'd23, 5'd22}} & Số bit dịch phải requant \\
+\texttt{rtl/gap\_fc.v} & \texttt{localparam T} & \texttt{32'sd2688} & \textbf{\texttt{32'sd12912}} & Ngưỡng phân loại \textit{person} \\
+\texttt{tb/tb\_common.h} & \texttt{LD[2].C, LD[3].C} & \texttt{23, 31} & \textbf{\texttt{24, 29}} & Kích thước tensor tham chiếu TB \\
+\texttt{tb/tb\_runner.h} & So sánh \texttt{expD > T} & \texttt{2688} & \textbf{\texttt{12912}} & Ngưỡng kiểm chứng \texttt{people} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Mẹo số học quan trọng: Hạ \texttt{SH[2]} để giữ nguyên \texttt{bn\_rom.v} 30-bit}
+
+Trong lần xuất tham số mặc định cho v2 (\texttt{weight\_mem\_orig\_bq31/}), tầng L2 chọn \texttt{SH[2] = 23}, dẫn tới $|B_q|_{\max} = 564{,}017{,}379$, vượt quá trần số có dấu 30-bit ($2^{29} - 1 = 536{,}870{,}911$). Thay vì phải mở rộng bus \texttt{bn\_rom.v} và \texttt{requant.v} lên 31-bit (phá vỡ tính bất biến RTL), nhóm đã áp dụng kỹ thuật hạ \texttt{SH[2]} từ \textbf{23 xuống 22}:
+\begin{itemize}
+  \item $|B_q|_{\max}$ tầng L2 giảm đúng một nửa còn \textbf{282,008,689} ($< 2^{29}$, hoàn toàn an toàn trong 30-bit có dấu).
+  \item Kiểm chứng trên \textbf{1,024 ảnh \texttt{val}} cho kết quả: \textbf{\texttt{pred match = 100.0\%}}, \texttt{acc@T = 0.7617} (trùng khít), \texttt{AUC = 0.8420 vs 0.8421}.
+  \item Kiểm chứng thêm trên 19 ảnh cực đoan/random trong \texttt{v2/golden\_output.ipynb}: \textbf{\texttt{pred match = 19/19 (100.0\%)}}, $|\Delta D|_{\text{mean}} = 70.7$, $|\Delta D|_{\max} = 352$.
+\end{itemize}
+
+\subsection{Kiểm tra biên bộ nhớ và độ rộng thanh ghi}
+
+Bảng~\ref{tab:v2_mem_bounds} xác nhận mô hình v2 nằm gọn trong mọi giới hạn phần cứng đã đóng băng từ v1. Đặc biệt, nhờ cấu trúc ánh xạ địa chỉ \texttt{l3\_log[10]} / \texttt{a3[10]}, khi \texttt{kept[2]} tăng từ 23 lên 24, ring buffer L2 (\texttt{4×24×16 = 1,536 words}) vẫn tự động trải mượt trên hai ngân hàng \texttt{u\_b0}/\texttt{u\_b1} (2,048 từ) mà không cần sửa bit chọn ngân hàng.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu giới hạn bộ nhớ và thanh ghi phần cứng đối với mô hình v2}
+\label{tab:v2_mem_bounds}
+\scriptsize
+\begin{tabular}{@{}l l l l c@{}}
+\toprule
+\textbf{Khối / Thanh ghi} & \textbf{Giới hạn RTL cố định} & \textbf{Thực tế v2} & \textbf{Biên dự phòng} & \textbf{Trạng thái} \\
+\midrule
+\texttt{weight\_rom} (lo+hi) & 2,048 + 512 = 2,560 từ & \textbf{2,493 từ} (2,048+445) & Dư 67 từ ROM & \PASS \\
+\texttt{mem\_bank6} --- L0 ring & 1,024 từ (1 bank) & $4\times 8\times 32 = 1{,}024$ & Đầy 100\% (\texttt{kept[0]$\le$8}) & \PASS \\
+\texttt{mem\_t1} --- L1 pooled & 4,096 từ & $16\times 16\times 16 = 4{,}096$ & Đầy 100\% (\texttt{kept[1]$\le$16}) & \PASS \\
+\texttt{mem\_bank6} --- L2 ring & 2,048 từ (2 bank) & $4\times 24\times 16 = 1{,}536$ & Dư 512 từ (hỗ trợ $\le 32$ ch) & \PASS \\
+\texttt{mem\_bank6} --- L3 ring & 1,024 từ (1 bank) & $4\times 29\times 8 = 928$ & Dư 96 từ (hỗ trợ $\le 32$ ch) & \PASS \\
+\texttt{bn\_rom} --- hệ số $M$ & Signed 16-bit ($\pm 32{,}767$) & $|M|_{\max} = 28{,}002$ (L3) & Dư 14.5\% & \PASS \\
+\texttt{bn\_rom} --- bias $B_q$ & Signed 30-bit ($\pm 536.87$M) & $|B_q|_{\max} = 282.01$M (L2) & Dư 47.5\% (sau hạ SH[2]) & \PASS \\
+\texttt{pe\_array} --- \texttt{acc} & Signed 24-bit ($\pm 8.39$M) & $[-69{,}400,\ +48{,}148]$ & \texttt{acc\_wrap = 0} & \PASS \\
+\texttt{requant} --- \texttt{total} & Signed 41-bit & Không tràn 41-bit & \texttt{sum\_wrap = 0} & \PASS \\
+\texttt{gap\_fc} --- \texttt{S[c]} & Unsigned 16-bit (65,535) & Max 1,511 (trần LT 4,032) & \texttt{ovf = 0} & \PASS \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kiểm chứng Golden, Mô phỏng Verilator và Tổng hợp Quartus v2}
+
+\subsection{Đối chiếu tham số và độ khớp \texttt{model.pt} so với \texttt{.mem}}
+
+Hai sổ tay kiểm chứng mới trong \texttt{v2/} (\texttt{golden\_output.ipynb} và \texttt{golden\_output\_mem.ipynb}) xác nhận:
+\begin{itemize}
+  \item Toàn bộ 17 tệp trong \texttt{weight\_mem/} tái xuất khớp bit-exact 100\%; toàn bộ \textbf{18,513 mã trọng số} nhất quán tuyệt đối giữa \texttt{w\_L*.mem}, \texttt{w\_all\_merged.mem} và \texttt{w\_packed.mem} (\texttt{bases = [0, 9, 153, 585, 1449]}, \texttt{groups = [1, 2, 3, 4, 4]}, \texttt{words = 2,493}).
+  \item Bảng đối chiếu giữa PyTorch float BN (\texttt{model.pt}) và mô hình số nguyên RTL (\texttt{.mem}) trên 11 vector chuẩn (Bảng~\ref{tab:v2_pt_vs_mem}) đạt \textbf{0.000\% lỗi lệch $\ge 2$ LSB} ở mọi tầng và \textbf{11/11 (100.0\%) trùng khớp nhãn dự đoán}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Độ khớp kích hoạt từng tầng giữa \texttt{model.pt} (float BN) và mô hình số nguyên \texttt{.mem} của v2}
+\label{tab:v2_pt_vs_mem}
+\small
+\begin{tabular}{@{}c r r r r c@{}}
+\toprule
+\textbf{Tầng} & \textbf{Tổng phần tử} & \textbf{Khớp tuyệt đối (0)} & \textbf{Lệch $\pm 1$} & \textbf{Lệch $\ge 2$} & $\max|\Delta q|$ \\
+\midrule
+L0 & 90,112 & 99.993\% & 0.007\% & 0.000\% & 1 \\
+L1 & 45,056 & 99.969\% & 0.031\% & 0.000\% & 1 \\
+L2 & 67,584 & 99.864\% & 0.136\% & 0.000\% & 1 \\
+L3 & 20,416 & 99.799\% & 0.201\% & 0.000\% & 1 \\
+L4 & 20,416 & 99.260\% & 0.740\% & 0.000\% & 1 \\
+\midrule
+\multicolumn{6}{c}{\textbf{Pred match (RTL vs \texttt{model.pt}): 11/11 (100.0\%)} \quad|\quad $\max|\Delta D| = 544.0$ \quad|\quad $\max|\Delta \text{score}| = 0.018236$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hồi quy Verilator 60 mẫu và tổng hợp Quartus EP4CE6E22C8 (31/12/2026)}
+
+Bộ testbench Verilator v2 (\texttt{tb\_regress} và \texttt{tb\_top} với bộ vector mới sinh từ \texttt{dataset\_full/val} gồm 10 \texttt{dataset\_no\_person}, 10 \texttt{dataset\_person}, 20 \texttt{uniform\_random} và 20 \texttt{edge}) đã được ghi nhận trong \texttt{v2/CHANGE.md} và \texttt{README\_SYNTHESIS.md} với kết quả:
+\begin{itemize}
+  \item \textbf{60 / 60 hồi quy PASS} và \textbf{5 / 5 full-tap layer-by-layer PASS} (\texttt{0 fails}, \texttt{coverage\_ok = 1}).
+  \item Thời gian suy luận ổn định \textbf{689,912 chu kỳ/ảnh} (\textbf{13.798 ms @ 50 MHz}, $\approx$72.5 FPS lõi; tăng đúng $+4{,}608$ chu kỳ MAC so với v1 do L2 tăng từ 23 lên 24 kênh và L3 giảm từ 31 xuống 29 kênh), vẫn đạt hệ số tăng tốc \textbf{6.45$\times$} so với 1-lane unpadded (4,447,296 chu kỳ).
+\end{itemize}
+
+Gói tổng hợp Quartus Prime 25.1std.0 tại \texttt{v2/person\_cnn\_accelarator\_v2/synthesis\_ready/} hoàn tất ngày \textbf{31/12/2026} (đã tạo tệp nạp \texttt{person\_cnn.sof} 358 KB) cho thấy gần như không phát sinh chi phí tài nguyên:
+\begin{itemize}
+  \item \textbf{Logic Elements:} \textbf{4,116 / 6,272 (66\%)} (+34 LE so với 4,082 của v1; tổ hợp 3,849 LE, thanh ghi 1,498 LE -- giữ nguyên).
+  \item \textbf{Block RAM \& DSP:} \textbf{16 / 30 M9K (53\%, 129,024 bits)} và \textbf{4 / 30 DSP9 (13\%)} --- \textbf{không tăng dù chỉ 1 bit}.
+  \item \textbf{Timing (\texttt{person\_cnn.sdc}, ràng buộc 20.0 ns / 50 MHz):} Slow 85$^\circ$C Setup slack \textbf{+3.844 ns} ($F_{\max}$ = \textbf{61.90 MHz}), Hold \textbf{+0.441 ns}; Slow 0$^\circ$C Setup slack \textbf{+4.679 ns} ($F_{\max}$ = \textbf{65.27 MHz}); Fast 0$^\circ$C Setup slack \textbf{+11.993 ns}.
+  \item \textit{Ghi chú nhỏ:} Dòng mô tả đầu trong \texttt{README\_SYNTHESIS.md} nhắc mốc 12.5 ns (80 MHz) từ bản mẫu cũ, nhưng tệp ràng buộc thực tế chạy tổng hợp ngày 31/12/2026 là \texttt{person\_cnn.sdc} ở \textbf{20.0 ns (50 MHz)} đúng theo xung nhịp bo mạch.
+\end{itemize}
+
+\section{Bài học Tiền xử lý Webcam Thực tế và Quy trình 7 Bước Tái sử dụng}
+
+Một kết quả thực nghiệm rất giá trị đi kèm v2 nằm trong thư mục \texttt{webcam\_opt/}: khi chạy mô hình v2 (huấn luyện chủ yếu trên góc ảnh giám sát CCTV) trực tiếp trên webcam phòng có đèn trần chói lóa, nền đen bị nâng cao (\texttt{p1=56, p99=255} so với tập val \texttt{p5=16, p95=225}), làm phép lượng tử hóa 4-bit mất tương phản dẫn tới \texttt{acc = 50\%}, \texttt{AUC = 0.000}. Bảng~\ref{tab:v2_webcam_preproc} và Hình~\ref{fig:v2_webcam_compare} cho thấy chỉ cần cắt vùng chói phía trên và chuẩn hóa chiếu sáng cục bộ, \textbf{giữ nguyên hoàn toàn trọng số v2 và ngưỡng $T=12,912$}, độ chính xác trên webcam tăng vọt lên tới \textbf{98--100\%} (\texttt{AUC = 1.000}).
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả tối ưu tiền xử lý 4-bit trên video webcam phòng có đèn chói (trích từ \texttt{webcam\_opt/opt\_results.json})}
+\label{tab:v2_webcam_preproc}
+\small
+\begin{tabular}{@{}l c c c c c@{}}
+\toprule
+\textbf{Cấu hình tiền xử lý} & \textbf{Webcam \texttt{acc\_T}} & \textbf{TPR} & \textbf{TNR} & \textbf{Webcam AUC} & \textbf{Val \texttt{acc\_T}} \\
+\midrule
+\texttt{base\_full} (gốc) & 0.50 & 0.00 & 1.00 & 0.0000 & 0.7800 \\
+\texttt{base\_center} & 0.50 & 0.00 & 1.00 & 0.0000 & 0.7800 \\
+\texttt{pre\_gamma\_2.4} & 0.53 & 0.44 & 0.62 & 0.5794 & 0.7475 \\
+\texttt{resize\_nearest} & 0.68 & 0.42 & 0.94 & 0.7510 & 0.7800 \\
+\texttt{topcut\_0.25+ssr\_30} & 0.82 & 0.64 & 1.00 & 1.0000 & 0.7625 \\
+\texttt{topcut\_0.30+post\_clahe4\_3} & 0.95 & 0.90 & 1.00 & 0.9988 & \textbf{0.8000} \\
+\texttt{topcut\_0.25+clahe\_4x4\_3} & 0.98 & 0.96 & 1.00 & 0.9840 & \textbf{0.8000} \\
+\texttt{topcut\_0.35+pct+clahe} & 0.98 & 1.00 & 0.96 & \textbf{1.0000} & 0.7900 \\
+\texttt{topcut\_0.35+lnorm\_30\_0.85} & \textbf{1.00} & \textbf{1.00} & \textbf{1.00} & \textbf{1.0000} & 0.7875 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figures/v2_webcam_compare_4bit.png}
+\caption{Minh họa trực quan ảnh đầu vào 4-bit trên webcam thực tế trước (\texttt{base\_full}, \texttt{acc=0.50}) và sau khi cắt bỏ đèn trần + chuẩn hóa chiếu sáng cục bộ (\texttt{topcut\_0.35+lnorm}, \texttt{acc=1.00}; trích từ \texttt{webcam\_opt/compare\_4bit.png}).}
+\label{fig:v2_webcam_compare}
+\end{figure}
+
+Cuối cùng, quy trình chuẩn 7 bước được đúc kết trong \texttt{v2/CHANGE.md} biến \texttt{person\_cnn\_accelarator} thành một nền tảng phần cứng tái sử dụng trọn vẹn cho mọi domain mới: (1) huấn luyện/lượng tử hóa với tiền xử lý trùng khớp camera đích; (2) xuất \texttt{.mem} và đóng gói ROM (\texttt{words $\le$ 2560}, nếu $|B_q|_{\max}\ge 2^{29}$ thì hạ \texttt{SH[i]} xuống 1); (3) xác nhận khớp \texttt{model.pt} vs \texttt{.mem} ($>99\%$, lệch $\ge 2 = 0\%$); (4) cập nhật đúng 3 tệp RTL + 2 header TB theo Bảng~\ref{tab:v2_exact_diffs}; (5) sinh bộ 60 vector kiểm chứng (20 ảnh thật domain mới + 20 random + 20 edge); (6) chạy Verilator \texttt{Vtb\_regress} và \texttt{Vtb\_top} đạt \texttt{0 fails, coverage\_ok=1}; và (7) tổng hợp lại Quartus xác nhận timing 50 MHz và ngân sách 16 M9K không đổi.

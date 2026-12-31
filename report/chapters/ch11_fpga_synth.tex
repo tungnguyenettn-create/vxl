@@ -1,0 +1,258 @@
+\chapter{Tổng hợp trên FPGA EP4CE6E22C8 và Phân tích PPA}
+\label{ch:synth}
+
+Chương này trình bày kết quả tổng hợp thực tế của \texttt{person\_cnn\_top\_synth} trên FPGA \textbf{Intel/Altera Cyclone IV E EP4CE6E22C8} bằng \textbf{Quartus Prime Lite Edition 25.1std.0 Build 1129}, bao gồm quy trình đóng gói, ánh xạ chân vật lý, phân bổ tài nguyên theo từng thực thể, phân tích bộ nhớ M9K, đường tới hạn timing (STA), ước lượng công suất PowerPlay, phân loại cảnh báo và toàn bộ sơ đồ nguyên lý bo mạch thực tế.
+
+\section{Quy trình đóng gói và Ràng buộc thời gian}
+
+Tập lệnh \texttt{scripts/make\_synthesis\_ready.sh} tạo thư mục phẳng \texttt{synthesis\_ready/} chứa toàn bộ 18 tệp RTL, lớp bọc 10 chân \texttt{person\_cnn\_top\_synth.v}, các tệp khởi tạo \texttt{.mem} (tự động cập nhật đường dẫn \texttt{\$readmemh} phẳng), tệp dự án \texttt{person\_cnn.qpf/qsf} và tệp ràng buộc \texttt{person\_cnn.sdc}.
+
+\begin{itemize}
+  \item \textbf{Ràng buộc xung nhịp (\texttt{person\_cnn.sdc}):} Xung hệ thống \texttt{clk} đặt chu kỳ \textbf{20.000~ns (50.0~MHz)} khớp thạch anh X2 trên bo mạch. Độ trễ vào (\texttt{set\_input\_delay}) cho \texttt{spi\_sck}, \texttt{spi\_mosi}, \texttt{spi\_cs} là max 3.0~ns / min 0.5~ns; độ trễ ra (\texttt{set\_output\_delay}) cho 5 chân trạng thái/MISO là max 3.0~ns / min 0.5~ns, kèm \texttt{derive\_clock\_uncertainty}.
+  \item \textbf{Ánh xạ chân bo mạch (\texttt{person\_cnn.qsf}, chuẩn \texttt{3.3-V LVTTL}):} Liệt kê ở Bảng~\ref{tab:pinout}. Đặc biệt lưu ý cảnh báo phần cứng quan trọng: \textbf{chân nguồn \texttt{VIOB} (header J5, chân 1/3) bắt buộc phải cấp 3.3~V}, vì bank I/O 3 và 4 không có rail nguồn sẵn trên bo!
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Ánh xạ chân I/O thực tế của \texttt{person\_cnn\_top\_synth} trên EP4CE6E22C8 (\texttt{person\_cnn.qsf})}
+\label{tab:pinout}
+\small
+\begin{tabular}{@{}l c l p{6.2cm}@{}}
+\toprule
+\textbf{Cổng RTL} & \textbf{Chân FPGA} & \textbf{Chuẩn I/O} & \textbf{Kết nối phần cứng trên bo mạch} \\
+\midrule
+\texttt{clk} & \texttt{PIN\_24} & 3.3-V LVTTL & Thạch anh hệ thống \texttt{CLK50M} (X2, 50 MHz). \\
+\texttt{rst\_n} & \texttt{PIN\_51} & 3.3-V LVTTL & Nút reset \texttt{SW11} / ESP32 \texttt{GPIO27} / FT232H \texttt{D6}. \\
+\texttt{spi\_sck} & \texttt{PIN\_38} & 3.3-V LVTTL & Header J5 (VIOB) --- ESP32 \texttt{GPIO18} / FT232H \texttt{D0}. \\
+\texttt{spi\_mosi} & \texttt{PIN\_39} & 3.3-V LVTTL & Header J5 (VIOB) --- ESP32 \texttt{GPIO23} / FT232H \texttt{D1}. \\
+\texttt{spi\_cs} & \texttt{PIN\_42} & 3.3-V LVTTL & Header J5 (VIOB) --- ESP32 \texttt{GPIO17} / FT232H \texttt{D3}. \\
+\texttt{spi\_miso} & \texttt{PIN\_43} & 3.3-V LVTTL & Header J5 (VIOB) --- ESP32 \texttt{GPIO19} / FT232H \texttt{D2}. \\
+\texttt{busy} & \texttt{PIN\_44} & 3.3-V LVTTL & Header J5 (VIOB) --- ngõ ra bận tổ hợp. \\
+\texttt{people} & \texttt{PIN\_46} & 3.3-V LVTTL & Header J5 (VIOB) --- kết quả phân loại ($D>2688$). \\
+\texttt{spi\_busy} & \texttt{PIN\_49} & 3.3-V LVTTL & Header J5 (VIOB) --- ESP32 \texttt{GPIO21} / FT232H \texttt{D5}. \\
+\texttt{spi\_result\_ready} & \texttt{PIN\_50} & 3.3-V LVTTL & Header J5 (VIOB) --- ESP32 \texttt{GPIO22} / FT232H \texttt{D4}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kết quả tổng hợp tài nguyên: Đối chiếu hai bản compile Quartus}
+
+Trong kho mã nguồn tồn tại hai bộ báo cáo Quartus Prime 25.1std.0 hoàn chỉnh: bản \textbf{Dec 12} lưu tại \texttt{synth/person\_cnn\_top/} (gồm cả báo cáo công suất PowerPlay) và bản \textbf{Dec 13} lưu tại \texttt{synthesis\_ready/} (bản xuất bitstream \texttt{person\_cnn.sof} cuối cùng để nạp board, gán đủ 10 chân cố định). Bảng~\ref{tab:synth_compare} đối chiếu trực tiếp cả hai bản.
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh tài nguyên và timing giữa hai bản compile Quartus Prime 25.1std.0 trên EP4CE6E22C8}
+\label{tab:synth_compare}
+\small
+\begin{tabular}{@{}l r r r l@{}}
+\toprule
+\textbf{Chỉ tiêu} & \textbf{Khả dụng} & \textbf{Bản Dec 12} & \textbf{Bản Dec 13 (chính)} & \textbf{Tỷ lệ (Dec 13)} \\
+\midrule
+Total Logic Elements (LE) & 6,272 & 4,106 & \textbf{4,082} & 65\% \\
+Combinational Functions & 6,272 & 3,836 & \textbf{3,856} & 61\% \\
+Dedicated Logic Registers & 6,272 & 1,488 & \textbf{1,498} & 24\% \\
+I/O Pins & 92 & 11 & \textbf{10} & 11\% \\
+M9K Blocks & 30 & 16 & \textbf{16} & \textbf{53\%} (dư 14 M9K) \\
+Total Memory Bits & 276,480 & 129,024 & \textbf{129,024} & 47\% \\
+Embedded Multiplier 9-bit & 30 & 4 & \textbf{4} & \textbf{13\%} (2 DSP18) \\
+PLLs & 2 & 0 & \textbf{0} & 0\% \\
+Setup Slack (Slow 85$^\circ$C, 20 ns) & $> 0$ & +4.062 ns & \textbf{+3.887 ns} & \PASS \\
+Hold Slack (Slow 85$^\circ$C) & $> 0$ & +0.452 ns & \textbf{+0.452 ns} & \PASS \\
+$F_{\max}$ (Slow 85$^\circ$C) & $\ge 50$ MHz & 62.74 MHz & \textbf{62.06 MHz} & (83.86 MHz* @ 12.5 ns) \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}{\footnotesize *Báo cáo \texttt{synth/person\_cnn\_top/synth\_report.md} ghi nhận rằng ở lần chạy ràng buộc 80 MHz (12.5 ns) trước đó, bộ định tuyến Fitter xếp đặt chặt hơn nên đạt \textbf{83.86 MHz}; khi nới ràng buộc về 20 ns (50 MHz), Fitter nới lỏng vị trí để tiết kiệm công sức nên $F_{\max}$ nội bộ dừng quanh 62--63 MHz mà vẫn dư gần 4 ns.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.88\textwidth, height=5.5cm,
+  bar width=13pt,
+  symbolic y coords={pll, io, dsp, reg, mem, m9k, le},
+  yticklabels={PLLs (0/2), I/O Pins (10/92), DSP9 (4/30), Registers (1498/6272), Mem Bits (129k/276k), M9K (16/30), Logic Elements (4082/6272)},
+  ytick=data,
+  xmin=0, xmax=105,
+  xlabel={Tỷ lệ sử dụng tài nguyên trên EP4CE6E22C8 (\%)},
+  nodes near coords, nodes near coords align={horizontal},
+  every node near coord/.append style={font=\sffamily\scriptsize\bfseries, color=navy},
+  grid=major, grid style={dashed, rulegray!70},
+  title={Tỷ lệ chiếm dụng tài nguyên FPGA (bản Quartus Dec 13)}
+]
+  \addplot[fill=teal!80, draw=teal!95!black] coordinates {
+    (0.0,pll)
+    (10.9,io)
+    (13.3,dsp)
+    (23.9,reg)
+    (46.7,mem)
+    (53.3,m9k)
+    (65.1,le)
+  };
+  \draw[crimson, dashed, line width=1pt] (axis cs:60,pll) -- (axis cs:60,le)
+    node[above right, font=\sffamily\tiny\bfseries, color=crimson] {Trần M9K 60\%};
+\end{axis}
+\end{tikzpicture}
+\caption{Tỷ lệ sử dụng tài nguyên trên EP4CE6E22C8. Đạt trọn vẹn ràng buộc \texttt{M9K < 60\%} (16/30 = 53.3\%) và vẫn còn dư tới 34.9\% LE và 86.7\% DSP để mở rộng.}
+\label{fig:fpga_util_bars}
+\end{figure}
+
+\section{Phân bổ tài nguyên và công suất theo từng thực thể}
+
+Bảng~\ref{tab:entity_util} (trích xuất tự động từ \texttt{synthesis\_ready/person\_cnn.fit.rpt} và \texttt{synth/person\_cnn\_top/power.rpt}) cho phép nhìn xuyên suốt chi phí phần cứng của từng module con:
+\begin{itemize}
+  \item \textbf{\texttt{conv\_layer:u\_conv}} chiếm 77.0\% tổng Logic Cells (3,142/4,082), gồm riêng logic điều khiển/requant/S[0:28] (1,950 LC, 879 Reg), \texttt{pe\_array} (652 LC, 192 Reg --- mỗi \texttt{pe\_lane} đúng 56--58 LC!), \texttt{bn\_rom} (541 LC, 0 M9K) và \texttt{weight\_rom} (1 LC, 10 M9K).
+  \item \textbf{Toàn bộ hệ thống giao tiếp SPI + RX buffer} (\texttt{spi\_collector\_oversample} 149 LC + \texttt{spi\_result\_sender} 176 LC + \texttt{rx\_buffer} 81 LC) chỉ tốn đúng \textbf{406 LC ($\approx 10\%$ LE toàn thiết kế)} và \textbf{0 M9K}!
+  \item \textbf{Bộ lập lịch \texttt{job\_sched} + \texttt{layer\_cfg}} chỉ tốn 155 LC và 49 Reg.
+  \item \textbf{Khối phân loại \texttt{gap\_fc}} (kể cả 58 trọng số FC ép vào logic) chỉ tốn 259 LC, 108 Reg, 0 M9K và 0 DSP9.
+\end{itemize}
+
+\input{chapters/data_entity_util}
+
+\section{Báo cáo ánh xạ RAM M9K thực tế}
+
+Trích xuất từ mục \textit{Fitter RAM Summary} của \texttt{synthesis\_ready/person\_cnn.fit.rpt} xác nhận cả 6 mảng bộ nhớ đều được suy luận sạch thành khối \textbf{M9K thực} (Bảng~\ref{tab:m9k_map}), không có bộ nhớ nào bị đẩy nhầm sang Flip-Flop.
+
+\begin{table}[htbp]
+\centering
+\caption{Ánh xạ vật lý 16 khối M9K trên EP4CE6E22C8 (\texttt{synthesis\_ready/person\_cnn.fit.rpt})}
+\label{tab:m9k_map}
+\small
+\begin{tabular}{@{}l l c r c@{}}
+\toprule
+\textbf{Instance} & \textbf{Chế độ} & \textbf{Kích thước logic} & \textbf{Số bit} & \textbf{Số M9K} \\
+\midrule
+\texttt{weight\_rom:u\_wrom|lo\_mem} & ROM (Single Clock) & $2048\times 32$ & 65,536 & 8 \\
+\texttt{weight\_rom:u\_wrom|hi\_mem} & ROM (Single Clock) & $512\times 32$ & 16,384 & 2 \\
+\texttt{mem\_bank6:u\_b0} & Simple Dual Port & $1024\times 9$ & 8,192 (9,216 phys.) & 1 \\
+\texttt{mem\_bank6:u\_b1} & Simple Dual Port & $1024\times 9$ & 8,192 (9,216 phys.) & 1 \\
+\texttt{mem\_bank6:u\_b2} & Simple Dual Port & $1024\times 6$ & 6,144 & 1 \\
+\texttt{mem\_t1:u\_t1} & Simple Dual Port & $4096\times 6$ & 24,576 & 3 \\
+\midrule
+\textbf{Tổng cộng} & --- & --- & \textbf{129,024} & \textbf{16 / 30} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Phân tích Thời gian Tĩnh (STA) và Đường tới hạn}
+
+Bảng~\ref{tab:sta_corners} trình bày kết quả STA đa góc nhiệt độ/điện áp từ \texttt{synthesis\_ready/person\_cnn.sta.summary} (Dec 13, 20.000~ns clock). Tất cả các góc đều \textbf{PASS với TNS = 0.000 ns}.
+
+\begin{table}[htbp]
+\centering
+\caption{Tóm tắt Static Timing Analysis đa góc (\texttt{synthesis\_ready/person\_cnn.sta.summary})}
+\label{tab:sta_corners}
+\small
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+\textbf{Mô hình góc PVT} & \textbf{Setup Slack (ns)} & \textbf{Setup TNS} & \textbf{Hold Slack (ns)} & \textbf{MPW Slack (ns)} \\
+\midrule
+Slow 1200mV 85$^\circ$C & +3.887 & 0.000 & +0.452 & +9.405 \\
+Slow 1200mV 0$^\circ$C & +4.622 & 0.000 & +0.400 & +9.426 \\
+Fast 1200mV 0$^\circ$C & +11.504 & 0.000 & +0.161 & +9.199 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phân tích Top các đường tới hạn Setup trong \texttt{synth/person\_cnn\_top/timing\_summary.rpt} (Slow 85$^\circ$C) chỉ ra hai điểm tập trung logic lớn nhất (đều dễ dàng cải thiện nếu cần đẩy lên $>80$~MHz):
+\begin{enumerate}
+  \item \texttt{conv\_layer:u\_conv|c3[3]} $\to$ \texttt{dst\_data[5]} (Slack \textbf{+4.062 ns}, Data Delay 15.867 ns): đường chọn \texttt{hold[c3]} (MUX 32:1) đi qua so sánh cực đại với \texttt{q3} và \texttt{dst\_rd\_data} trước khi vào thanh ghi \texttt{dst\_data}.
+  \item \texttt{gap\_fc:u\_fc|c[1..5]} $\to$ \texttt{p1\_r[22]} (Slack \textbf{+4.157 ns}, Data Delay 15.769 ns): đọc bảng \texttt{fcw[29+c]} tổ hợp rồi qua barrel shifter và phép đảo dấu trong cùng một chu kỳ.
+  \item \texttt{conv\_layer:u\_conv|c3[3]} $\to$ \texttt{S[5][8]} / \texttt{S[4][8]} (Slack \textbf{+4.458 ns}): cộng dồn từ \texttt{q3} qua mạch giải mã chỉ số kênh \texttt{c3} vào mảng thanh ghi \texttt{S[0:28]}.
+\end{enumerate}
+
+\section{Phân tích Công suất (PowerPlay Power Analyzer)}
+
+Kết quả ước lượng công suất vectorless (tần số 50 MHz, default toggle rate 12.5\%, nhiệt độ môi trường 25$^\circ$C, nhiệt độ mối nối tự tính 26.4$^\circ$C) từ \texttt{synth/person\_cnn\_top/power.rpt}:
+\begin{itemize}
+  \item \textbf{Tổng công suất nhiệt: 92.41 mW} --- cực thấp cho một bộ tăng tốc CNN chạy ở 73 FPS lõi!
+  \item Core Dynamic: \textbf{30.06 mW} (32.5\%) | Core Static: \textbf{43.49 mW} (47.1\%) | I/O Thermal: \textbf{18.86 mW} (20.4\%).
+  \item Dòng điện tiêu thụ từ nguồn: $V_{\text{CCINT}}$ (1.2V) = 30.74 mA; $V_{\text{CCIO}}$ = 6.21 mA; $V_{\text{CCA}}$ = 15.50 mA; $V_{\text{CCD}}$ = 1.00 mA.
+  \item Năng lượng suy luận mỗi ảnh (ở lõi 50 MHz, 13.706 ms): $E_{\text{img}} \approx 92.41\text{ mW} \times 13.706\text{ ms} = \mathbf{1.27\text{ mJ/ảnh}}$ (phần động lõi chỉ $30.06 \times 0.0137 = \mathbf{0.41\text{ mJ/ảnh}}$!).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, width=0.88\textwidth, height=5.4cm,
+  bar width=12pt,
+  symbolic y coords={rxbuf, banks, spirx, spitx, bnrom, sched, gapfc, memt1, pearr, wrom, conv},
+  yticklabels={\texttt{rx\_buffer}, \texttt{mem\_bank6} (x3), \texttt{spi\_collector}, \texttt{spi\_result\_sender}, \texttt{bn\_rom}, \texttt{job\_sched}, \texttt{gap\_fc}, \texttt{mem\_t1}, \texttt{pe\_array}, \texttt{weight\_rom}, \texttt{conv\_layer} (self)},
+  ytick=data,
+  xmin=0, xmax=12.5,
+  xlabel={Công suất nhiệt động + định tuyến theo khối (mW)},
+  nodes near coords, nodes near coords align={horizontal},
+  every node near coord/.append style={font=\sffamily\tiny\bfseries, color=navy},
+  grid=major, grid style={dashed, rulegray!70},
+  title={Phân bố công suất nội bộ các khối con (\texttt{power.rpt}, tổng động 30.06 mW)}
+]
+  \addplot[fill=navy!75, draw=navy] coordinates {
+    (0.33,rxbuf) (1.60,banks) (0.67,spirx) (0.87,spitx)
+    (0.91,bnrom) (1.02,sched) (1.06,gapfc) (1.51,memt1) (2.04,pearr)
+    (4.37,wrom) (10.20,conv)
+  };
+\end{axis}
+\end{tikzpicture}
+\caption{Phân bố công suất theo từng khối chức năng (giá trị riêng, ngoại trừ \texttt{pe\_array} và \texttt{weight\_rom} tính cả mạng con của chúng). \texttt{weight\_rom} và logic điều khiển/requant trong \texttt{conv\_layer} chiếm tỷ trọng lớn nhất.}
+\label{fig:power_breakdown}
+\end{figure}
+
+\section{Phân loại Cảnh báo Tổng hợp (184 Warnings)}
+
+Theo \texttt{synth/person\_cnn\_top/synth\_report.md}, bản compile có \textbf{0 lỗi}, \textbf{0 latch suy luận}, \textbf{0 net multi-driven} và 184 cảnh báo được phân loại rõ ràng:
+\begin{itemize}
+  \item \textbf{111 cảnh báo mã 10230:} Phép gán cắt độ rộng bit Verilog (ví dụ RHS 9-bit gán vào đích 8-bit trong phép cộng địa chỉ \texttt{conv\_layer.v}) --- chủ yếu là các phép tính địa chỉ đã kiểm chứng bit-exact.
+  \item \textbf{39 cảnh báo mã 10030:} Net khởi tạo ROM không có driver (bình thường với \texttt{\$readmemh} trên M9K).
+  \item \textbf{12 cảnh báo mã 127007 \& 11 cảnh báo mã 10850:} Tệp \texttt{w\_packed\_hi.mem} có 481 từ ngắn hơn dải địa chỉ 512 từ (31 từ thừa được tự điền 0).
+  \item \textbf{2 cảnh báo mã 14320 \& 2 cảnh báo mã 10036:} Bit thứ 9 không dùng của \texttt{mem\_bank6} và tín hiệu cũ \texttt{valid\_p} trong \texttt{conv\_layer.v} được tối ưu hóa lược bỏ.
+  \item \textbf{1 cảnh báo Critical mã 169085 (bản Dec 12):} Thiếu gán chân vật lý cố định ở bản portable; đã được khắc phục hoàn toàn trong bản Dec 13 (\texttt{synthesis\_ready/person\_cnn.qsf}).
+\end{itemize}
+
+\section{Sơ đồ Nguyên lý Bo mạch FPGA EP4CE6E22C8}
+
+Các Hình~\ref{fig:schem_fpga}--\ref{fig:schem_misc} lưu giữ toàn bộ 6 phần sơ đồ nguyên lý thực tế của bo phát triển EP4CE6E22C8 được dùng để kiểm thử ESP32 và FT232H.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{schematic_part.jpg}
+\caption{Sơ đồ nguyên lý khối chính chip Altera Cyclone IV EP4CE6E22 (TQFP-144), cấu hình JTAG, EPCS4 và phân bố 8 I/O bank (\texttt{docs/schematic\_part.jpg}).}
+\label{fig:schem_fpga}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{schematic_part-2.jpg}
+  \caption{Mạch dao động thạch anh \texttt{CLK50M} (X2 $\to$ PIN\_24), \texttt{CLK27M} (X3) và Flash SPI 8MB W25Q64.}
+\end{subfigure}\\[6pt]
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{schematic_part-3.jpg}
+  \caption{Header mở rộng \texttt{J5} (VIOB --- nơi cắm toàn bộ dây SPI/status PIN 38--51) và \texttt{J6} (VIOC).}
+\end{subfigure}
+\caption{Sơ đồ nguồn xung nhịp, bộ nhớ Flash ngoài và các chân header J5/J6 trên bo EP4CE6E22 (\texttt{schematic\_part-2/3.jpg}).}
+\label{fig:schem_clk_hdr}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.95\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{schematic_part-4.jpg}
+  \caption{Khối cấp nguồn 5V bảo vệ ESD/cầu chì và 4 LDO AMS1117 (3.3V IO, 1.2V core, 2.5V, 1.8V).}
+\end{subfigure}\\[6pt]
+\begin{subfigure}[b]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{schematic_part-5.jpg}
+  \caption{Khối LED chỉ thị trạng thái.}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.48\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{schematic_part-6.jpg}
+  \caption{Cổng USB Type-C và IC chuyển đổi UART CH340C.}
+\end{subfigure}
+\caption{Mạch cấp nguồn, LED chỉ thị và giao tiếp USB-UART trên bo EP4CE6E22 (\texttt{schematic\_part-4/5/6.jpg}).}
+\label{fig:schem_misc}
+\end{figure}

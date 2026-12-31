@@ -38,8 +38,58 @@ static void sample_taps_mask(T* d, long long cyc, LayerCheck lc[5], unsigned lay
 
 struct RunResult { long long D; int people; long long cycles; int fails; int missing; };
 
-// Feed one image through the stream interface and (optionally) check taps,
-// FC outputs and S for the selected layers.
+// ------------------------------------------------------------------ SPI feed
+// The top has a single SPI slave port, so every image is supplied as header
+// 0xA5 followed by 4096 32-bit pixel packets.
+
+static uint8_t crc4_24(uint32_t pay24) {
+    uint8_t c = 0x0F;
+    for (int i = 23; i >= 0; i--) {
+        int msb = (c >> 3) & 1;
+        c = (uint8_t)((c << 1) & 0x0F);
+        if (msb ^ ((pay24 >> i) & 1)) c ^= 0x03;
+    }
+    return c;
+}
+
+static uint32_t mk_pkt(int pixel, int x, int y) {
+    uint32_t b0 = (1u << 6) | ((uint32_t)(pixel & 0xF) << 2) | 0x2u;
+    uint32_t b1 = (3u << 6) | (uint32_t)(x & 0x3F);
+    uint32_t b2 = (0u << 6) | (uint32_t)(y & 0x3F);
+    uint32_t pay = (b0 << 16) | (b1 << 8) | b2;
+    return (pay << 8) | (0xAu << 4) | crc4_24(pay);
+}
+
+static void top_tick(Vperson_cnn_top* d, long long& cyc, bool do_taps,
+                     LayerCheck lc[5], unsigned layer_mask) {
+    d->clk = 0; d->eval();
+    if (do_taps) sample_taps_mask(d, cyc, lc, layer_mask);
+    d->clk = 1; d->eval();
+    cyc++;
+}
+
+// Mode 0, MSB first, 4 clk per SCK half period (6.25 MHz at 50 MHz).
+static void spi_send_bits(Vperson_cnn_top* d, uint64_t w, int nbits,
+                          long long& cyc, bool do_taps,
+                          LayerCheck lc[5], unsigned layer_mask) {
+    const int HALF = 4;
+    d->spi_cs = 0;
+    for (int k = 0; k < 8; k++) top_tick(d, cyc, do_taps, lc, layer_mask);
+    for (int i = nbits - 1; i >= 0; i--) {
+        d->spi_mosi = (w >> i) & 1;
+        d->spi_sck = 0;
+        for (int k = 0; k < HALF; k++) top_tick(d, cyc, do_taps, lc, layer_mask);
+        d->spi_sck = 1;
+        for (int k = 0; k < HALF; k++) top_tick(d, cyc, do_taps, lc, layer_mask);
+    }
+    d->spi_sck = 0;
+    for (int k = 0; k < 8; k++) top_tick(d, cyc, do_taps, lc, layer_mask);
+    d->spi_cs = 1;
+    for (int k = 0; k < 8; k++) top_tick(d, cyc, do_taps, lc, layer_mask);
+}
+
+// Feed one image over SPI and (optionally) check taps, FC outputs and S for
+// the selected layers.
 static RunResult run_top(const std::string& img, unsigned layer_mask, bool do_taps) {
     RunResult R{0, 0, 0, 0, 0};
     auto pin = read_mem_file("golden_output_mem/" + img + "_in.mem");
@@ -51,26 +101,17 @@ static RunResult run_top(const std::string& img, unsigned layer_mask, bool do_ta
 
     Vperson_cnn_top* d = new Vperson_cnn_top;
     d->clk = 0; d->rst_n = 0;
-    d->input_first = d->input_last = d->pixel_valid = 0;
-    d->pixel = d->pos_x = d->pos_y = 0;
+    d->spi_sck = 0; d->spi_mosi = 0; d->spi_cs = 1;
     d->dbg_s_c = 0;
     for (int i = 0; i < 5; i++) { d->clk = 0; d->eval(); d->clk = 1; d->eval(); }
     d->rst_n = 1;
 
     long long cyc = 0;
+    spi_send_bits(d, 0xA5, 8, cyc, do_taps, lc, layer_mask);
     for (int i = 0; i < 4096; i++) {
-        d->pixel_valid = 1;
-        d->pixel       = pin[i] & 0xF;
-        d->pos_x       = i & 63;
-        d->pos_y       = (i >> 6) & 63;
-        d->input_first = (i == 0);
-        d->input_last  = (i == 4095);
-        d->clk = 0; d->eval();
-        if (do_taps) sample_taps_mask(d, cyc, lc, layer_mask);
-        d->clk = 1; d->eval();
-        cyc++;
+        spi_send_bits(d, mk_pkt((int)(pin[i] & 0xF), i & 63, (i >> 6) & 63), 32,
+                      cyc, do_taps, lc, layer_mask);
     }
-    d->input_first = 0; d->input_last = 0;
 
     long long infer_cycles = 0;
     bool saw_busy = false, busy_low_after = false;

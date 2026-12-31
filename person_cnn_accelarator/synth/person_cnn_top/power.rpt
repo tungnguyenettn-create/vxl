@@ -1,0 +1,337 @@
+Power Analyzer report for person_cnn
+Sat Dec 12 08:27:15 2026
+Quartus Prime Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+
+
+---------------------
+; Table of Contents ;
+---------------------
+  1. Legal Notice
+  2. Parallel Compilation
+  3. Power Analyzer Summary
+  4. Power Analyzer Settings
+  5. Operating Conditions Used
+  6. Thermal Power Dissipation by Block
+  7. Thermal Power Dissipation by Block Type
+  8. Thermal Power Dissipation by Hierarchy
+  9. Core Dynamic Thermal Power Dissipation by Clock Domain
+ 10. Current Drawn from Voltage Supplies Summary
+ 11. VCCIO Supply Current Drawn by I/O Bank
+ 12. VCCIO Supply Current Drawn by Voltage
+ 13. Confidence Metric Details
+ 14. Signal Activities
+ 15. Power Analyzer Messages
+
+
+
+----------------
+; Legal Notice ;
+----------------
+Copyright (C) 2025  Altera Corporation. All rights reserved.
+Your use of Altera Corporation's design tools, logic functions 
+and other software and tools, and any partner logic 
+functions, and any output files from any of the foregoing 
+(including device programming or simulation files), and any 
+associated documentation or information are expressly subject 
+to the terms and conditions of the Altera Program License 
+Subscription Agreement, the Altera Quartus Prime License Agreement,
+the Altera IP License Agreement, or other applicable license
+agreement, including, without limitation, that your use is for
+the sole purpose of programming logic devices manufactured by
+Altera and sold by Altera or its authorized distributors.  Please
+refer to the Altera Software License Subscription Agreements 
+on the Quartus Prime software download page.
+
+
+
++------------------------------------------+
+; Parallel Compilation                     ;
++----------------------------+-------------+
+; Processors                 ; Number      ;
++----------------------------+-------------+
+; Number detected on machine ; 4           ;
+; Maximum allowed            ; 2           ;
+;                            ;             ;
+; Average used               ; 1.07        ;
+; Maximum used               ; 2           ;
+;                            ;             ;
+; Usage by Processor         ; % Time Used ;
+;     Processor 1            ; 100.0%      ;
+;     Processor 2            ;   7.2%      ;
++----------------------------+-------------+
+
+
++-------------------------------------------------------------------------------------------+
+; Power Analyzer Summary                                                                    ;
++----------------------------------------+--------------------------------------------------+
+; Power Analyzer Status                  ; Successful - Sat Dec 12 08:27:15 2026            ;
+; Quartus Prime Version                  ; 25.1std.0 Build 1129 10/21/2025 SC Lite Edition  ;
+; Revision Name                          ; person_cnn                                       ;
+; Top-level Entity Name                  ; person_cnn_top_synth                             ;
+; Family                                 ; Cyclone IV E                                     ;
+; Device                                 ; EP4CE6E22C8                                      ;
+; Power Models                           ; Final                                            ;
+; Total Thermal Power Dissipation        ; 92.41 mW                                         ;
+; Core Dynamic Thermal Power Dissipation ; 30.06 mW                                         ;
+; Core Static Thermal Power Dissipation  ; 43.49 mW                                         ;
+; I/O Thermal Power Dissipation          ; 18.86 mW                                         ;
+; Power Estimation Confidence            ; Low: user provided insufficient toggle rate data ;
++----------------------------------------+--------------------------------------------------+
+
+
++--------------------------------------------------------------------------------------------+
+; Power Analyzer Settings                                                                    ;
++------------------------------------------------------------------+---------+---------------+
+; Option                                                           ; Setting ; Default Value ;
++------------------------------------------------------------------+---------+---------------+
+; Use smart compilation                                            ; Off     ; Off           ;
+; Enable parallel Assembler and Timing Analyzer during compilation ; On      ; On            ;
+; Enable compact report table                                      ; Off     ; Off           ;
+; Default Power Toggle Rate                                        ; 12.5%   ; 12.5%         ;
+; Default Power Input I/O Toggle Rate                              ; 12.5%   ; 12.5%         ;
+; Use vectorless estimation                                        ; On      ; On            ;
+; Use Input Files                                                  ; Off     ; Off           ;
+; Filter Glitches in VCD File Reader                               ; On      ; On            ;
+; Power Analyzer Report Signal Activity                            ; Off     ; Off           ;
+; Power Analyzer Report Power Dissipation                          ; Off     ; Off           ;
+; Device Power Characteristics                                     ; TYPICAL ; TYPICAL       ;
+; Automatically Compute Junction Temperature                       ; On      ; On            ;
+; Specified Junction Temperature                                   ; 25      ; 25            ;
+; Ambient Temperature                                              ; 25      ; 25            ;
+; Use Custom Cooling Solution                                      ; Off     ; Off           ;
+; Board Temperature                                                ; 25      ; 25            ;
++------------------------------------------------------------------+---------+---------------+
+
+
++--------------------------------------------------------------------------+
+; Operating Conditions Used                                                ;
++---------------------------------------------+----------------------------+
+; Setting                                     ; Value                      ;
++---------------------------------------------+----------------------------+
+; Device power characteristics                ; Typical                    ;
+;                                             ;                            ;
+; Voltages                                    ;                            ;
+;     VCCINT                                  ; 1.20 V                     ;
+;     VCCA                                    ; 2.50 V                     ;
+;     VCCD                                    ; 1.20 V                     ;
+;     2.5 V I/O Standard                      ; 2.5 V                      ;
+;                                             ;                            ;
+; Auto computed junction temperature          ; 26.4 degrees Celsius       ;
+;     Ambient temperature                     ; 25.0 degrees Celsius       ;
+;     Junction-to-Case thermal resistance     ; 10.50 degrees Celsius/Watt ;
+;     Case-to-Heat Sink thermal resistance    ; 0.10 degrees Celsius/Watt  ;
+;     Heat Sink-to-Ambient thermal resistance ; 4.30 degrees Celsius/Watt  ;
+;                                             ;                            ;
+; Board model used                            ; None                       ;
++---------------------------------------------+----------------------------+
+
+
++----------------------------------------------------------------------------------------------------------------------------------------------+
+; Thermal Power Dissipation by Block                                                                                                           ;
++------------+------------+---------------------+-----------------------------+--------------------------------+-------------------------------+
+; Block Name ; Block Type ; Total Thermal Power ; Block Thermal Dynamic Power ; Block Thermal Static Power (1) ; Routing Thermal Dynamic Power ;
++------------+------------+---------------------+-----------------------------+--------------------------------+-------------------------------+
+(1) The "Thermal Power Dissipation by Block" Table has been hidden. To show this table, please select the "Write power dissipation by block to report file" option under "PowerPlay Power Analyzer Settings".
+
+
++---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Thermal Power Dissipation by Block Type                                                                                                                                                                                   ;
++----------------------------+-----------------------------------+-----------------------------+--------------------------------+-------------------------------+-----------------------------------------------------------+
+; Block Type                 ; Total Thermal Power by Block Type ; Block Thermal Dynamic Power ; Block Thermal Static Power (1) ; Routing Thermal Dynamic Power ; Block Average Toggle Rate (millions of transitions / sec) ;
++----------------------------+-----------------------------------+-----------------------------+--------------------------------+-------------------------------+-----------------------------------------------------------+
+; M9K                        ; 7.44 mW                           ; 7.23 mW                     ; --                             ; 0.21 mW                       ;    4.761                                                  ;
+; Embedded multiplier block  ; 0.34 mW                           ; 0.34 mW                     ; --                             ; 0.00 mW                       ;    3.201                                                  ;
+; Embedded multiplier output ; 0.10 mW                           ; 0.00 mW                     ; --                             ; 0.10 mW                       ;    6.250                                                  ;
+; Combinational cell         ; 7.95 mW                           ; 3.71 mW                     ; --                             ; 4.23 mW                       ;    4.430                                                  ;
+; Clock control block        ; 4.46 mW                           ; 0.00 mW                     ; --                             ; 4.46 mW                       ;  100.000                                                  ;
+; Register cell              ; 9.64 mW                           ; 5.25 mW                     ; --                             ; 4.39 mW                       ;    6.227                                                  ;
+; I/O                        ; 3.98 mW                           ; 0.52 mW                     ; 3.34 mW                        ; 0.12 mW                       ;   10.156                                                  ;
++----------------------------+-----------------------------------+-----------------------------+--------------------------------+-------------------------------+-----------------------------------------------------------+
+(1) The "Block Thermal Static Power" for all block types except Pins and the Voltage Regulator, if one exists, is part of the "Core Static Thermal Power Dissipation" value found on the PowerPlay Power Analyzer-->Summary report panel. The "Core Static Thermal Power Dissipation" also contains the thermal static power dissipated by the routing.
+
+
++----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+; Thermal Power Dissipation by Hierarchy                                                                                                                                                                                                                                                                                                       ;
++-----------------------------------------------------+--------------------------------------+---------------------------------+-----------------------------------+-----------------------------------+---------------------------------------------------------------------------------------------------------------------------------------+
+; Compilation Hierarchy Node                          ; Total Thermal Power by Hierarchy (1) ; Block Thermal Dynamic Power (1) ; Block Thermal Static Power (1)(2) ; Routing Thermal Dynamic Power (1) ; Full Hierarchy Name                                                                                                                   ;
++-----------------------------------------------------+--------------------------------------+---------------------------------+-----------------------------------+-----------------------------------+---------------------------------------------------------------------------------------------------------------------------------------+
+; |person_cnn_top_synth                               ; 33.92 mW (8.44 mW)                   ; 17.06 mW (0.52 mW)              ; 3.34 mW (3.34 mW)                 ; 13.52 mW (4.58 mW)                ; |person_cnn_top_synth                                                                                                                 ;
+;     |hard_block:auto_generated_inst                 ; 0.00 mW (0.00 mW)                    ; 0.00 mW (0.00 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|hard_block:auto_generated_inst                                                                                  ;
+;     |person_cnn_top:u_cnn                           ; 25.47 mW (0.53 mW)                   ; 16.54 mW (0.14 mW)              ; --                                ; 8.93 mW (0.39 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn                                                                                            ;
+;         |mem_bank6:u_b0                             ; 0.54 mW (0.00 mW)                    ; 0.51 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b0                                                                             ;
+;             |altsyncram:mem_rtl_0                   ; 0.54 mW (0.00 mW)                    ; 0.51 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b0|altsyncram:mem_rtl_0                                                        ;
+;                 |altsyncram_fui1:auto_generated     ; 0.54 mW (0.54 mW)                    ; 0.51 mW (0.51 mW)               ; --                                ; 0.02 mW (0.02 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b0|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated                         ;
+;         |mem_bank6:u_b1                             ; 0.54 mW (0.00 mW)                    ; 0.51 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b1                                                                             ;
+;             |altsyncram:mem_rtl_0                   ; 0.54 mW (0.00 mW)                    ; 0.51 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b1|altsyncram:mem_rtl_0                                                        ;
+;                 |altsyncram_fui1:auto_generated     ; 0.54 mW (0.54 mW)                    ; 0.51 mW (0.51 mW)               ; --                                ; 0.02 mW (0.02 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b1|altsyncram:mem_rtl_0|altsyncram_fui1:auto_generated                         ;
+;         |mem_bank6:u_b2                             ; 0.52 mW (0.00 mW)                    ; 0.50 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b2                                                                             ;
+;             |altsyncram:mem_rtl_0                   ; 0.52 mW (0.00 mW)                    ; 0.50 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b2|altsyncram:mem_rtl_0                                                        ;
+;                 |altsyncram_9ui1:auto_generated     ; 0.52 mW (0.52 mW)                    ; 0.50 mW (0.50 mW)               ; --                                ; 0.02 mW (0.02 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_bank6:u_b2|altsyncram:mem_rtl_0|altsyncram_9ui1:auto_generated                         ;
+;         |conv_layer:u_conv                          ; 17.86 mW (10.20 mW)                  ; 11.21 mW (4.88 mW)              ; --                                ; 6.65 mW (5.33 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv                                                                          ;
+;             |lpm_mult:Mult0                         ; 0.00 mW (0.00 mW)                    ; 0.00 mW (0.00 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult0                                                           ;
+;                 |multcore:mult_core                 ; 0.00 mW (0.00 mW)                    ; 0.00 mW (0.00 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult0|multcore:mult_core                                        ;
+;             |lpm_mult:Mult1                         ; 0.17 mW (0.00 mW)                    ; 0.17 mW (0.00 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult1                                                           ;
+;                 |mult_66t:auto_generated            ; 0.17 mW (0.17 mW)                    ; 0.17 mW (0.17 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult1|mult_66t:auto_generated                                   ;
+;             |lpm_mult:Mult2                         ; 0.18 mW (0.00 mW)                    ; 0.18 mW (0.00 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult2                                                           ;
+;                 |mult_46t:auto_generated            ; 0.18 mW (0.18 mW)                    ; 0.18 mW (0.18 mW)               ; --                                ; 0.00 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult2|mult_46t:auto_generated                                   ;
+;             |lpm_mult:Mult3                         ; 0.01 mW (0.00 mW)                    ; 0.00 mW (0.00 mW)               ; --                                ; 0.01 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult3                                                           ;
+;                 |multcore:mult_core                 ; 0.01 mW (0.01 mW)                    ; 0.00 mW (0.00 mW)               ; --                                ; 0.01 mW (0.01 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|lpm_mult:Mult3|multcore:mult_core                                        ;
+;             |bn_rom:u_bn                            ; 0.91 mW (0.91 mW)                    ; 0.63 mW (0.63 mW)               ; --                                ; 0.28 mW (0.28 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|bn_rom:u_bn                                                              ;
+;             |pe_array:u_pes                         ; 2.04 mW (1.26 mW)                    ; 1.13 mW (0.78 mW)               ; --                                ; 0.91 mW (0.48 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes                                                           ;
+;                 |pe_lane:lanes[0].u_pe              ; 0.10 mW (0.10 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.05 mW (0.05 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[0].u_pe                                     ;
+;                 |pe_lane:lanes[1].u_pe              ; 0.08 mW (0.08 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.04 mW (0.04 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[1].u_pe                                     ;
+;                 |pe_lane:lanes[2].u_pe              ; 0.11 mW (0.11 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.07 mW (0.07 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[2].u_pe                                     ;
+;                 |pe_lane:lanes[3].u_pe              ; 0.09 mW (0.09 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.05 mW (0.05 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[3].u_pe                                     ;
+;                 |pe_lane:lanes[4].u_pe              ; 0.10 mW (0.10 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.05 mW (0.05 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[4].u_pe                                     ;
+;                 |pe_lane:lanes[5].u_pe              ; 0.09 mW (0.09 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.05 mW (0.05 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[5].u_pe                                     ;
+;                 |pe_lane:lanes[6].u_pe              ; 0.08 mW (0.08 mW)                    ; 0.04 mW (0.04 mW)               ; --                                ; 0.04 mW (0.04 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[6].u_pe                                     ;
+;                 |pe_lane:lanes[7].u_pe              ; 0.12 mW (0.12 mW)                    ; 0.05 mW (0.05 mW)               ; --                                ; 0.07 mW (0.07 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|pe_array:u_pes|pe_lane:lanes[7].u_pe                                     ;
+;             |weight_rom:u_wrom                      ; 4.37 mW (0.03 mW)                    ; 4.23 mW (0.02 mW)               ; --                                ; 0.13 mW (0.01 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|weight_rom:u_wrom                                                        ;
+;                 |altsyncram:hi_mem_rtl_0            ; 0.89 mW (0.00 mW)                    ; 0.85 mW (0.00 mW)               ; --                                ; 0.04 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|weight_rom:u_wrom|altsyncram:hi_mem_rtl_0                                ;
+;                     |altsyncram_ed91:auto_generated ; 0.89 mW (0.89 mW)                    ; 0.85 mW (0.85 mW)               ; --                                ; 0.04 mW (0.04 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|weight_rom:u_wrom|altsyncram:hi_mem_rtl_0|altsyncram_ed91:auto_generated ;
+;                 |altsyncram:lo_mem_rtl_0            ; 3.44 mW (0.00 mW)                    ; 3.37 mW (0.00 mW)               ; --                                ; 0.08 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|weight_rom:u_wrom|altsyncram:lo_mem_rtl_0                                ;
+;                     |altsyncram_cg91:auto_generated ; 3.44 mW (3.44 mW)                    ; 3.37 mW (3.37 mW)               ; --                                ; 0.08 mW (0.08 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|conv_layer:u_conv|weight_rom:u_wrom|altsyncram:lo_mem_rtl_0|altsyncram_cg91:auto_generated ;
+;         |gap_fc:u_fc                                ; 1.06 mW (1.06 mW)                    ; 0.56 mW (0.56 mW)               ; --                                ; 0.49 mW (0.49 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|gap_fc:u_fc                                                                                ;
+;         |layer_cfg:u_lcfg                           ; 0.03 mW (0.03 mW)                    ; 0.01 mW (0.01 mW)               ; --                                ; 0.02 mW (0.02 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|layer_cfg:u_lcfg                                                                           ;
+;         |rx_buffer:u_rx                             ; 0.33 mW (0.33 mW)                    ; 0.19 mW (0.19 mW)               ; --                                ; 0.14 mW (0.14 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|rx_buffer:u_rx                                                                             ;
+;         |job_sched:u_sched                          ; 1.02 mW (1.02 mW)                    ; 0.40 mW (0.40 mW)               ; --                                ; 0.62 mW (0.62 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|job_sched:u_sched                                                                          ;
+;         |spi_collector_oversample:u_spi_rx          ; 0.67 mW (0.67 mW)                    ; 0.41 mW (0.41 mW)               ; --                                ; 0.26 mW (0.26 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|spi_collector_oversample:u_spi_rx                                                          ;
+;         |spi_result_sender:u_spi_tx                 ; 0.87 mW (0.87 mW)                    ; 0.60 mW (0.60 mW)               ; --                                ; 0.27 mW (0.27 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|spi_result_sender:u_spi_tx                                                                 ;
+;         |mem_t1:u_t1                                ; 1.51 mW (0.00 mW)                    ; 1.49 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_t1:u_t1                                                                                ;
+;             |altsyncram:mem_rtl_0                   ; 1.51 mW (0.00 mW)                    ; 1.49 mW (0.00 mW)               ; --                                ; 0.02 mW (0.00 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0                                                           ;
+;                 |altsyncram_5vi1:auto_generated     ; 1.51 mW (1.51 mW)                    ; 1.49 mW (1.49 mW)               ; --                                ; 0.02 mW (0.02 mW)                 ; |person_cnn_top_synth|person_cnn_top:u_cnn|mem_t1:u_t1|altsyncram:mem_rtl_0|altsyncram_5vi1:auto_generated                            ;
++-----------------------------------------------------+--------------------------------------+---------------------------------+-----------------------------------+-----------------------------------+---------------------------------------------------------------------------------------------------------------------------------------+
+(1) Value in parentheses is the power consumed at that level of hierarchy. Value not in parentheses is the power consumed at that level of hierarchy plus the power consumed by all levels of hierarchy below it.
+
+(2) The "Block Thermal Static Power" for all levels of hierarchy except the top-level hierarchy is part of the "Core Static Thermal Power Dissipation" value found on the PowerPlay Power Analyzer-->Summary report panel. The "Core Static Thermal Power Dissipation" also contains the thermal static power dissipated by the routing.
+
+
++--------------------------------------------------------------------+
+; Core Dynamic Thermal Power Dissipation by Clock Domain             ;
++-----------------+-----------------------+--------------------------+
+; Clock Domain    ; Clock Frequency (MHz) ; Total Core Dynamic Power ;
++-----------------+-----------------------+--------------------------+
+; clk             ; 50.00                 ; 29.71                    ;
+; No clock domain ; 0.00                  ; 0.34                     ;
++-----------------+-----------------------+--------------------------+
+
+
++------------------------------------------------------------------------------------------------------------------------------------+
+; Current Drawn from Voltage Supplies Summary                                                                                        ;
++----------------+-------------------------+---------------------------+--------------------------+----------------------------------+
+; Voltage Supply ; Total Current Drawn (1) ; Dynamic Current Drawn (1) ; Static Current Drawn (1) ; Minimum Power Supply Current (2) ;
++----------------+-------------------------+---------------------------+--------------------------+----------------------------------+
+; VCCINT         ; 30.74 mA                ; 25.14 mA                  ; 5.60 mA                  ; 30.74 mA                         ;
+; VCCIO          ; 6.21 mA                 ; 0.15 mA                   ; 6.06 mA                  ; 6.21 mA                          ;
+; VCCA           ; 15.50 mA                ; 0.00 mA                   ; 15.50 mA                 ; 15.50 mA                         ;
+; VCCD           ; 1.00 mA                 ; 0.00 mA                   ; 1.00 mA                  ; 1.00 mA                          ;
++----------------+-------------------------+---------------------------+--------------------------+----------------------------------+
+(1) Currents reported in columns "Total Current Drawn", "Dynamic Current Drawn", and "Static Current Drawn" are sufficient for user operation of the device.  
+(2) Currents reported in column "Minimum Power Supply Current" are sufficient for power-up, configuration, and user operation of the device.
+
+
++-----------------------------------------------------------------------------------------------+
+; VCCIO Supply Current Drawn by I/O Bank                                                        ;
++----------+---------------+---------------------+-----------------------+----------------------+
+; I/O Bank ; VCCIO Voltage ; Total Current Drawn ; Dynamic Current Drawn ; Static Current Drawn ;
++----------+---------------+---------------------+-----------------------+----------------------+
+; 1        ; 2.5V          ; 0.82 mA             ; 0.05 mA               ; 0.77 mA              ;
+; 2        ; 2.5V          ; 0.76 mA             ; 0.00 mA               ; 0.76 mA              ;
+; 3        ; 2.5V          ; 0.78 mA             ; 0.02 mA               ; 0.75 mA              ;
+; 4        ; 2.5V          ; 0.76 mA             ; 0.00 mA               ; 0.75 mA              ;
+; 5        ; 2.5V          ; 0.78 mA             ; 0.02 mA               ; 0.76 mA              ;
+; 6        ; 2.5V          ; 0.75 mA             ; 0.00 mA               ; 0.75 mA              ;
+; 7        ; 2.5V          ; 0.78 mA             ; 0.02 mA               ; 0.76 mA              ;
+; 8        ; 2.5V          ; 0.78 mA             ; 0.02 mA               ; 0.75 mA              ;
++----------+---------------+---------------------+-----------------------+----------------------+
+
+
++-----------------------------------------------------------------------------------------------------------------------------------+
+; VCCIO Supply Current Drawn by Voltage                                                                                             ;
++---------------+-------------------------+---------------------------+--------------------------+----------------------------------+
+; VCCIO Voltage ; Total Current Drawn (1) ; Dynamic Current Drawn (1) ; Static Current Drawn (1) ; Minimum Power Supply Current (2) ;
++---------------+-------------------------+---------------------------+--------------------------+----------------------------------+
+; 2.5V          ; 6.21 mA                 ; 0.15 mA                   ; 6.06 mA                  ; 6.21 mA                          ;
++---------------+-------------------------+---------------------------+--------------------------+----------------------------------+
+(1) Currents reported in columns "Total Current Drawn", "Dynamic Current Drawn", and "Static Current Drawn" are sufficient for user operation of the device.  
+(2) Currents reported in column "Minimum Power Supply Current" are sufficient for power-up, configuration, and user operation of the device.
+
+
++---------------------------------------------------------------------------------------------------------------------------------------------------+
+; Confidence Metric Details                                                                                                                         ;
++----------------------------------------------------------------------------------------+--------------+-----------+---------------+---------------+
+; Data Source                                                                            ; Total        ; Pin       ; Registered    ; Combinational ;
++----------------------------------------------------------------------------------------+--------------+-----------+---------------+---------------+
+; Simulation (from file)                                                                 ;              ;           ;               ;               ;
+;     -- Number of signals with Toggle Rate from Simulation                              ; 0 (0.0%)     ; 0 (0.0%)  ; 0 (0.0%)      ; 0 (0.0%)      ;
+;     -- Number of signals with Static Probability from Simulation                       ; 0 (0.0%)     ; 0 (0.0%)  ; 0 (0.0%)      ; 0 (0.0%)      ;
+;                                                                                        ;              ;           ;               ;               ;
+; Node, entity or clock assignment                                                       ;              ;           ;               ;               ;
+;     -- Number of signals with Toggle Rate from Node, entity or clock assignment        ; 1 (0.0%)     ; 1 (6.2%)  ; 0 (0.0%)      ; 0 (0.0%)      ;
+;     -- Number of signals with Static Probability from Node, entity or clock assignment ; 1 (0.0%)     ; 1 (6.2%)  ; 0 (0.0%)      ; 0 (0.0%)      ;
+;                                                                                        ;              ;           ;               ;               ;
+; Vectorless estimation                                                                  ;              ;           ;               ;               ;
+;     -- Number of signals with Toggle Rate from Vectorless estimation                   ; 6430 (99.9%) ; 7 (43.8%) ; 1545 (100.0%) ; 4878 (100.0%) ;
+;     -- Number of signals with Zero toggle rate, from Vectorless estimation             ; 21 (0.3%)    ; 2 (12.5%) ; 0 (0.0%)      ; 19 (0.4%)     ;
+;     -- Number of signals with Static Probability from Vectorless estimation            ; 6430 (99.9%) ; 7 (43.8%) ; 1545 (100.0%) ; 4878 (100.0%) ;
+;                                                                                        ;              ;           ;               ;               ;
+; Default assignment                                                                     ;              ;           ;               ;               ;
+;     -- Number of signals with Toggle Rate from Default assignment                      ; 5 (0.1%)     ; 5 (31.2%) ; 0 (0.0%)      ; 0 (0.0%)      ;
+;     -- Number of signals with Static Probability from Default assignment               ; 8 (0.1%)     ; 8 (50.0%) ; 0 (0.0%)      ; 0 (0.0%)      ;
+;                                                                                        ;              ;           ;               ;               ;
+; Assumed 0                                                                              ;              ;           ;               ;               ;
+;     -- Number of signals with Toggle Rate assumed 0                                    ; 3 (0.0%)     ; 3 (18.8%) ; 0 (0.0%)      ; 0 (0.0%)      ;
++----------------------------------------------------------------------------------------+--------------+-----------+---------------+---------------+
+
+
++---------------------------------------------------------------------------------------------------------------------------------------------+
+; Signal Activities                                                                                                                           ;
++--------+------+---------------------------------------------+-------------------------+--------------------+--------------------------------+
+; Signal ; Type ; Toggle Rate (millions of transitions / sec) ; Toggle Rate Data Source ; Static Probability ; Static Probability Data Source ;
++--------+------+---------------------------------------------+-------------------------+--------------------+--------------------------------+
+(1) The "Signal Activity" Table has been hidden. To show this table, please select the "Write signal activities to report file" option under "PowerPlay Power Analyzer Settings".
+
+
++-------------------------+
+; Power Analyzer Messages ;
++-------------------------+
+Info: *******************************************************************
+Info: Running Quartus Prime Power Analyzer
+    Info: Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+    Info: Copyright (C) 2025  Altera Corporation. All rights reserved.
+    Info: Your use of Altera Corporation's design tools, logic functions 
+    Info: and other software and tools, and any partner logic 
+    Info: functions, and any output files from any of the foregoing 
+    Info: (including device programming or simulation files), and any 
+    Info: associated documentation or information are expressly subject 
+    Info: to the terms and conditions of the Altera Program License 
+    Info: Subscription Agreement, the Altera Quartus Prime License Agreement,
+    Info: the Altera IP License Agreement, or other applicable license
+    Info: agreement, including, without limitation, that your use is for
+    Info: the sole purpose of programming logic devices manufactured by
+    Info: Altera and sold by Altera or its authorized distributors.  Please
+    Info: refer to the Altera Software License Subscription Agreements 
+    Info: on the Quartus Prime software download page.
+    Info: Processing started: Sat Dec 12 08:27:08 2026
+Info: Command: quartus_pow person_cnn
+Warning (18236): Number of processors has not been specified which may cause overloading on shared machines.  Set the global assignment NUM_PARALLEL_PROCESSORS in your QSF to an appropriate value for best performance.
+Info (21076): High junction temperature operating condition is not set. Assuming a default value of '85'.
+Info (21076): Low junction temperature operating condition is not set. Assuming a default value of '0'.
+Info (332104): Reading SDC File: 'person_cnn.sdc'
+Info (332151): Clock uncertainty is not calculated until you update the timing netlist.
+Info (332123): Deriving Clock Uncertainty. Please refer to report_sdc in the Timing Analyzer to see clock uncertainties.
+Info (223000): Starting Vectorless Power Activity Estimation
+Info (223001): Completed Vectorless Power Activity Estimation
+Info (218000): Using Advanced I/O Power to simulate I/O buffers with the specified board trace model
+Warning (215044): No board thermal model was selected.  Analyzing without board thermal modeling.
+Info (334003): Started post-fitting delay annotation
+Info (334004): Delay annotation completed successfully
+Info (215049): Average toggle rate for this design is 4.882 millions of transitions / sec
+Info (215031): Total thermal power estimate for the design is 92.41 mW
+Info: Quartus Prime Power Analyzer was successful. 0 errors, 2 warnings
+    Info: Peak virtual memory: 756 megabytes
+    Info: Processing ended: Sat Dec 12 08:27:15 2026
+    Info: Elapsed time: 00:00:07
+    Info: Total CPU time (on all processors): 00:00:07
+
+

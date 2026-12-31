@@ -15,7 +15,7 @@ module pe_array (
         for (i = 0; i < 8; i = i + 1) begin : lanes
             wire signed [23:0] next;
             pe_lane u_pe (.code(codes[4*i +: 4]), .x(x), .acc_in(acc[i]), .acc_out(next));
-            always @(posedge clk or negedge rst_n) begin
+            always @(posedge clk) begin
                 if (!rst_n)            acc[i] <= 24'sd0;
                 else if (clear)        acc[i] <= 24'sd0;
                 else if (en)           acc[i] <= next;

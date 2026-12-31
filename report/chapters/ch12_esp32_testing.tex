@@ -1,0 +1,116 @@
+\chapter{Kiểm thử Phần cứng Thực tế với ESP32-WROOM-32}
+\label{ch:esp32}
+
+Sau khi tổng hợp bitstream \texttt{person\_cnn.sof} và nạp lên bo EP4CE6E22C8, bước kiểm chứng cuối cùng là giao tiếp vật lý với một vi điều khiển thực sự qua dây nối ngoài. Nhóm sử dụng bo \textbf{ESP32-WROOM-32 DevKit} chạy firmware \textbf{ESP-IDF v5.3.6} làm SPI master (\texttt{person\_cnn\_accelarator/hardware\_test/esp32\_cnn\_spi/}).
+
+\section{Sơ đồ đấu dây ESP32-WROOM-32 $\leftrightarrow$ FPGA EP4CE6E22C8}
+
+Toàn bộ kết nối sử dụng mức logic \textbf{3.3~V chung} giữa hai phía, không dùng chân strapping của ESP32 (tránh GPIO6--11 của flash). Riêng chân \texttt{GPIO17} làm CS điều khiển tay bằng phần mềm (\texttt{spics\_io\_num = -1}); với bo WROVER (có PSRAM chiếm GPIO16/17) cần đổi sang GPIO25.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  chip/.style={draw=navy, line width=1.2pt, fill=softbg, rounded corners=4pt, minimum width=3.8cm, minimum height=5.8cm},
+  pin/.style={font=\sffamily\scriptsize\bfseries, color=navy},
+  wire/.style={-{Stealth[length=2mm]}, line width=1pt, color=teal},
+  wireb/.style={{Stealth[length=2mm]}-, line width=1pt, color=amber!85!black}
+]
+  \node[chip] (esp) at (0,0) {};
+  \node[anchor=north, font=\sffamily\small\bfseries, color=navy, align=center] at (esp.north) {\textbf{ESP32-WROOM-32}\\{\scriptsize SPI3 (VSPI) Master}};
+
+  \node[chip, fill=softteal!40, draw=teal] (fpga) at (8.5,0) {};
+  \node[anchor=north, font=\sffamily\small\bfseries, color=teal, align=center] at (fpga.north) {\textbf{EP4CE6E22C8}\\{\scriptsize \texttt{person\_cnn\_top\_synth}}};
+
+  \foreach \y/\ep/\fp/\dir/\col/\note in {
+    1.8/GPIO18 (SCK)/PIN\_38 (\texttt{spi\_sck})/->/teal/2.5 MHz mode 0,
+    1.1/GPIO23 (MOSI)/PIN\_39 (\texttt{spi\_mosi})/->/teal/Header + 32b pkts,
+    0.4/GPIO19 (MISO)/PIN\_43 (\texttt{spi\_miso})/<-/amber!85!black/48b readback,
+    -0.3/GPIO17 (CS)/PIN\_42 (\texttt{spi\_cs})/->/teal/Single shared CS,
+    -1.0/GPIO21 (IN)/PIN\_49 (\texttt{spi\_busy})/<-/amber!85!black/Pull-down,
+    -1.7/GPIO22 (IN)/PIN\_50 (\texttt{spi\_result\_ready})/<-/amber!85!black/Pull-down,
+    -2.4/GPIO27 (RST)/PIN\_51 (\texttt{rst\_n})/->/crimson/Active low 5 ms
+  } {
+    \node[anchor=east, font=\sffamily\scriptsize] at ([xshift=-2pt]esp.east |- 0,\y) {\ep};
+    \node[anchor=west, font=\sffamily\scriptsize] at ([xshift=2pt]fpga.west |- 0,\y) {\fp};
+    \draw[\dir, line width=1pt, color=\col] (esp.east |- 0,\y) -- node[above, font=\sffamily\tiny, color=slate] {\note} (fpga.west |- 0,\y);
+  }
+  \draw[line width=1.4pt, color=navy, dashed] (esp.south east |- 0,-2.9) -- node[below, font=\sffamily\scriptsize\bfseries, color=navy] {GND chung \;|\; J5 VIOB cấp 3.3 V} (fpga.south west |- 0,-2.9);
+\end{tikzpicture}
+\caption{Sơ đồ đấu dây thực tế giữa ESP32-WROOM-32 và FPGA EP4CE6E22C8 (header J5, mức logic 3.3~V).}
+\label{fig:esp32_wiring}
+\end{figure}
+
+\section{Kiến trúc Firmware ESP-IDF v5.3.6}
+
+Firmware được chia tách sạch sẽ thành 3 thành phần chính:
+\begin{itemize}
+  \item \textbf{\texttt{main/cnn\_proto.h} (74 dòng, C thuần):} Hiện thực hóa chính xác bit-serial \texttt{cnn\_crc4()} (poly \texttt{0x3}, init \texttt{0xF}), \texttt{cnn\_crc8()} (poly \texttt{0x07}, init \texttt{0xFF}), \texttt{cnn\_build\_pixel\_packet()} và \texttt{cnn\_parse\_readback()}. Không phụ thuộc ESP-IDF nên được unit-test trực tiếp trên PC (\texttt{host\_test/test\_proto.c}).
+  \item \textbf{\texttt{main/images.h}:} Chứa 25 ảnh golden đóng gói (2 pixel/byte = 2,048 byte/ảnh), gồm \texttt{corner0}, 15 ảnh thực (\texttt{img0000..img0891} có cả cặp gần ngưỡng \texttt{img0353/img0411} với $D=2880$), và 9 ảnh ngẫu nhiên (có \texttt{rnd0795} với $D=2656$).
+  \item \textbf{\texttt{main/main.c} (649 dòng):} Khởi tạo \texttt{SPI3\_HOST} (VSPI) ở tốc độ \textbf{2.5 MHz} (APB 80 MHz / 32), mode 0, \texttt{SPI\_DMA\_DISABLED}, \texttt{CS\_GAP\_US = 1~$\mu$s}, \texttt{GUARD\_US = 5~$\mu$s}, timeout chờ kết quả 50 ms (mở rộng nếu \texttt{spi\_busy=1}), tối đa 3 lần thử gửi lại (\texttt{MAX\_FRAME\_TRIES = 3}), và tích hợp sẵn chế độ \textbf{\texttt{RUN\_MIN\_SUITE = 1}} để bơm lỗi trực tiếp trên phần cứng thật.
+\end{itemize}
+
+Cơ chế xử lý tình huống khởi động lại (\texttt{prepare\_idle()}): nếu ESP32 bị reset đúng lúc FPGA còn giữ một gói chưa đọc (\texttt{spi\_result\_ready == 1}, đang kẹt ở \texttt{T\_RES} nơi header mới sẽ bị từ chối), firmware tự động \textbf{đọc xả 1 gói cũ} (\textit{stale result drain}) trước khi bắt đầu khung mới.
+
+Trước khi nạp board, toàn bộ \texttt{main.c} được biên dịch và chạy thử trên PC với bộ stub ESP-IDF và mô hình hành vi FPGA (\texttt{host\_test/sim\_fpga.c}) qua 7 kịch bản lỗi (chạy qua \texttt{host\_test/run\_sim.sh}).
+
+\section{Kết quả chạy thực tế trên bo mạch (từ các tệp log)}
+
+Kho mã nguồn lưu trữ đầy đủ 5 tệp nhật ký đo trực tiếp trên phần cứng thật tại \texttt{person\_cnn\_accelarator/hardware\_test/logs/}.
+
+\subsection{Hồi quy 1,000 khung liên tiếp (\texttt{hw\_n1.log})}
+Tệp log \texttt{hw\_n1.log} ghi nhận lần chạy hồi quy ngẫu nhiên liên tục trên 25 ảnh golden trong \texttt{images.h}:
+\begin{Verbatim}[fontsize=\scriptsize, numbers=none]
+I (176026) cnn_spi: iter 998/1000 img img0315 ok
+I (176202) cnn_spi: iter 999/1000 img img0014 ok
+I (176377) cnn_spi: iter 1000/1000 img rnd0823 ok
+I (176393) cnn_spi: SUMMARY sends=1000 pass=1000 fail=0 time=176.0 s
+I (176393) cnn_spi: PASS: all 1000 frames matched golden
+\end{Verbatim}
+\begin{itemize}
+  \item \textbf{Tỷ lệ thành công: 1,000 / 1,000 (100.00\%, 0 fail).}
+  \item \textbf{Tổng thời gian: 176.0 s} $\Rightarrow$ trung bình \textbf{176.0 ms/ảnh} (gồm truyền 4,096 gói qua polling SPI 2.5 MHz + suy luận FPGA 13.7 ms + khoảng nghỉ \texttt{READBACK\_GAP\_MS = 15 ms} $\Rightarrow \sim 5.68$ khung/giây!).
+  \item \texttt{hw\_n3.log} và \texttt{hw\_n3b.log}: xác nhận lặp lại việc phát xung reset \texttt{rst\_n} qua GPIO27 (kéo thấp 5 ms), cả hai chân trạng thái đều về sạch \texttt{spi\_busy=0 spi\_result\_ready=0} và khung ảnh đầu tiên sau reset đều khớp golden.
+\end{itemize}
+
+\subsection{Bộ kiểm thử bơm lỗi tối thiểu trên board (\texttt{min\_suite\_run1.log}, \texttt{min\_suite\_run2\_d2.log})}
+Cả hai lần chạy bộ \texttt{MINSUITE} (không cần logic analyzer hay thiết bị đo ngoài!) đều đạt tuyệt đối \textbf{13/13 ca PASS (\texttt{SUMMARY pass=13 fail=0, RESULT PASS})}. Bảng~\ref{tab:minsuite_results} tóm tắt chi tiết từng dòng kết quả thật trích từ \texttt{min\_suite\_run1.log}.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả thực tế 13 ca kiểm thử \texttt{MINSUITE} trên board ESP32 + EP4CE6 (\texttt{min\_suite\_run1.log})}
+\label{tab:minsuite_results}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l c X@{}}
+\toprule
+\textbf{ID Ca} & \textbf{KQ} & \textbf{Chi tiết log đo được trên phần cứng} \\
+\midrule
+\texttt{BASE} & \PASS & First frame after boot. \\
+\texttt{C2} & \PASS & Mất gói đầu/cuối: \texttt{first=3 (TIMEOUT) last=0 (OK) tries=2 clean\_fails=0}. \\
+\texttt{C3} & \PASS & Bỏ gói đầu: \texttt{first=2 (FRAME\_ERR) last=0 (OK) tries=2 clean\_fails=0}. \\
+\texttt{C5} & \PASS & Lật bit CRC-4: \texttt{first=2 (FRAME\_ERR) last=0 (OK) tries=2 clean\_fails=0}. \\
+\texttt{C6} & \PASS & Đổi pixel + CRC hợp lệ: phát hiện \texttt{MISMATCH} ở pixel 1000 (\texttt{valid CRC, D != golden}). \\
+\texttt{C12} & \PASS & Đọc dở 24 xung: \texttt{xfer=1 ready\_left=1 full\_crc=1} (gói sống sót qua partial read!). \\
+\texttt{D4-recv} & \PASS & Reset FPGA ở gói 2000 khi đang nhận: \texttt{TIMEOUT $\to$ resend OK}. \\
+\texttt{D4-run} & \PASS & Reset FPGA khi đang suy luận: \texttt{no result after rst during run}, gửi lại OK. \\
+\texttt{D4-res} & \PASS & Reset FPGA khi chờ readback: \texttt{pending packet cleared by rst}, gửi lại OK. \\
+\texttt{F1} & \PASS & Chạy đủ \textbf{25/25 ảnh} trong \texttt{images.h}, khớp 100\% golden. \\
+\texttt{F3} & \PASS & Hai phía ngưỡng: \texttt{2656 $\to$ 0}, \texttt{2880 $\to$ 1}. \\
+\texttt{F4} & \PASS & Xen kẽ 100 ảnh liên tiếp: \textbf{50 person + 50 non-person alternating}. \\
+\bottomrule
+\end{tabularx}
+\par\vspace{2pt}{\footnotesize Ghi chú: Dòng tổng kết trong log ghi \texttt{pass=13 fail=0} (gồm đủ các ca con đã đăng ký). Hai lần chạy \texttt{min\_suite\_run1.log} và \texttt{min\_suite\_run2\_d2.log} đều cho cùng kết quả \texttt{RESULT PASS}.}
+\end{table}
+
+\begin{warnbox}[Cảnh báo \texttt{task\_wdt} ghi nhận trong \texttt{min\_suite\_run1.log} và \texttt{run2}]
+Trong cả hai tệp log \texttt{min\_suite\_run1.log} (tại mốc 16.898~s) và \texttt{min\_suite\_run2\_d2.log} (tại mốc 18.843~s), ngay sau khi hoàn tất \texttt{F3} và đang chuyển sang vòng lặp \texttt{F4}, bộ đếm watchdog tác vụ FreeRTOS trên CPU0 bị kích hoạt (\texttt{E task\_wdt: Task watchdog got triggered ... CPU 0: main}). Nguyên nhân là hàm \texttt{send\_frame()} chạy \texttt{spi\_device\_polling\_transmit()} liên tục trên CPU0 mà không gọi \texttt{vTaskDelay(1)} để nhường lịch cho \texttt{IDLE0}. Dù bài test vẫn hoàn tất \texttt{F4 PASS} và \texttt{RESULT PASS}, trong bản firmware sản xuất cần thêm nhường CPU định kỳ giữa các khung hoặc kích hoạt DMA.
+\end{warnbox}
+
+\section{Kế hoạch kiểm thử phần cứng mở rộng}
+
+Tài liệu \texttt{hardware\_test/HARDWARE\_TEST\_PLAN\_CURRENT.md} vạch rõ các phép đo tiếp theo ngoài bộ tối thiểu đã PASS:
+\begin{itemize}
+  \item \textbf{B2 (Soak test 50,000 frame):} Chạy 2.4--3 giờ liên tục (tiêu chí: 0 kết quả sai, $<1$ retry/1000 ảnh).
+  \item \textbf{F2 (UART Bridge cho đủ 1,946 ảnh):} Giao thức 921,600 baud (\texttt{A5 5A | len | 2048B | crc16}) để xác thực toàn bộ 1,946 ảnh trên silicon thật ($\approx 7$ phút).
+  \item \textbf{E1 (Quét tần số SCK):} Kiểm chứng tại 1 / 2.5 / 5 / 8 / 10 MHz để xác định giới hạn vật lý thực tế (giới hạn lý thuyết TX là 6.25 MHz ở 50 MHz).
+  \item \textbf{A1--A5 (Logic analyzer $\ge 50$~MS/s):} Đo thời gian setup/hold thực tế trên chân CS/SCK/MISO, glitch và biên độ tín hiệu trên dây 30 cm.
+\end{itemize}

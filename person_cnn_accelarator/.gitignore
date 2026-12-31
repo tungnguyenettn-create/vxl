@@ -1,0 +1,11 @@
+# simulation / testbench build outputs
+tb/sv/build/
+tb/sv/vbuild/
+tb/sv/waves/*.vcd
+tb/*/obj/
+tb/*/obj_*/
+obj_*/
+xvlog.log
+xvlog.pb
+__pycache__/
+*.pyc

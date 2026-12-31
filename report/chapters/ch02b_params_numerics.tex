@@ -1,0 +1,78 @@
+\chapter{Đặc tả Số học và Phân bố Tham số Trọng số -- BatchNorm}
+\label{ch:params_numerics}
+
+Để hiểu rõ vì sao bộ nhớ \texttt{bn\_rom.v} phải giữ đủ 16-bit có dấu cho $M$ và 30-bit có dấu cho $B_q$, cũng như vì sao các mã trọng số FC có thể ép gọn vào logic mà không tốn M9K, chương này phân tích trực tiếp phân bố của toàn bộ \textbf{107 cặp tham số BatchNorm gấp} và \textbf{58 mã trọng số FC} nạp từ \texttt{weight\_mem/}.
+
+\section{Phân bố độ rộng bit và ý nghĩa của số hạng làm tròn $2^{SH-1}$}
+Trong công thức $q = \operatorname{clamp}((\text{acc}\cdot M_c + B_{q,c}) \gg SH_i, 0, 63)$, phần bias $B_{q,c}$ luôn được cộng sẵn hằng số làm tròn gần nhất $+2^{SH_i - 1}$ ngay lúc xuất golden model. Bảng~\ref{tab:bn_round_offset} đối chiếu trực tiếp giá trị dịch, hằng số làm tròn và biên độ thực tế của từng tầng.
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh hằng số làm tròn $2^{SH-1}$ và thống kê biên độ $(M, B_q)$ từng tầng}
+\label{tab:bn_round_offset}
+\small
+\begin{tabular}{@{}c c r r r r r@{}}
+\toprule
+\textbf{Tầng} & $SH$ & $2^{SH-1}$ & $\text{Mean}(M)$ & $\max(M)$ & $\min(B_q)$ & $\max(B_q)$ \\
+\midrule
+L0 & 19 & 262,144 & 17,287.9 & 26,307 & -2,918,462 & 4,604,802 \\
+L1 & 21 & 1,048,576 & 17,884.2 & 26,847 & -13,635,337 & 40,648,708 \\
+L2 & 22 & 2,097,152 & 12,034.0 & 16,901 & -42,795,154 & 157,474,367 \\
+L3 & 22 & 2,097,152 & 21,077.7 & 30,203 & -151,839,869 & 269,206,370 \\
+L4 & 23 & 4,194,304 & 16,805.3 & 20,184 & -342,061,936 & 211,522,399 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, width=0.9\textwidth, height=5.5cm,
+  bar width=16pt,
+  symbolic x coords={L0,L1,L2,L3,L4},
+  xtick=data,
+  ymin=0, ymax=35000,
+  ylabel={Giá trị hệ số nhân $M$ (16-bit có dấu)},
+  legend pos=north west,
+  legend style={font=\sffamily\footnotesize, draw=rulegray, fill=white},
+  grid=major, grid style={dashed, rulegray!70},
+  title={Khoảng biến thiên $\min / \text{mean} / \max$ của hệ số $M$ qua 5 tầng}
+]
+  \addplot[fill=navy!55, draw=navy] coordinates {(L0,8899) (L1,10129) (L2,8387) (L3,13949) (L4,13506)}; \addlegendentry{Min $M$}
+  \addplot[fill=teal!75, draw=teal!90!black] coordinates {(L0,17288) (L1,17884) (L2,12034) (L3,21078) (L4,16805)}; \addlegendentry{Mean $M$}
+  \addplot[fill=amber!75, draw=amber!90!black] coordinates {(L0,26307) (L1,26847) (L2,16901) (L3,30203) (L4,20184)}; \addlegendentry{Max $M$}
+  \draw[crimson, dashed, line width=0.9pt] (axis cs:L0,32767) -- (axis cs:L4,32767) node[above left, font=\sffamily\tiny\bfseries, color=crimson] {Giới hạn 16-bit signed: 32,767};
+\end{axis}
+\end{tikzpicture}
+\caption{Hệ số $M$ tận dụng tối ưu dải 16-bit có dấu (đỉnh ở L3 là 30,203 = 92.2\% trần 32,767), nhờ thuật toán tự động chọn $SH_i$ lớn nhất cho từng tầng.}
+\label{fig:bn_m_range}
+\end{figure}
+
+\section{Phân bố mã trọng số Power-of-2 trên 5 tầng tích chập}
+Kiểm kê trực tiếp 19,044 mã trọng số tích chập trong \texttt{weight\_mem/w\_L0..L4.mem} cho thấy mức độ thưa (tỷ lệ trọng số bằng 0) và phân bố số mũ $e$ thực tế (Bảng~\ref{tab:w_code_dist}). Nhờ sử dụng bảng phân bố này, kỹ sư phần cứng có thể đánh giá tiềm năng nén mã hoặc cắt tỉa sâu hơn trong các phiên bản tương lai.
+
+\begin{table}[htbp]
+\centering
+\caption{Phân bố số mũ $e$ của trọng số Power-of-2 trên 5 tầng tích chập và lớp FC}
+\label{tab:w_code_dist}
+\scriptsize
+\begin{tabular}{@{}l r r r r r r r r r@{}}
+\toprule
+\textbf{Tầng} & \textbf{Tổng mã} & $e=0$ (0) & $e=1$ & $e=2$ & $e=3$ & $e=4$ & $e=5$ & $e=6$ & $e=7$ \\
+\midrule
+L0 & 72 & 1 & 28 & 18 & 16 & 4 & 4 & 1 & 0 \\
+L1 & 1,152 & 31 & 226 & 322 & 286 & 157 & 85 & 34 & 11 \\
+L2 & 3,312 & 60 & 690 & 1024 & 768 & 413 & 214 & 106 & 37 \\
+L3 & 6,417 & 136 & 1490 & 2079 & 1359 & 688 & 391 & 213 & 61 \\
+L4 & 8,091 & 163 & 1940 & 2535 & 1740 & 931 & 468 & 233 & 81 \\
+FC & 58 & 0 & 42 & 16 & 0 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Bảng tra cứu đầy đủ 107 tham số BatchNorm và 58 trọng số FC}
+Để phục vụ kiểm toán bit-exact và đối chiếu trực tiếp với \texttt{tb\_requant\_pool} hay \texttt{bn\_rom.v} mà không cần mở tệp hex rời, Bảng~\ref{tab:bn_L0}--\ref{tab:fc_weights} trình bày toàn bộ giá trị đã nạp vào phần cứng.
+
+\input{chapters/data_bn_table}
+

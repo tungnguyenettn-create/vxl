@@ -48,7 +48,7 @@ module job_sched (
     assign job_valid = (state == S_ISSUE);
     assign fc_start  = (state == S_FCST);
 
-    always @(posedge clk or negedge rst_n) begin
+    always @(posedge clk) begin
         if (!rst_n) begin
             state <= S_IDLE;
             kind <= 4'd0; q <= 5'd0; next_l0 <= 6'd0; pq <= 4'd0;

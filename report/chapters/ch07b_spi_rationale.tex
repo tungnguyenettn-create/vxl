@@ -1,0 +1,206 @@
+\chapter{Phân tích Đề xuất Thiết kế SPI và Hướng dẫn Tích hợp Master}
+\label{ch:spi_rationale}
+
+Chương~\ref{ch:spi} đã trình bày giao thức và hoạt động tổng thể của hệ thống SPI single-CS hiện hành. Tuy nhiên, trong quá trình phát triển \texttt{person\_cnn\_accelarator}, kiến trúc SPI không xuất hiện ngay ở dạng cuối cùng mà trải qua quá trình phân tích đánh đổi kỹ lưỡng được ghi nhận trong hai tài liệu đề xuất gốc: \texttt{ddoc/spi\_collector\_oversample\_proposal.md} và \texttt{ddoc/spi\_result\_sender\_proposal.md}, cùng tài liệu hướng dẫn tích hợp \texttt{doc/person\_cnn\_top\_spi\_master\_guide.md}. Chương này phân tích sâu \textbf{vì sao} từng quyết định thiết kế được lựa chọn, những phương án bị loại bỏ, và quy chuẩn bắt buộc khi ghép nối với bất kỳ vi điều khiển SPI master nào.
+
+\section{Tiến hóa từ Kiến trúc Dual-CS sang Single-CS One-Shot}
+
+Bảng~\ref{tab:spi_evolution} đối chiếu trực tiếp giữa phiên bản đề xuất ban đầu (trước 2026-12-12) và phiên bản sản xuất hợp nhất cuối cùng.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu tiến hóa kiến trúc SPI giữa bản đề xuất gốc (\texttt{ddoc/*\_proposal.md}) và RTL cuối cùng}
+\label{tab:spi_evolution}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X@{}}
+\toprule
+\textbf{Đặc tính} & \textbf{Đề xuất ban đầu (Dual-CS)} & \textbf{Bản hợp nhất cuối (Single-CS)} \\
+\midrule
+Chân chọn chip & Hai chân tách biệt: \texttt{cs} (RX) và \texttt{cs\_tx} (TX); ESP32 dùng cả GPIO17 và GPIO16. & \textbf{Một chân \texttt{spi\_cs} dùng chung}; định tuyến nội bộ \texttt{rx\_cs}/\texttt{tx\_cs} theo \texttt{tstate}. \\
+Bắt đầu khung ảnh & Không có header riêng; dựa vào pixel \texttt{(0,0)} làm mốc bắt đầu. & Bắt buộc \textbf{header 8-bit \texttt{0xA5}} trong khoảng CS riêng; gửi lặp lại để restart sạch. \\
+Gói không có header & Chấp nhận nếu đúng định dạng 32-bit. & Bị từ chối hoàn toàn (\texttt{ERR\_PROTO}), \texttt{top} giữ nguyên \texttt{T\_IDLE}. \\
+Cơ chế đọc kết quả & \textbf{Đọc lặp vô hạn}: chỉ xóa bởi \texttt{frame\_start}; CRC fail có thể đọc lại. & \textbf{Đọc một lần (one-shot)}: hoàn tất 48 SCK + CS lên cao phát \texttt{read\_done} và tiêu thụ gói. \\
+Khởi tạo CRC-8 & \texttt{init = 8'h00} (gói toàn số 0 vô tình hợp lệ!). & \textbf{\texttt{init = 8'hFF}} (khung toàn số 0 chắc chắn fail CRC; $D=0$ thật có \texttt{crc8 = 0x39}). \\
+Khoảng bảo vệ sau đọc & Không có trạng thái guard riêng. & Thêm trạng thái \textbf{\texttt{T\_GAP} (100 clk = 2 $\mu$s @ 50 MHz)} từ chối mọi SPI sau readback. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Bốn lý do kỹ thuật thúc đẩy bước chuyển này:
+\begin{enumerate}
+  \item \textbf{Tiết kiệm chân I/O và tương thích board mở rộng:} Trên các bo ESP32-WROVER, GPIO16/17 thường bị chiếm dụng bởi PSRAM; giảm từ 2 xuống 1 chân CS giúp sơ đồ nối dây tối giản, giảm nhiễu xuyên âm trên dây nhảy và tương thích ngay với 4 chân chuẩn SPI của FT232H (\texttt{D0..D3}).
+  \item \textbf{Khử hoàn toàn rủi ro giả mạo dữ liệu toàn 0:} Khi chuyển sang đọc một lần, một lần đọc thừa hoặc tình huống tuột dây \texttt{MISO} (đường kéo xuống 0) sẽ trả về \texttt{00 00 00 00 00 00}. Đổi \texttt{CRC\_INIT} từ \texttt{8'h00} sang \texttt{8'hFF} chặn đứng tuyệt đối lỗi im lặng nguy hiểm này.
+  \item \textbf{Khôi phục tức thì khi mất gói cuối:} Trước đây, nếu gói \texttt{(63,63)} bị rớt trên đường truyền, hệ thống không bao giờ tạo \texttt{frame\_ready}. Nhờ quy ước \textbf{header \texttt{0xA5} lặp lại trong \texttt{T\_RX}}, master chỉ cần chờ timeout 50~ms rồi phát lại header + toàn bộ khung là phục hồi hoàn toàn mà không phải kéo chân \texttt{rst\_n}.
+  \item \textbf{Ngăn chặn nhận nhầm biên giao dịch sau readback:} Khoảng \texttt{T\_GAP = 100 clk} hấp thụ mọi hiện tượng dội mép (\textit{bounce}) hoặc trễ nhả CS của master, ngăn khung ảnh mới đâm vào đuôi giao dịch đọc 48-bit.
+\end{enumerate}
+
+\section{Phân tích Đánh đổi Thiết kế trên \texttt{spi\_collector\_oversample}}
+
+\subsection{Áp dụng các mẫu thiết kế RTL (Design Patterns)}
+Tài liệu đề xuất phân tích rõ 7 mẫu thiết kế RTL kinh điển để quyết định giữ hay loại bỏ từng cơ chế:
+
+\begin{table}[htbp]
+\centering
+\caption{Đánh giá các mẫu thiết kế RTL áp dụng cho \texttt{spi\_collector\_oversample}}
+\label{tab:spi_rx_patterns}
+\small
+\begin{tabularx}{\textwidth}{@{}l c X@{}}
+\toprule
+\textbf{Mẫu thiết kế} & \textbf{Áp dụng?} & \textbf{Lý giải kỹ thuật} \\
+\midrule
+P7: Pulse/Level conversion & Có & Tạo xung \texttt{sck\_rise} từ tín hiệu SCK đã đồng bộ; reset \texttt{sck\_prev\_ff = 0} để không sinh cạnh giả lúc nhả reset. \\
+P3: Counter with wrap/strobe & Có & Bộ đếm bit 6-bit (0..31), bộ đếm gói chẩn đoán 12-bit (bão hòa 4095), bộ đếm lỗi bão hòa 8-bit (255). \\
+P14: LFSR / PRBS (CRC-4) & Có & Tính CRC-4 nối tiếp tổ hợp trên 24 bit payload theo đa thức $x^4+x+1$, init \texttt{4'hF}. \\
+§15: 2-FF Synchronizers & Có & Đồng bộ \texttt{sck}, \texttt{mosi}, \texttt{cs} bằng cặp \texttt{*\_meta\_ff}/\texttt{*\_sync\_ff}; giữ toàn chip trong 1 miền xung nhịp 50 MHz. \\
+P1: Stream FIFO & \textbf{Không} & Master gửi tối đa 1 gói / 32 SCK ($\le 78$k gói/s ở 2.5 MHz), trong khi \texttt{rx\_buffer} nuốt 1 pixel / clk (50M/s). FIFO chỉ tăng độ trễ vô ích. \\
+P5: Sticky / W1C status & \textbf{Không} & Lỗi ở collector chỉ phát xung \texttt{err\_pulse} và cộng dồn \texttt{err\_count}; trạng thái dính theo khung \texttt{frame\_err\_ff} do top sở hữu. \\
+P4/P8/P9/P10 (RAM/Pipe) & \textbf{Không} & Collector không có RAM, không cần preclear hay bù trễ đọc bộ nhớ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Vì sao dùng Cờ khung theo Tọa độ thay vì Bộ đếm Gói mù?}
+Một sai lầm phổ biến ở các bộ thu SPI sơ khai là đếm mù \texttt{pkt\_cnt == 0} làm \texttt{input\_first} và \texttt{pkt\_cnt == 4095} làm \texttt{input\_last}. Nếu trên dây thực tế bị nhiễu rớt 1 gói hoặc nhân đôi 1 gói, \textbf{mọi khung ảnh tiếp theo vĩnh viễn bị lệch pha} cho tới khi reset cứng toàn chip!
+
+Trong \texttt{spi\_collector\_oversample}, cờ ranh giới khung được suy trực tiếp từ tọa độ nằm bên trong chính gói tin:
+\begin{itemize}
+  \item \texttt{input\_first} chỉ bật lên cùng \texttt{pixel\_valid = 1} khi \texttt{pos\_x == 0 \&\& pos\_y == 0}.
+  \item \texttt{input\_last} chỉ bật lên cùng \texttt{pixel\_valid = 1} khi \texttt{pos\_x == 63 \&\& pos\_y == 63}.
+\end{itemize}
+Hệ quả là khả năng \textbf{tự đồng bộ hóa (\textit{self-synchronizing})}: nếu một gói nội bộ $(x, y)$ bị hỏng CRC-4 và bị loại bỏ, chỉ duy nhất khung ảnh hiện tại bị khuyết 1 điểm (đồng thời cờ dính \texttt{frame\_err\_ff = 1} cảnh báo master loại bỏ kết quả!). Ngay ở khung kế tiếp, gói \texttt{(0,0)} vẫn đặt lại đầu khung chính xác tuyệt đối. Bộ đếm \texttt{pkt\_cnt\_ff} 12-bit vẫn được giữ lại nhưng \textbf{chỉ phục vụ chẩn đoán lỗi}:
+\begin{itemize}
+  \item Nhận \texttt{(0,0)} khi \texttt{pkt\_cnt\_ff != 0} $\Rightarrow$ phát \texttt{ERR\_PROTO} (khung trước thiếu hoặc lặp start), nạp lại \texttt{1}.
+  \item Nhận \texttt{(63,63)} khi \texttt{pkt\_cnt\_ff != 4095} $\Rightarrow$ phát \texttt{ERR\_PROTO} (khung bị thủng lỗ hoặc lặp gói), nạp lại \texttt{0}.
+\end{itemize}
+
+\subsection{Vì sao thay 3 bit Parity bằng CRC-4 và Sync Nibble 4-bit?}
+Trong phiên bản phác thảo sơ bộ hơn, byte 3 chỉ dùng 3 bit parity lẻ/chẵn. Với 4,096 gói mỗi khung ảnh, xác suất nhiễu cụm 2 bit lọt qua kiểm tra parity là rất cao. Do đó nhóm rút ngắn sync nibble từ 8 bit xuống 4 bit (\texttt{4'b1010}) và dành 4 bit còn lại cho \textbf{CRC-4} bao phủ toàn bộ 24 bit payload \texttt{\{byte0, byte1, byte2\}}. Kết hợp với 8 bit định vị cố định nằm rải rác trong 3 byte đầu (\texttt{01}, \texttt{10}, \texttt{11}, \texttt{00}), tổng số bit kiểm tra cấu trúc mỗi gói lên tới \textbf{16 bit kiểm soát / 32 bit} (12 bit cố định/sync + 4 bit CRC-4), cho xác suất chấp nhận nhầm gói nhiễu ngẫu nhiên chỉ còn $2^{-16} \approx 1.5 \times 10^{-5}$!
+
+\subsection{Phân tích trễ đồng bộ 2-FF và Cửa sổ lấy mẫu MOSI}
+Do cả \texttt{sck}, \texttt{mosi} và \texttt{cs} đều đi qua đúng \textbf{2 tầng flip-flop đồng bộ giống hệt nhau} trong miền xung nhịp 50 MHz, độ trễ tuyệt đối từ chân vật lý đến bên trong lõi xấp xỉ 2 chu kỳ \texttt{clk} (40~ns), nhưng \textbf{độ trễ tương đối (skew) giữa \texttt{sck\_sync\_ff} và \texttt{mosi\_sync\_ff} bằng 0}! Tại chu kỳ \texttt{sck\_rise} được phát hiện:
+\begin{itemize}
+  \item Với SCK = 2.5 MHz ($T = 400\text{ ns}$, bán chu kỳ $200\text{ ns} = 10\text{ clk}$), cạnh lên SCK xuất hiện ở chính giữa khoảng ổn định dữ liệu MOSI (Mode 0 cập nhật MOSI ở cạnh xuống). Sai số lượng tử $\pm 20\text{ ns}$ nhỏ hơn $10\times$ so với biên thiết lập/giữ của MOSI!
+  \item Trên bit thứ 32 (\texttt{bit\_cnt\_ff == 31}), mạch giải mã trực tiếp trên tổ hợp \texttt{sr\_next = \{sr\_ff[30:0], mosi\_sync\_ff\}} rồi chốt kết quả ngay cuối chu kỳ đó, nên \textbf{không tốn thêm chu kỳ decode riêng}. Tổng độ trễ từ cạnh lên SCK thứ 32 vật lý đến xung \texttt{pixel\_valid} tối đa là \textbf{4 chu kỳ \texttt{clk} (80~ns)}.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  blk/.style={draw=navy, fill=softbg, rounded corners=2pt, minimum height=1.0cm, minimum width=2.0cm, align=center, font=\sffamily\scriptsize},
+  ff/.style={draw=teal, fill=softteal, rounded corners=1.5pt, minimum height=0.8cm, minimum width=0.9cm, align=center, font=\sffamily\tiny\bfseries},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, color=navy}
+]
+  % SCK chain
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (sck) at (0, 1.5) {\texttt{sck}};
+  \node[ff] (s1) at (1.5, 1.5) {meta\\FF1};
+  \node[ff] (s2) at (2.8, 1.5) {sync\\FF2};
+  \node[ff] (s3) at (4.1, 1.5) {prev\\FF3};
+  \node[blk, minimum width=1.6cm] (edge) at (5.9, 1.5) {\texttt{sck\_rise}\\$s_2 \land \neg s_3$};
+  \draw[arr] (sck) -- (s1); \draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- (edge);
+  \draw[arr] (s2.north) -- ++(0,0.35) -| (edge.north);
+
+  % MOSI chain
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (mosi) at (0, 0) {\texttt{mosi}};
+  \node[ff] (m1) at (1.5, 0) {meta\\FF1};
+  \node[ff] (m2) at (2.8, 0) {sync\\FF2};
+  \draw[arr] (mosi) -- (m1); \draw[arr] (m1) -- (m2);
+
+  % CS chain
+  \node[font=\sffamily\scriptsize\bfseries, color=navy] (cs) at (0, -1.5) {\texttt{cs}};
+  \node[ff] (c1) at (1.5, -1.5) {meta\\FF1};
+  \node[ff] (c2) at (2.8, -1.5) {sync\\FF2};
+  \draw[arr] (cs) -- (c1); \draw[arr] (c1) -- (c2);
+
+  % Shift & Decode
+  \node[blk, minimum width=2.8cm, minimum height=2.2cm] (sr) at (8.8, 0) {\textbf{Shift Reg 32b}\\\texttt{sr\_next = \{sr, mosi\}}\\Bit cnt \texttt{0..31}\\CRC-4 (poly \texttt{0x3})};
+  \draw[arr] (edge.east) -| ([xshift=-0.4cm]sr.north) -- (sr.north);
+  \draw[arr] (m2.east) -- (sr.west);
+  \draw[arr] (c2.east) -| ([xshift=-0.4cm]sr.south) -- (sr.south);
+
+  % Gate + Out
+  \node[blk, draw=teal, fill=softteal!60, minimum width=2.2cm, minimum height=1.8cm] (gate) at (12.2, 0) {\textbf{Accept \& Hdr}\\\textbf{Gate}\\{\tiny \texttt{hdr\_seen\_ff}}\\{\tiny \texttt{pkt\_cnt\_ff}}\\{\tiny Out Regs}};
+  \draw[arr] (sr.east) -- (gate.west);
+  \draw[arr] (12.2, -1.7) node[below, font=\sffamily\tiny] {\texttt{accept}} -- (gate.south);
+
+  % Note on metastability domain
+  \draw[dashed, crimson, line width=0.8pt] (0.8, -2.2) -- (0.8, 2.2)
+    node[above, font=\sffamily\tiny\bfseries, color=crimson] {Ranh giới CDC (Async $\to$ 50 MHz)};
+\end{tikzpicture}
+\caption{Chuỗi đồng bộ 2-FF cân bằng độ trễ giữa \texttt{sck}, \texttt{mosi} và \texttt{cs} trong \texttt{spi\_collector\_oversample.v}.}
+\label{fig:cdc_balance}
+\end{figure}
+
+\section{Phân tích Đánh đổi Thiết kế trên \texttt{spi\_result\_sender}}
+
+Khối phát kết quả \texttt{spi\_result\_sender.v} giải quyết ba bài toán đồng thời: \textbf{đóng gói toàn vẹn 48-bit}, \textbf{tránh xé dữ liệu giữa giao dịch} (\textit{anti-tearing}), và \textbf{bảo vệ một lần đọc}.
+
+\subsection{Vì sao chọn gói 48-bit thay vì 41-bit tối giản?}
+Dữ liệu cần gửi tối thiểu gồm 32 bit $D$, 1 bit \texttt{person}, 1 bit \texttt{frame\_err} và mã CRC. Nếu chọn gói 41-bit kèm CRC-7, master vi điều khiển (ESP32/STM32/FT232H) sẽ phải thực hiện phép dịch bit lệch biên byte phức tạp và mất đi khả năng đọc tròn byte chuẩn SPI. Việc nâng lên \textbf{48 bit (6 byte chẵn)} chỉ thêm 7 xung SCK ($2.8~\mu\text{s}$ ở 2.5~MHz --- hoàn toàn không đáng kể với gói đọc chỉ xảy ra 1 lần mỗi ảnh!) nhưng mang lại:
+\begin{itemize}
+  \item Căn chỉnh hoàn hảo 6 byte (\texttt{rx[0..5]}), dễ phân tích cả bằng C lẫn Python.
+  \item \textbf{CRC-8 chuẩn SMBUS} (đa thức $x^8+x^2+x+1$, \texttt{0x07}, init \texttt{0xFF}) --- mạnh gấp đôi CRC-7, phát hiện mọi lỗi đơn, lỗi đôi, lỗi lẻ bit và lỗi cụm đến 8 bit.
+  \item Để trống 6 bit dự phòng \texttt{6'b000000} cho phép mở rộng các cờ chẩn đoán trong tương lai (mã \texttt{reserved\_ok = (b[4] \& 0x3F) == 0}).
+\end{itemize}
+
+\subsection{Tách hai thanh ghi \texttt{tx\_ff} và \texttt{tx\_sr\_ff} + Nạp khi \texttt{cs} cao}
+Để thỏa mãn điều kiện bất biến \textit{``nội dung gói kết quả không bao giờ bị biến dạng giữa giao dịch đọc''}, mạch tách bạch:
+\begin{enumerate}
+  \item \texttt{res\_ff[33:0]}: Chốt tức thời \texttt{\{frame\_err, person, result\}} ngay khi \texttt{result\_valid = 1} (dù \texttt{cs} đang thấp hay cao) và bật \texttt{res\_pend\_ff = 1}.
+  \item \texttt{tx\_ff[47:0]}: \textbf{Chỉ được nạp khi \texttt{state\_ff == S\_IDLE} và \texttt{cs\_sync\_ff == 1}}. Lúc này CRC-8 tổ hợp tính xong và được khóa cùng dữ liệu, đồng thời \texttt{result\_ready} lên 1.
+  \item \texttt{tx\_sr\_ff[47:0]}: Bản sao riêng cho mỗi lần hạ \texttt{cs}. Khi xảy ra \textit{aborted read} (CS lên cao ở bit 10 hoặc 24), \texttt{tx\_sr\_ff} đã bị dịch dở sẽ bị bỏ đi nhưng \textbf{\texttt{tx\_ff} vẫn còn nguyên vẹn}! Lần hạ CS kế tiếp sao chép lại từ \texttt{tx\_ff} và truyền đúng từ bit 47.
+\end{enumerate}
+
+\subsection{Cảnh báo về thời điểm phát \texttt{result\_valid} từ \texttt{person\_cnn\_top}}
+Trong \texttt{person\_cnn\_top.v}, thanh ghi \texttt{people} được cập nhật tại cạnh lên trong trạng thái \texttt{T\_DEC}. Nếu phát xung \texttt{result\_valid} \emph{ngay trong} \texttt{T\_DEC}, \texttt{spi\_result\_sender} sẽ chốt nhầm \textbf{giá trị \texttt{people} của ảnh trước đó}! Do đó, top-level bắt buộc trễ đúng 1 chu kỳ thông qua \texttt{result\_valid\_ff <= (tstate == T\_DEC)} để \texttt{people} và \texttt{fc\_D} đều đã ổn định tuyệt đối.
+
+\subsection{Quy tắc tính toán giới hạn $f_{\text{SCK,TX}} \le f_{\text{clk}}/8$}
+Khác với RX chỉ cần lấy mẫu thụ động, phía TX phải hoàn tất vòng lặp phản hồi:
+\begin{equation}
+  \text{Cạnh lên SCK thứ } k \xrightarrow{2\text{--}3\,\text{clk}} \text{cập nhật \texttt{miso}} \xrightarrow{\text{pad + dây}} \text{ổn định trước cạnh lên SCK thứ } k+1.
+\end{equation}
+Với $f_{\text{clk}} = 50\text{ MHz}$ ($T_{\text{clk}} = 20\text{ ns}$), nếu $f_{\text{SCK}} = 6.25\text{ MHz}$ ($T_{\text{SCK}} = 160\text{ ns} = 8\text{ clk}$), sau tối đa 3 clk (60~ns) để phát hiện cạnh và đổi \texttt{miso}, vẫn còn tới \textbf{5 clk (100~ns)} để dữ liệu ổn định trên đường dây trước cạnh lên kế tiếp. Lưu ý rằng bit đầu tiên (\texttt{tx\_ff[47]}) được nạp sẵn (\textit{preload}) ngay khi \texttt{cs\_sync\_ff} hạ xuống (với yêu cầu \texttt{cs} thấp $\ge 5$ clk = 100~ns trước xung SCK đầu tiên).
+
+\section{Hướng dẫn Tích hợp cho SPI Master (9 Quy tắc Vàng)}
+
+Tổng hợp từ \texttt{doc/person\_cnn\_top\_spi\_master\_guide.md}, bất kỳ vi điều khiển/host nào (ESP32, STM32, Raspberry Pi, FT232H) giao tiếp với \texttt{person\_cnn\_top} đều phải tuân thủ 9 quy tắc sau:
+
+\begin{enumerate}
+  \item \textbf{Xả gói cũ khi khởi động:} Nếu vừa boot mà \texttt{spi\_result\_ready == 1}, FPGA đang nằm trong \texttt{T\_RES} và sẽ bỏ qua header mới. Phải thực hiện 1 lần đọc 48 xung để xả gói tồn đọng.
+  \item \textbf{Dùng cạnh xuống \texttt{spi\_busy} hoặc polling \texttt{spi\_result\_ready}:} Tuyệt đối \emph{không} kiểm tra \texttt{spi\_busy == 0} ngay sau gói pixel cuối để coi là xong, vì \texttt{spi\_busy} vốn bằng 0 suốt pha \texttt{T\_RX} và chỉ dựng lên cao vài chu kỳ sau gói cuối khi \texttt{rx\_buffer} phát \texttt{frame\_ready}!
+  \item \textbf{Chờ \texttt{spi\_result\_ready == 1} trong ISR:} Sau khi cạnh xuống \texttt{spi\_busy} kích hoạt ngắt, có thể mất tối đa \textbf{2 chu kỳ \texttt{clk}} (40~ns) để gói 48-bit được nạp xong và dựng \texttt{result\_ready}.
+  \item \textbf{Đọc đúng 48 xung trên cùng chân \texttt{spi\_cs}:} Không ghép thêm byte header nào vào chung khoảng CS thấp với lệnh đọc.
+  \item \textbf{Tôn trọng khoảng bảo vệ \texttt{T\_GAP}:} Sau khi nhả CS của lệnh đọc 48-bit, chờ tối thiểu \textbf{100 clk (2~$\mu$s @ 50 MHz)} trước khi gửi header \texttt{0xA5} của ảnh kế tiếp.
+  \item \textbf{Xử lý đọc một lần (one-shot):} Mọi lần đọc thứ hai trước ảnh mới đều trả 0; nếu lỗi CRC-8 thì \emph{phải gửi lại cả khung ảnh}, không thể đọc lại.
+  \item \textbf{Dùng chân \texttt{spi\_busy} (đã đăng ký):} Không nối chân \texttt{busy} tổ hợp trực tiếp ra dây ngắt của MCU.
+  \item \textbf{Tôn trọng timing CS:} CS thấp $\ge 5$ clk (100~ns) trước xung SCK đầu tiên; thấp $\ge 3$ clk (60~ns) sau xung cuối; cao $\ge 3$ clk (60~ns) giữa hai gói liên tiếp.
+  \item \textbf{Dùng đúng CRC-8 (\texttt{poly 0x07}, \texttt{init 0xFF}) và CRC-4 (\texttt{poly 0x3}, \texttt{init 0xF}).}
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Các mốc giới hạn định thời sau gói pixel cuối cùng ở 50 MHz (\texttt{person\_cnn\_top\_spi\_master\_guide.md})}
+\label{tab:master_bounds}
+\small
+\begin{tabular}{@{}l l p{6.2cm}@{}}
+\toprule
+\textbf{Khoảng thời gian} & \textbf{Giới hạn / Số đo} & \textbf{Ý nghĩa vận hành} \\
+\midrule
+Gói cuối CS lên $\to$ \texttt{spi\_busy = 1} & $+N$ clk ($N \approx 4$--$8$ clk) & Thời gian \texttt{rx\_buffer} flush từ cache cuối + dựng \texttt{frame\_ready}. \\
+Thời gian tính (\texttt{spi\_busy = 1}) & \textbf{685,304 clk} (13.71 ms) & Giới hạn kiểm chứng trên testbench: $< 800,000$ clk. \\
+\texttt{spi\_busy} xuống $\to$ \texttt{result\_ready = 1} & $\le 2$ clk (40 ns) & Trễ chuyển \texttt{T\_DEC $\to$ T\_RES}, tính CRC-8, nạp \texttt{tx\_ff}. \\
+Độ dài giao dịch đọc & Đúng 48 cạnh lên SCK & 19.2~$\mu$s ở 2.5 MHz; đọc thiếu sẽ giữ gói để retry. \\
+CS đọc lên $\to$ chấp nhận header mới & $\ge 100$ clk (2.0~$\mu$s) & Cửa sổ \texttt{T\_GAP}; ESP32 đợi 5~$\mu$s, FT232H đợi 1~ms. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Quản trị kiểm thử theo kế hoạch \texttt{ddoc/}}
+
+Bốn tài liệu testplan chuyên đề trong \texttt{ddoc/} đóng vai trò cầu nối từ đề xuất kiến trúc đến các testbench thực thi:
+\begin{itemize}
+  \item \texttt{ddoc/spi\_collector\_oversample\_testplan.md}: ánh xạ từng yêu cầu định dạng byte, CRC-4, header \texttt{0xA5}, abort, extra SCK, \texttt{accept=0} thành 15 nhóm kiểm tra trong \texttt{tb\_spi\_collector\_oversample.sv} (55 checks).
+  \item \texttt{ddoc/spi\_result\_sender\_testplan.md}: ánh xạ kiểm tra reset, load khi CS cao, one-shot, $D=0$ (\texttt{0x39}), \texttt{frame\_err}, abort tại bit 10, back-to-back, stress thành 14 nhóm trong \texttt{tb\_spi\_result\_sender.\{cpp,sv\}} (113 checks mỗi bản).
+  \item \texttt{ddoc/person\_cnn\_top\_spi\_testplan.md}: tích hợp ma trận A--N trên toàn chip qua duy nhất các chân SPI pads (\texttt{tb/spi\_e2e} 38 checks và \texttt{tb/person\_cnn\_spi} 50 checks).
+  \item \texttt{ddoc/person\_cnn\_all\_golden\_testplan.md}: quy định cấu trúc quét toàn bộ 1,946 ảnh, lấy mẫu SPI E2E và thu thập 4 nhóm coverage bins (\texttt{person}, \texttt{Dsign}, \texttt{dataset}, \texttt{SPI}).
+\end{itemize}

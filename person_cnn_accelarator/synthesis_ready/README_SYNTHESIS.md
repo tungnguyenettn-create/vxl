@@ -1,10 +1,10 @@
 # PersonCnn — synthesis-ready bundle
 
-Top: `person_cnn_top_synth` (only the stream pins) · clock 12.5 ns (80 MHz) ·
+Top: `person_cnn_top_synth` (shared SPI pins + status) · clock 12.5 ns (80 MHz) ·
 `rst_n` async low.
 
-Pins (23): clk, rst_n, input_first, input_last, pixel_valid, pixel[3:0],
-pos_x[5:0], pos_y[5:0], busy, people. `person_cnn_top` keeps the debug/test
+Pins (10): clk, rst_n, spi_sck, spi_mosi, spi_cs, spi_miso, spi_busy,
+spi_result_ready, busy, people. `person_cnn_top` keeps the debug/test
 ports and is instantiated inside; they are tied off in the synthesis top.
 
 All RTL `*.v` and initialization `*.mem` are flat here; `$readmemh` paths use

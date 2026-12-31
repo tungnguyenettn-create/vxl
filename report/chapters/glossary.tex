@@ -1,0 +1,49 @@
+\chapter*{Danh mục Thuật ngữ và Chữ viết tắt}
+\addcontentsline{toc}{chapter}{Danh mục Thuật ngữ và Chữ viết tắt}
+
+\begin{longtable}{@{}l p{12.2cm}@{}}
+\toprule
+\textbf{Ký hiệu / Viết tắt} & \textbf{Ý nghĩa và ngữ cảnh sử dụng trong báo cáo} \\
+\midrule\endfirsthead
+\toprule
+\textbf{Ký hiệu / Viết tắt} & \textbf{Ý nghĩa và ngữ cảnh sử dụng trong báo cáo} \\
+\midrule\endhead
+\bottomrule\endlastfoot
+A6 / IN4 & Activation lượng tử hóa 6-bit không dấu (0..63); ảnh xám đầu vào 4-bit không dấu (0..15). \\
+AUC & \textit{Area Under the ROC Curve} --- diện tích dưới đường cong đặc trưng hoạt động bộ thu. \\
+BN & \textit{Batch Normalization} --- chuẩn hóa theo lô, được gấp thành $(M, B_q, SH)$ khi suy luận. \\
+BRAM / M9K & Khối bộ nhớ nhúng 9 Kbit (9,216 bit vật lý) trên dòng FPGA Intel/Altera Cyclone IV E. \\
+CDC & \textit{Clock Domain Crossing} --- chuyển tiếp tín hiệu giữa hai miền xung nhịp bất đồng bộ. \\
+CNN & \textit{Convolutional Neural Network} --- mạng nơ-ron tích chập. \\
+CRC-4 / CRC-8 & Mã kiểm tra dư vòng 4-bit (đa thức \texttt{0x3}, init \texttt{0xF}) và 8-bit (đa thức \texttt{0x07}, init \texttt{0xFF}). \\
+DSP9 / DSP18 & Bộ nhân nhúng phần cứng 9-bit / 18-bit trên Cyclone IV E (EP4CE6 có 30 DSP9 = 15 DSP $18\times 18$). \\
+DUT & \textit{Design Under Test} --- khối thiết kế RTL đang được kiểm chứng trong testbench. \\
+ESP-IDF & \textit{Espressif IoT Development Framework} (dự án dùng bản v5.3.6 trên ESP32-WROOM-32). \\
+FC & \textit{Fully Connected Layer} --- tầng kết nối đầy đủ ở cuối mạng (2 lớp: \texttt{no\_person}, \texttt{person}). \\
+Fmax & Tần số xung nhịp hoạt động tối đa ước lượng bởi công cụ phân tích thời gian tĩnh (STA). \\
+FPGA & \textit{Field-Programmable Gate Array} --- mảng cổng lập trình được (mục tiêu: EP4CE6E22C8N). \\
+FSM / FSMD & \textit{Finite State Machine (with Datapath)} --- máy trạng thái hữu hạn kết hợp đường dữ liệu. \\
+FT232H & IC chuyển đổi USB sang giao tiếp đa giao thức đồng bộ (dùng chế độ MPSSE SPI). \\
+GAP & \textit{Global Average Pooling} --- gộp trung bình toàn cục (phần cứng bỏ phép chia, chỉ giữ tổng $S_c$). \\
+HLS & \textit{High-Level Synthesis} --- tổng hợp mức cao từ mã C/C++ sang RTL (dự án thử nghiệm Bambu HLS). \\
+LE / LC & \textit{Logic Element / Logic Cell} --- phần tử logic cơ bản trên Cyclone IV E (EP4CE6 có 6,272 LE). \\
+LSB / MSB & Bit có trọng số thấp nhất / cao nhất. \\
+MAC & \textit{Multiply-Accumulate} --- phép nhân và cộng dồn (trong mạng pow2 được thay bằng dịch bit + cộng). \\
+MPSSE & \textit{Multi-Protocol Synchronous Serial Engine} --- động cơ nối tiếp đồng bộ trên chip FT232H. \\
+P2W4 & Trọng số lượng tử hóa lũy thừa của 2 mã hóa 4-bit \texttt{[s e2 e1 e0]}. \\
+PE & \textit{Processing Element} --- phần tử xử lý tính toán cơ bản trong mảng gia tốc. \\
+PPA & \textit{Power, Performance, Area} --- công suất, hiệu năng và diện tích/tài nguyên phần cứng. \\
+QAT & \textit{Quantization-Aware Training} --- huấn luyện có nhận thức lượng tử hóa. \\
+ReLU & \textit{Rectified Linear Unit} --- hàm kích hoạt tuyến tính chỉnh lưu ($f(x)=\max(0,x)$). \\
+RMW & \textit{Read-Modify-Write} --- chu trình đọc--sửa--ghi dùng khi đóng gói 2 pixel 4-bit vào 1 từ 9-bit. \\
+ROC & \textit{Receiver Operating Characteristic} --- đường cong ROC đánh giá phân loại nhị phân. \\
+RTL & \textit{Register-Transfer Level} --- mức chuyển thanh ghi (Verilog / SystemVerilog). \\
+SDC & \textit{Synopsys Design Constraints} --- tệp ràng buộc thời gian cho tổng hợp và STA. \\
+SH & Số bit dịch phải số học trong bước tái lượng tử hóa BatchNorm từng tầng. \\
+SPI & \textit{Serial Peripheral Interface} --- giao thức truyền thông nối tiếp đồng bộ 4 dây. \\
+STA & \textit{Static Timing Analysis} --- phân tích thời gian tĩnh (Setup/Hold/MPW/Fmax). \\
+STE & \textit{Straight-Through Estimator} --- bộ ước lượng đạo hàm truyền thẳng dùng trong QAT. \\
+TNS / WNS & \textit{Total Negative Slack / Worst Negative Slack} --- tổng và giá trị độ dư thời gian xấu nhất. \\
+VPlan & \textit{Verification Plan} --- kế hoạch kiểm chứng chi tiết cho từng khối RTL. \\
+VSPI & Kênh SPI3 phần cứng của ESP32 (GPIO18=SCK, GPIO19=MISO, GPIO23=MOSI). \\
+\end{longtable}

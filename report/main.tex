@@ -1,0 +1,64 @@
+% !TEX program = xelatex
+\documentclass[10.5pt, a4paper, oneside]{report}
+\input{preamble}
+
+\begin{document}
+
+% ========================= FRONTMATTER =========================
+\pagenumbering{gobble}
+\input{chapters/frontmatter}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+\input{chapters/glossary}
+\clearpage
+
+% ========================= MAINMATTER =========================
+\pagenumbering{arabic}
+
+\part{Cơ sở Lý thuyết, Mô hình Golden và Tham số Số học}
+\input{chapters/ch01_intro}
+\input{chapters/ch02_qnn_golden}
+\input{chapters/ch02b_params_numerics}
+
+\part{Các Phương pháp Hiện thực hóa Ban đầu}
+\input{chapters/ch03_baseline_hls_scala}
+
+\part{Kiến trúc Tổng thể \texttt{person\_cnn\_accelarator} và 8 PE Lane}
+\input{chapters/ch04_arch_overview}
+\input{chapters/ch05_compute_datapath}
+\input{chapters/ch06_scheduler_mem_fc}
+\input{chapters/ch06b_layer_memory_trace}
+
+\part{SPI Tách Mô-đun và Phân tích Chuyên sâu 18 Khối RTL}
+\input{chapters/ch07_spi_subsystem}
+\input{chapters/ch07b_spi_rationale}
+\input{chapters/ch08_rtl_module_catalog}
+\input{chapters/ch08b_rtl_deep_compute_mem}
+\input{chapters/ch08c_rtl_deep_ctrl_spi}
+\input{chapters/ch08d_rtl_protocols_timing}
+\input{chapters/ch08e_rtl_signal_semantics}
+
+\part{Chiến lược Kiểm chứng, Toàn bộ Testbench và VPlan}
+\input{chapters/ch09_verif_strategy}
+\input{chapters/ch09b_tb_deep_dive}
+\input{chapters/ch09c_tb_scenarios_detail}
+\input{chapters/ch09d_tb_assertions_coverage}
+\input{chapters/ch10_vplans_matrix}
+
+\part{Tổng hợp FPGA, Kiểm thử Phần cứng và Kết luận}
+\input{chapters/ch11_fpga_synth}
+\input{chapters/ch12_esp32_testing}
+\input{chapters/ch13_ft232h_webcam}
+\input{chapters/ch13b_v2_domain_expansion}
+\input{chapters/ch14_conclusion}
+
+% ========================= REFERENCES =========================
+\input{chapters/references}
+
+\end{document}

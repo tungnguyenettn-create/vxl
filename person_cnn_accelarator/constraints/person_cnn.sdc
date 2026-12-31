@@ -1,13 +1,13 @@
-# PersonCnn FSMD timing constraints (EP4CE6E22C8N, 80 MHz target = 12.5 ns)
-create_clock -name clk -period 12.500 [get_ports clk]
+# PersonCnn FSMD timing constraints (EP4CE6E22C8N, 50 MHz board clock = 20 ns)
+create_clock -name clk -period 20.000 [get_ports clk]
 
-# Stream inputs are synchronous to clk; a small setup/hold budget covers the
-# external SPI/deserializer flops.
-set_input_delay -clock clk -max 3.000 [get_ports {input_first input_last pixel_valid pixel[3:0] pos_x[5:0] pos_y[5:0]}]
-set_input_delay -clock clk -min 0.500 [get_ports {input_first input_last pixel_valid pixel[3:0] pos_x[5:0] pos_y[5:0]}]
+# Shared SPI pads are oversampled by clk inside the collector/sender; a small
+# setup/hold budget covers the pad and synchronizer flops.
+set_input_delay -clock clk -max 3.000 [get_ports {spi_sck spi_mosi spi_cs}]
+set_input_delay -clock clk -min 0.500 [get_ports {spi_sck spi_mosi spi_cs}]
 
-# Results are registered; leave margin for the downstream SPI serializer.
-set_output_delay -clock clk -max 3.000 [get_ports {busy people}]
-set_output_delay -clock clk -min 0.500 [get_ports {busy people}]
+# All outputs are registered; leave margin for the downstream pad.
+set_output_delay -clock clk -max 3.000 [get_ports {spi_miso spi_busy spi_result_ready busy people}]
+set_output_delay -clock clk -min 0.500 [get_ports {spi_miso spi_busy spi_result_ready busy people}]
 
 derive_clock_uncertainty

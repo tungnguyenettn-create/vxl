@@ -1,0 +1,161 @@
+\chapter{Các Phương pháp Hiện thực hóa Ban đầu: Bambu HLS và Chisel/Scala}
+\label{ch:baseline}
+
+Sau khi có mô hình tham chiếu nguyên bit-exact ở Chương~\ref{ch:golden}, câu hỏi kỹ thuật tự nhiên được đặt ra là: \textit{``Liệu có thể nhanh chóng sinh phần cứng chạy đúng bằng các công cụ tự động hóa mức cao như Bambu HLS (từ C) hoặc Chisel/Scala (từ RTL sinh tự động) kết hợp với testbench self-check hay không?''} Chương này phân tích cặn kẽ cả hai thử nghiệm ban đầu có mặt trong kho mã nguồn (\texttt{bambu\_test/} và \texttt{test.scala}/\texttt{generated/}), lý giải cơ chế \textit{self-check}, chỉ ra nguyên nhân dẫn đến giới hạn $\sim$4 triệu chu kỳ/ảnh, và rút ra những bài học quyết định cho cuộc tái thiết kế \texttt{person\_cnn\_accelarator}.
+
+\section{Thử nghiệm thứ nhất: Tổng hợp mức cao bằng Bambu HLS}
+
+\subsection{Cấu trúc mã nguồn C hướng diện tích (\texttt{bambu\_test/cnn.c})}
+Mã nguồn \texttt{bambu\_test/cnn.c} (136 dòng) mô tả toàn bộ mạng CNN 5 tầng bằng ngôn ngữ C thuần kết hợp tệp tham số \texttt{cnn\_params.h} (232 dòng, sinh từ \texttt{golden\_out/} qua \texttt{rep.ipynb}). Các lựa chọn hướng diện tích nổi bật trong bản C gồm:
+\begin{itemize}
+  \item \textbf{Đóng gói trọng số 4-bit:} Tám mã trọng số pow2 4-bit được nén vào một từ \texttt{uint32\_t} trong mảng ROM \texttt{W\_ALL}. Macro \texttt{CODE(arr, k)} giải nén bằng thao tác dịch phải và mặt nạ \texttt{0xF}.
+  \item \textbf{Hai bộ đệm ping-pong toàn cục:} Cấp phát mảng tĩnh \texttt{act\_mem[BUF\_A\_SIZE + BUF\_B\_SIZE]} chia đôi thành \texttt{bufA} và \texttt{bufB} đủ lớn để chứa trọn bộ feature map đầu vào/đầu ra lớn nhất của một tầng.
+  \item \textbf{Tối giản phép nhân địa chỉ:} Thay các phép nhân chỉ số \texttt{r*H}, \texttt{ci*H*H} bằng các biến cộng dồn chạy (\texttt{rowH += stepH}, \texttt{yH += H}, \texttt{cbase += hw}). Phép nhân duy nhất còn lại trong đường dữ liệu là phép nhân \texttt{(int64\_t)acc * m} ở bước requant.
+  \item \textbf{Gộp conv + BN requant + ReLU + maxpool:} Thực thi lồng nhau trong một hàm duy nhất \texttt{conv\_layer()} với 7 vòng lặp lồng nhau (\texttt{co $\to$ r $\to$ c $\to$ dy $\to$ dx $\to$ ci $\to$ ky $\to$ kx}).
+\end{itemize}
+
+\begin{engnote}[Lược đồ vòng lặp 7 cấp trong \texttt{bambu\_test/cnn.c}]
+\begin{Verbatim}[fontsize=\scriptsize, numbers=none]
+for (co = 0; co < cout; co++)
+  for (r = 0; r < Ho; r++)
+    for (c = 0; c < Ho; c++)
+      for (dy = 0; dy < step; dy++)
+        for (dx = 0; dx < step; dx++) {
+          int32_t acc = 0;
+          for (ci = 0; ci < cin; ci++)
+            for (ky = 0; ky < 3; ky++)
+              for (kx = 0; kx < 3; kx++) { ... shift-add ... }
+          t = ((int64_t)acc * m + bq) >> sh;
+          q = clamp(t, 0, 63);
+        }
+\end{Verbatim}
+Do không gắn directive \texttt{\#pragma unroll} hay \texttt{\#pragma pipeline} để ưu tiên diện tích nhỏ, Bambu HLS ánh xạ trực tiếp thành máy trạng thái thực thi tuần tự từng phép toán một.
+\end{engnote}
+
+\subsection{Đặc điểm netlist sinh ra (\texttt{bambu\_test/out\_bambu/cnn\_top.v})}
+Kết quả biên dịch từ Bambu HLS tạo ra tệp \texttt{cnn\_top.v} dài tới \textbf{10,978 dòng} Verilog cùng 12 tệp \texttt{.mem} khởi tạo mảng (\texttt{array\_ref\_*.mem}). Phân tích cấu trúc cho thấy netlist gồm \textbf{52 module con tự sinh} như \texttt{STD\_SP\_BRAM}, \texttt{BMEMORY\_CTRLN}, \texttt{addr\_expr\_FU}, \texttt{ui\_lshift\_expr\_FU}, \texttt{ui\_plus\_expr\_FU}, \texttt{register\_SE}, v.v. Dù về mặt chức năng là đúng khi chạy C testbench \texttt{tb.c}, cách tiếp cận này bộc lộ bốn nhược điểm lớn:
+\begin{enumerate}
+  \item \textbf{Khả năng đọc hiểu và gỡ lỗi cực thấp:} Tên tín hiệu và trạng thái FSM đều do trình biên dịch sinh tự động (\texttt{array\_ref\_428604}, \texttt{selector\_MUX\_...}), khiến việc soi waveform hay cô lập lỗi timing trên EP4CE6 trở nên rất khó khăn.
+  \item \textbf{Thiếu song song cấp phần cứng:} Toàn bộ $3\times 3$ kernel, $C_{\text{in}}$ và $C_{\text{out}}$ chạy tuần tự trên một đơn vị tính toán duy nhất, mỗi lần đọc BRAM bị trễ qua lớp điều khiển bộ nhớ tổng quát \texttt{BMEMORY\_CTRLN}.
+  \item \textbf{Tốn bộ nhớ cho ping-pong toàn cục:} Cả 2 bộ đệm \texttt{bufA/bufB} phải đủ chứa trọn feature map $8\times 64\times 64$ (hoặc $8\times 32\times 32 = 8,192$ byte) vì các tầng không được fuse theo hàng.
+  \item \textbf{Không có giao tiếp ngoại vi thực tế:} Đầu vào là con trỏ mảng C \texttt{const uint8\_t *img}, đầu ra là con trỏ \texttt{int32\_t *D\_out}; hoàn toàn chưa giải quyết bài toán nạp ảnh tuần tự, bảo toàn CRC hay đồng bộ miền xung nhịp (CDC) từ vi điều khiển ngoài.
+\end{enumerate}
+
+\section{Thử nghiệm thứ hai: Mô tả RTL bằng Chisel/Scala (\texttt{test.scala})}
+
+Nhận thấy Bambu HLS khó kiểm soát sâu pipeline và tài nguyên DSP/M9K, nhóm chuyển sang thử nghiệm viết thiết kế tham số hóa bằng \textbf{Chisel 3.6.1 trên Scala 2.13.12} (\texttt{test.scala}, 476 dòng). Thiết kế này tiến bộ đáng kể so với Bambu HLS ở khả năng mô tả rõ từng tầng pipeline:
+
+\begin{itemize}
+  \item \textbf{Đọc trực tiếp tệp tham chiếu lúc elaboration:} Đối tượng \texttt{HexIO} nạp trực tiếp \texttt{golden\_out/w\_L*.hex}, \texttt{bn\_M\_L*.hex}, \texttt{bn\_B\_L*.hex}, \texttt{fc\_w.hex} và ghép thành \texttt{w\_all\_merged.hex} bằng \texttt{SyncReadMem} + \texttt{loadMemoryFromFileInline}.
+  \item \textbf{Pipeline sâu 15 tầng (S0--S15):} Tách rõ bộ đếm vòng lặp lồng nhau dùng cờ \texttt{last} đã đăng ký (\texttt{LoopCnt}), tính địa chỉ (S1--S4), đọc BRAM (S5), chọn pixel và độ dịch (S6), barrel shift (S7), đổi dấu (S8), tích lũy + đọc BN song song (S9), \textbf{tách phép nhân $24\times 16$ thành hai bộ nhân $13\times 16$ và $12\times 16$ vừa khít DSP $18\times 18$} (S10--S11), phát hiện tràn bằng \texttt{ovMaskR} và dịch thô/dịch mịn (S12--S13), ReLU+clamp phẳng không nhánh (S14), max pooling $2\times 2$ và ghi BRAM có đăng ký (S15).
+  \item \textbf{Pipeline GAP+FC riêng (G1--G6):} Cộng dồn 64 pixel mỗi kênh, dịch bit và cộng vào hai thanh ghi \texttt{accFc(0/1)} (32-bit), sau đó chốt \texttt{dR = accFc(1) - accFc(0)} và \texttt{predR = dR > 2688}.
+  \item \textbf{Giao diện nạp đơn giản:} Có \texttt{loadEn}, \texttt{loadAddr[11:0]}, \texttt{loadData[3:0]}, \texttt{start}, \texttt{busy}, \texttt{done}, \texttt{pred}, \texttt{dOut[31:0]}.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  stg/.style={draw=navy, fill=softbg, rounded corners=1.5pt, minimum width=1.62cm, minimum height=0.95cm, align=center, font=\sffamily\tiny},
+  dsp/.style={stg, draw=teal, fill=softteal, font=\sffamily\tiny\bfseries},
+  arr/.style={-{Stealth[length=1.8mm]}, line width=0.7pt, color=navy}
+]
+  \node[stg] (s0) {S0\\LoopCnt};
+  \node[stg, right=0.22cm of s0] (s1) {S1--S2\\iy/ix, pad\\wRom};
+  \node[stg, right=0.22cm of s1] (s3) {S3--S4\\Addr Sum\\Reg};
+  \node[stg, right=0.22cm of s3] (s5) {S5--S6\\actA/B\\Select};
+  \node[stg, right=0.22cm of s5] (s7) {S7--S8\\Shift\\+/-};
+  \node[stg, right=0.22cm of s7] (s9) {S9\\Acc 24b\\+BN};
+  \node[dsp, right=0.22cm of s9] (s10) {S10--S11\\2$\times$Mult\\+$B_q$ (41b)};
+  \node[stg, right=0.22cm of s10] (s12) {S12--S14\\ovMask\\Shift+Clamp};
+  \node[stg, right=0.22cm of s12] (s15) {S15\\Pool $2^2$\\WR BRAM};
+
+  \draw[arr] (s0) -- (s1); \draw[arr] (s1) -- (s3); \draw[arr] (s3) -- (s5);
+  \draw[arr] (s5) -- (s7); \draw[arr] (s7) -- (s9); \draw[arr] (s9) -- (s10);
+  \draw[arr] (s10) -- (s12); \draw[arr] (s12) -- (s15);
+\end{tikzpicture}
+\caption{Đường ống 15 tầng (S0--S15) trong bản thử nghiệm Chisel/Scala \texttt{test.scala}. Tuy đạt độ sâu pipeline tốt, toàn bộ kiến trúc chỉ xử lý 1 kênh đầu ra (1 MAC/cycle) và xuất ra một module phẳng duy nhất.}
+\label{fig:chisel_pipe}
+\end{figure}
+
+Tuy nhiên, khi Chisel phát ra mã Verilog (\texttt{generated/PersonCnn.v} và \texttt{output\_rtl/PersonCnn.v}, dài \textbf{2,342 dòng}), thiết kế vẫn gặp phải những giới hạn căn bản:
+\begin{enumerate}
+  \item \textbf{Chỉ có 1 module phẳng duy nhất:} Chisel gộp toàn bộ logic điều khiển, 2 bộ nhớ ping-pong, ROM trọng số, datapath MAC, requant, pooling và GAP/FC vào duy nhất \texttt{module PersonCnn} với \textbf{386 khai báo \texttt{reg}} trong 1 khối \texttt{always @(posedge clock)}. Điều này khiến việc tách riêng testbench cho từng khối chức năng gần như không thể.
+  \item \textbf{Chỉ xử lý 1 phép tính mỗi chu kỳ (1 output channel):} Dù pipelined đạt thông lượng $\approx 1$ MAC/cycle (trừ thời gian drain giữa các tầng), số phép tích chập phải thực hiện là $\sum_{i=0}^{4} C_{\text{out},i} \cdot C_{\text{in},i} \cdot 9 \cdot H_i^2 = \mathbf{4,483,008}$ chu kỳ!
+  \item \textbf{Lãng phí bộ nhớ M9K cho feature map toàn cục:} Cả \texttt{actA} và \texttt{actB} đều có độ sâu \texttt{actDepth = max(Cin*H*H, Cout*Hout*Hout)} $= \mathbf{8,192}$ từ $\times$ 6-bit (tổng 98,304 bit $\approx 12$ M9K chỉ riêng cho 2 bộ đệm kích hoạt!). Khi cộng thêm ROM trọng số \texttt{wRom} (19,044 mã conv $\times$ 4-bit = 76,176 bit), tổng bộ nhớ gần chạm trần EP4CE6.
+  \item \textbf{Không có SPI và không có cơ chế tự kiểm lỗi khung:} Module wrapper \texttt{output\_rtl/top.v} chỉ là lớp bọc 57 dòng tối giản.
+\end{enumerate}
+
+\section{Cơ chế Self-Check ban đầu và Hạn chế về Độ bao phủ}
+
+Cả hai luồng thử nghiệm đều đi kèm một bài kiểm tra \textit{self-check} rất cơ bản:
+\begin{itemize}
+  \item \textbf{Với Bambu HLS (\texttt{bambu\_test/tb.c}):} Chỉ gọi hàm \texttt{cnn\_top()} trên danh sách nhỏ \texttt{TV\_IMG[k]} và in \texttt{OK/MISMATCH} cho $(D, \text{pred})$. Không kiểm tra các giá trị trung gian từng tầng nếu có sai lệch.
+  \item \textbf{Với Chisel/Scala (\texttt{sim\_main.cpp}):} Sử dụng Verilator để chạy đúng \textbf{2 ảnh mẫu} (\texttt{img0} và \texttt{img362}), nạp 4,096 pixel trực tiếp qua \texttt{io\_loadEn}, đợi \texttt{io\_done} và in \texttt{dOut}, \texttt{pred}, \texttt{cycles}. Trong \texttt{test.scala} còn chèn lệnh \texttt{printf} để in tay \texttt{S[c]} và \texttt{acc0/acc1} trong lúc mô phỏng.
+\end{itemize}
+
+Cơ chế kiểm chứng sơ khai này bộc lộ khoảng trống lớn khi hướng tới sản phẩm FPGA thực tế:
+\begin{itemize}
+  \item Chỉ kiểm tra 2 ảnh (hoặc 1 tầng cục bộ trong quá trình debug), hoàn toàn bỏ sót 916 ảnh thực còn lại, các trường hợp tràn/bão hòa âm--dương (ảnh toàn 0, toàn 15, ảnh ngẫu nhiên), và không có bitmap \texttt{seen} để xác nhận không sót/trùng địa chỉ.
+  \item Không có unit testbench độc lập cho PE lane, requant, pool, bộ nhận stream hay giao tiếp SPI.
+  \item Không đo lường được \textit{functional coverage} (bao phủ lớp dự đoán, dấu của $D$, vùng sát ngưỡng, lỗi mất gói/sai CRC).
+\end{itemize}
+
+\section{Phân tích Nút cổ chai $\sim$4 Triệu Chu kỳ và Động lực Tái thiết kế}
+
+Một câu hỏi quan trọng là tại sao bản thử nghiệm ban đầu dừng lại quanh mốc \textbf{$\sim$4M chu kỳ/ảnh} và vì sao con số ước lượng cũ trong \texttt{runs/iter\_p2w4a6\_in4/eval.json} lại ghi \texttt{P=1: 502,408 cycles}? Đây là hai số liệu rất đáng phân tích rõ ràng để tránh nhầm lẫn:
+
+\begin{enumerate}
+  \item \textbf{Phân tích giải tích chính xác của 1-lane conv (khớp với Chisel/Bambu):}
+  Số phép toán tích chập $3\times 3$ trên mạng đã cắt tỉa \texttt{[8, 16, 23, 31, 29]} được tính trực tiếp như trong Bảng~\ref{tab:one_lane_ops}.
+  \begin{table}[htbp]
+  \centering
+  \caption{Số phép tính MAC tích chập chính xác theo từng tầng (1-lane tuần tự vs nhóm 8-lane)}
+  \label{tab:one_lane_ops}
+  \small
+  \begin{tabular}{@{}l r r r r r r r@{}}
+  \toprule
+  \textbf{Tầng} & $H\times W$ & $C_{\text{in}}$ & $C_{\text{out}}$ & \textbf{MAC 1-lane (chính xác)} & \textbf{Nhóm $g$} & \textbf{MAC 8-lane (base)} & \textbf{Tỷ lệ $g\cdot 8 / C_{\text{out}}$} \\
+  \midrule
+  L0 & $64\times 64$ & 1 & 8 & 294,912 & 1 & 36,864 & 1.00 \\
+  L1 & $32\times 32$ & 8 & 16 & 1,179,648 & 2 & 147,456 & 1.00 \\
+  L2 & $16\times 16$ & 16 & 23 & 847,872 & 3 & 110,592 & 1.04 \\
+  L3 & $16\times 16$ & 23 & 31 & 1,643,008 & 4 & 211,968 & 1.03 \\
+  L4 & $8\times 8$ & 31 & 29 & 517,568 & 4 & 71,424 & 1.10 \\
+  \midrule
+  \textbf{Tổng} & --- & --- & 107 & \textbf{4,483,008} & --- & \textbf{578,304} & 1.032 \\
+  \bottomrule
+  \end{tabular}
+  \end{table}
+  Cộng thêm overhead \texttt{cfg/drain/GAP/FC}, một kiến trúc 1-lane thực thi 1 MAC/cycle sẽ mất tối thiểu \textbf{4.48--4.63 triệu chu kỳ/ảnh} (tương ứng $\mathbf{90\text{ ms}}$ ở 50 MHz, tức chỉ $\sim$11 FPS!). Con số \textbf{$\sim$4M chu kỳ} mà nhóm ghi nhận trong quá trình thử nghiệm ban đầu phản ánh trực tiếp nút cổ chai cấu trúc này (lưu ý: log chạy gốc của mốc $\sim$4M cycles không còn lưu trữ trong kho mã nguồn, nhưng phù hợp hoàn toàn về mặt bậc độ lớn với con số giải tích 4,483,008 chu kỳ).
+
+  \item \textbf{Sai lệch trong ước lượng cũ \texttt{eval.json}:} File \texttt{runs/iter\_p2w4a6\_in4/eval.json} có mảng ước lượng nhanh \texttt{est} ghi \texttt{P=1: 502,408}, \texttt{P=2: 259,336}, \texttt{P=4: 132,808}, \texttt{P=8: 68,552}. Các con số này \textbf{không khớp} với tổng MAC thực của mạng ($4.48\text{M}$ ở P=1 và $578\text{k}$ ở P=8 --- chúng thấp hơn thực tế gần $9\times$, tương ứng với việc bỏ sót hệ số cửa sổ $3\times 3 = 9$ trong hàm ước lượng sơ bộ của script Python!). Khi thực thi thật trên phần cứng, thực tế hoàn toàn khác. Đây là bài học kinh điển về việc luôn phải đối chiếu mô hình giải tích bằng mô phỏng RTL chu kỳ chính xác (\textit{cycle-accurate simulation}).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh tổng quan hai thử nghiệm ban đầu và các mục tiêu tái thiết kế}
+\label{tab:baseline_compare}
+\small
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+\textbf{Tiêu chí} & \textbf{Bambu HLS (\texttt{cnn.c})} & \textbf{Chisel/Scala (\texttt{test.scala})} & \textbf{Yêu cầu cho \texttt{person\_cnn\_accelarator}} \\
+\midrule
+Mã nguồn đầu vào & 136 dòng C + 232 dòng \texttt{.h} & 476 dòng Scala & 18 tệp Verilog thuần (1,780 dòng) \\
+Verilog sinh ra & 10,978 dòng, 52 module tự sinh & 2,342 dòng, 1 module phẳng & 18 module rõ ràng, dễ bảo trì \\
+Độ song song MAC & 1 phép toán tuần tự & 1 MAC/cycle (pipelined) & \textbf{8 PE lane song song} ($\ge 6\times$ nhanh hơn) \\
+Chu kỳ / ảnh & $\sim$4M+ (báo cáo thực nghiệm ban đầu) & $\sim$4.48M+ (giải tích 1-lane) & \textbf{$< 800,000$ chu kỳ} (thực tế: 685,304) \\
+Tái sử dụng M9K & 2 bộ đệm ping-pong toàn cục & 2 bộ đệm $8192\times 6$ + ROM & \textbf{Fuse theo hàng + 2 pha} ($\le 17$ M9K) \\
+Giao tiếp ngoài & Con trỏ mảng C & \texttt{loadEn/Addr/Data} thô & \textbf{SPI Single-CS + CRC-4/CRC-8} \\
+Kiểm chứng & \texttt{tb.c} (vector nhỏ) & \texttt{sim\_main.cpp} (2 ảnh) & \textbf{Unit TB + VPlan 18 khối + 1,946 ảnh} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keyinsight}[Ba trụ cột quyết định của cuộc tái thiết kế]
+Từ những giới hạn của Bambu HLS và Chisel/Scala, nhóm đề ra ba thay đổi kiến trúc mang tính bước ngoặt trong \texttt{person\_cnn\_accelarator}:
+\begin{enumerate}
+  \item \textbf{Mô-đun hóa triệt để (18 tệp Verilog):} Mỗi khối (PE, requant, pool, scheduler, ROM, RAM, RX buffer, SPI RX, SPI TX) có giao diện độc lập, tài liệu riêng (\texttt{doc/*.md}) và kế hoạch kiểm chứng riêng (\texttt{doc/vplan/*\_vplan.md}).
+  \item \textbf{Tách 8 PE Lane + Fuse theo hàng:} Chuyển từ 1 MAC/cycle sang 8 lane song song không dùng DSP, chia sẻ 1 bộ requant thời gian thực (4 DSP9), và giữ chỉ 4 hàng kích hoạt trung gian trong ring buffer để vừa đạt tốc độ $>6\times$ vừa nằm gọn trong 16/30 khối M9K.
+  \item \textbf{Tách riêng khối SPI RX/TX nhưng dùng chung 1 CS:} Cho phép kiểm thử đơn vị chuyên sâu cho từng đường truyền, tiến gần tới \textit{functional coverage} đầy đủ trước khi kết nối ESP32 và FT232H.
+\end{enumerate}
+\end{keyinsight}
