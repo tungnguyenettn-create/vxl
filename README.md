@@ -24,7 +24,8 @@ Dự án gồm quy trình khép kín từ tải/làm sạch dữ liệu, huấn 
 │   ├── out_weight_mem/           # Kết quả export lại từ golden_output.ipynb
 │   ├── out_rom_packed/           # Kết quả đóng gói ROM 32-bit (2493 words)
 │   └── person_cnn_accelarator_v2/# Bản RTL tối thiểu cho v2 (chỉ sửa 3 file RTL + 2 header TB)
-│       └── synthesis_ready/      # Bundle phẳng sẵn sàng mở bằng Quartus (person_cnn.qpf)
+│       ├── synthesis_ready/      # Bundle phẳng sẵn sàng mở bằng Quartus (person_cnn.qpf)
+│       └── esp32cam_spi_fpga/    # Firmware ESP-IDF/PlatformIO: OV2640 (ESP32-CAM) -> FPGA qua 1 CS SPI
 ├── webcam_spi.py                 # Tool test FPGA qua SPI bằng webcam
 ├── webcam_v2_demo.py             # Demo webcam bit-exact v2 (baseline)
 ├── webcam_opt/                   # Script tối ưu preprocessing cho webcam thực tế (model đóng băng)

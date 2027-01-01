@@ -1,5 +1,5 @@
 Timing Analyzer report for person_cnn
-Sun Dec 13 21:21:31 2026
+Thu Dec 31 21:16:45 2026
 Quartus Prime Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
 
 
@@ -95,15 +95,18 @@ on the Quartus Prime software download page.
 +----------------------------+-------------+
 ; Processors                 ; Number      ;
 +----------------------------+-------------+
-; Number detected on machine ; 4           ;
-; Maximum allowed            ; 2           ;
+; Number detected on machine ; 16          ;
+; Maximum allowed            ; 12          ;
 ;                            ;             ;
-; Average used               ; 1.20        ;
-; Maximum used               ; 2           ;
+; Average used               ; 1.61        ;
+; Maximum used               ; 12          ;
 ;                            ;             ;
 ; Usage by Processor         ; % Time Used ;
 ;     Processor 1            ; 100.0%      ;
-;     Processor 2            ;  20.2%      ;
+;     Processor 2            ;  13.8%      ;
+;     Processor 3            ;   7.6%      ;
+;     Processor 4            ;   5.8%      ;
+;     Processors 5-12        ;   4.2%      ;
 +----------------------------+-------------+
 
 
@@ -112,7 +115,7 @@ on the Quartus Prime software download page.
 +----------------+--------+--------------------------+
 ; SDC File Path  ; Status ; Read at                  ;
 +----------------+--------+--------------------------+
-; person_cnn.sdc ; OK     ; Sun Dec 13 21:21:29 2026 ;
+; person_cnn.sdc ; OK     ; Thu Dec 31 21:16:43 2026 ;
 +----------------+--------+--------------------------+
 
 
@@ -1101,11 +1104,11 @@ No non-DPA dedicated SERDES Receiver circuitry present in device or used in desi
 Info: *******************************************************************
 Info: Running Quartus Prime Timing Analyzer
     Info: Version 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
-    Info: Processing started: Sun Dec 13 21:21:27 2026
+    Info: Processing started: Thu Dec 31 21:16:43 2026
 Info: Command: quartus_sta person_cnn -c person_cnn
 Info: qsta_default_script.tcl version: #1
 Warning (18236): Number of processors has not been specified which may cause overloading on shared machines.  Set the global assignment NUM_PARALLEL_PROCESSORS in your QSF to an appropriate value for best performance.
-Info (20030): Parallel compilation is enabled and will use 2 of the 2 processors detected
+Info (20030): Parallel compilation is enabled and will use 12 of the 12 processors detected
 Info (21077): Low junction temperature is 0 degrees C
 Info (21077): High junction temperature is 85 degrees C
 Info (332104): Reading SDC File: 'person_cnn.sdc'
@@ -1164,9 +1167,9 @@ Info (332146): Worst-case minimum pulse width slack is 9.199
 Info (332102): Design is not fully constrained for setup requirements
 Info (332102): Design is not fully constrained for hold requirements
 Info: Quartus Prime Timing Analyzer was successful. 0 errors, 1 warning
-    Info: Peak virtual memory: 480 megabytes
-    Info: Processing ended: Sun Dec 13 21:21:31 2026
-    Info: Elapsed time: 00:00:04
-    Info: Total CPU time (on all processors): 00:00:04
+    Info: Peak virtual memory: 622 megabytes
+    Info: Processing ended: Thu Dec 31 21:16:45 2026
+    Info: Elapsed time: 00:00:02
+    Info: Total CPU time (on all processors): 00:00:03
 
 
