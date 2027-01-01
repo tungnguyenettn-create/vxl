@@ -1,0 +1,118 @@
+% !TEX program = xelatex
+\documentclass[10pt, a4paper, landscape]{article}
+\usepackage[a4paper, landscape, margin=1.2cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Noto Serif}
+\setsansfont{Inter}[Scale=0.92]
+\setmonofont{Noto Sans Mono}[Scale=0.82]
+\usepackage{xcolor}
+\definecolor{navy}{HTML}{102A43}
+\definecolor{teal}{HTML}{0E7C7B}
+\definecolor{amber}{HTML}{D97706}
+\definecolor{crimson}{HTML}{B91C1C}
+\definecolor{slate}{HTML}{486581}
+\definecolor{softbg}{HTML}{F4F7FA}
+\definecolor{softteal}{HTML}{E6F4F4}
+\definecolor{softamber}{HTML}{FEF3C7}
+\definecolor{softred}{HTML}{FEE2E2}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[most]{tcolorbox}
+\pagestyle{empty}
+\providecommand{\textOmega}{\ensuremath{\Omega}}
+
+\begin{document}
+{\sffamily\LARGE\bfseries\color{navy} Sơ đồ nối dây ESP32-CAM (AI-Thinker) $\leftrightarrow$ FPGA \texttt{EP4CE6E22C8} (khớp \texttt{person\_cnn.qsf})}\\[0.25em]
+{\sffamily\small\color{slate} Nguồn: \texttt{v2/person\_cnn\_accelarator\_v2/synthesis\_ready/person\_cnn.qsf} (giống hệt bản v1) --- \texttt{IO\_STANDARD = 3.3-V LVTTL}, header \textbf{J5 / VIOB}, bench 5 dây dùng \texttt{spi\_result\_ready}}
+
+\vspace{0.6em}
+\begin{tcolorbox}[enhanced, colback=softred!65, colframe=crimson, boxrule=0.8pt, leftrule=4pt, arc=2pt, top=4pt, bottom=4pt, left=8pt, right=8pt]
+{\sffamily\small\color{crimson}\textbf{CẢNH BÁO TỪ CHÚ THÍCH FILE \texttt{.qsf}:}}
+{\sffamily\small\color{navy} \textbf{\texttt{VIOB} (header J5 chân 1/3) BẮT BUỘC nối lên \texttt{3.3\,V}} trên board FPGA (bank 3/4 không có nguồn 3.3\,V cấp sẵn trên mạch). Hai board cấp \textbf{5\,V song song + GND chung}; tuyệt đối không nối chéo \texttt{3V3} giữa hai board.}
+\end{tcolorbox}
+
+\vspace{0.5em}
+\begin{center}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  board/.style={draw=navy, line width=1.1pt, rounded corners=4pt, fill=softbg, minimum width=6.4cm, minimum height=7.6cm},
+  fboard/.style={draw=teal, line width=1.1pt, rounded corners=4pt, fill=softteal!55, minimum width=7.2cm, minimum height=7.6cm},
+  pin/.style={font=\footnotesize\ttfamily\bfseries, text=navy},
+  wout/.style={-{Stealth[length=2.6mm]}, line width=1.2pt, teal},
+  win/.style={{Stealth[length=2.6mm]}-, line width=1.2pt, navy},
+  wpwr/.style={line width=1.2pt, crimson},
+  wgnd/.style={line width=1.2pt, slate}
+]
+  \node[board]  (esp)  at (0,0) {};
+  \node[fboard] (fpga) at (15.0,0) {};
+
+  \node[font=\sffamily\bfseries\normalsize, color=navy, anchor=north] at ([yshift=-0.25cm]esp.north) {AI-Thinker ESP32-CAM};
+  \node[font=\sffamily\scriptsize, color=slate, anchor=north] at ([yshift=-0.72cm]esp.north) {HSPI (\texttt{SPI2\_HOST}), Mode 0, 2.5\,MHz};
+
+  \node[font=\sffamily\bfseries\normalsize, color=teal, anchor=north] at ([yshift=-0.25cm]fpga.north) {FPGA Cyclone IV E (\texttt{EP4CE6E22C8})};
+  \node[font=\sffamily\scriptsize, color=slate, anchor=north] at ([yshift=-0.72cm]fpga.north) {Header J5 (VIOB = 3.3\,V) --- \texttt{person\_cnn\_top\_synth}};
+
+  % ESP32 pins (left side east)
+  \node[pin, anchor=east] (e1) at ([xshift=-0.25cm, yshift=2.15cm]esp.east)  {GPIO14 (HSPI SCK)};
+  \node[pin, anchor=east] (e2) at ([xshift=-0.25cm, yshift=1.30cm]esp.east)  {GPIO13 (HSPI MOSI)};
+  \node[pin, anchor=east] (e3) at ([xshift=-0.25cm, yshift=0.45cm]esp.east)  {GPIO15 (CS manual)};
+  \node[pin, anchor=east] (e4) at ([xshift=-0.25cm, yshift=-0.40cm]esp.east) {GPIO2  (Input)};
+  \node[pin, anchor=east] (e5) at ([xshift=-0.25cm, yshift=-1.25cm]esp.east) {GPIO12 (HSPI MISO)};
+  \node[pin, anchor=east, text=crimson] (e6) at ([xshift=-0.25cm, yshift=-2.45cm]esp.east) {5V};
+  \node[pin, anchor=east, text=slate]   (e7) at ([xshift=-0.25cm, yshift=-3.15cm]esp.east) {GND};
+
+  % FPGA pins (right side west)
+  \node[pin, anchor=west] (f1) at ([xshift=0.25cm, yshift=2.15cm]fpga.west)  {PIN\_38  spi\_sck (in)};
+  \node[pin, anchor=west] (f2) at ([xshift=0.25cm, yshift=1.30cm]fpga.west)  {PIN\_39  spi\_mosi (in)};
+  \node[pin, anchor=west] (f3) at ([xshift=0.25cm, yshift=0.45cm]fpga.west)  {PIN\_42  spi\_cs (in)};
+  \node[pin, anchor=west] (f4) at ([xshift=0.25cm, yshift=-0.40cm]fpga.west) {PIN\_50  spi\_result\_ready (out)};
+  \node[pin, anchor=west] (f5) at ([xshift=0.25cm, yshift=-1.25cm]fpga.west) {PIN\_43  spi\_miso (out)};
+  \node[pin, anchor=west, text=crimson] (f6) at ([xshift=0.25cm, yshift=-2.45cm]fpga.west) {5V (cấp song song)};
+  \node[pin, anchor=west, text=slate]   (f7) at ([xshift=0.25cm, yshift=-3.15cm]fpga.west) {GND (mass chung)};
+
+  % Wires
+  \draw[wout] (esp.east |- e1) -- node[above, font=\scriptsize\sffamily, color=teal]{1. SCK} (fpga.west |- f1);
+  \draw[wout] (esp.east |- e2) -- node[above, font=\scriptsize\sffamily, color=teal]{2. MOSI} (fpga.west |- f2);
+  \draw[wout] (esp.east |- e3) -- node[above, font=\scriptsize\sffamily, color=teal]{3. CS (idle HIGH)} (fpga.west |- f3);
+  \draw[win]  (esp.east |- e4) -- node[above, font=\scriptsize\sffamily, color=navy]{4. RESULT\_READY (tháo 1 lần khi nạp UART đầu)} (fpga.west |- f4);
+  \draw[win]  (esp.east |- e5) -- node[above, font=\scriptsize\sffamily, color=amber]{5. MISO (MTDI --- nạp .sof trước khi reset ESP32)} (fpga.west |- f5);
+  \draw[wpwr] (esp.east |- e6) -- node[pos=0.62, above, font=\scriptsize\sffamily, color=crimson]{Nguồn 5\,V chung (không nối chéo 3V3)} (fpga.west |- f6);
+  \draw[wgnd] (esp.east |- e7) -- node[pos=0.62, above, font=\scriptsize\sffamily, color=slate]{GND chung} (fpga.west |- f7);
+
+  % Optional 10k pull-down on GPIO12
+  \coordinate (tap) at (4.45, -1.25);
+  \fill[amber] (tap) circle (1.6pt);
+  \draw[dashed, amber, line width=0.9pt] (tap) -- ++(0,-0.34) node[draw=amber, dashed, fill=softamber!60, anchor=north, font=\scriptsize\sffamily, inner sep=2pt] (r10) {10\,k\textOmega\ (tùy chọn)};
+  \draw[dashed, amber, line width=0.9pt] (r10.south) -- (tap |- e7);
+
+  % Unconnected FPGA pins box inside right side
+  \node[draw=rulegray, fill=white, rounded corners=2pt, align=left, font=\scriptsize\ttfamily, anchor=south east, inner sep=4pt] at ([xshift=-0.25cm, yshift=0.25cm]fpga.south east) {
+    \textbf{\sffamily\color{slate}Chân .qsf KHÔNG nối bench:}\\
+    PIN\_24 clk (X2 50MHz)\\
+    PIN\_51 rst\_n (SW11)\\
+    PIN\_44 busy (comb)\\
+    PIN\_46 people (out)\\
+    PIN\_49 spi\_busy (demo)\\
+    J5 1/3 VIOB $\to$ \textbf{3.3V!}
+  };
+
+  % Unconnected ESP pins box inside left side
+  \node[draw=rulegray, fill=white, rounded corners=2pt, align=left, font=\scriptsize\ttfamily, anchor=south west, inner sep=4pt] at ([xshift=0.25cm, yshift=0.25cm]esp.south west) {
+    \textbf{\sffamily\color{slate}Giữ nguyên trên ESP32:}\\
+    GPIO16 PSRAM CS\\
+    GPIO4  Flash LED (OFF)\\
+    GPIO0  XCLK / UART boot\\
+    GPIO1/3 UART0 (log/nạp)\\
+    GPIO32 OV2640 PWDN\\
+    GPIO33 LED đỏ onboard
+  };
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5em}
+{\sffamily\footnotesize\color{slate}
+\textbf{Lưu ý strapping:} \texttt{GPIO12} (\texttt{MTDI}) không kéo xuống bằng phần mềm kịp lúc boot; nếu clone AI-Thinker có pull-up microSD và boot-loop lúc FPGA chưa nạp \texttt{.sof}, gắn thêm trở \textbf{10\,k\textOmega} từ \texttt{GPIO12} xuống \texttt{GND} (hoặc nạp \texttt{.sof} trước rồi mới reset ESP32). Khi nạp firmware UART lần đầu bằng ESP32-CAM-MB: tháo tạm dây \texttt{GPIO2} $\leftrightarrow$ \texttt{PIN\_50}; từ lần sau cập nhật qua OTA không cần tháo dây nữa.}
+\end{document}

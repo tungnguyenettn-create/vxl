@@ -44,6 +44,15 @@ v2/golden_vectors_mem/
 # ESP-IDF build outputs
 **/esp32_cnn_spi/build/
 
+# ESP32-CAM disposable test bench
+**/esp32_cam_bench/.pio/
+**/esp32_cam_bench/build/
+**/esp32_cam_bench/src/local_config.h
+**/esp32_cam_bench/managed_components/
+**/esp32_cam_bench/sdkconfig
+**/esp32_cam_bench/sdkconfig.*
+!**/esp32_cam_bench/sdkconfig.defaults
+
 # LaTeX build artifacts
 report/*.aux
 report/*.lof
