@@ -36,6 +36,7 @@ static fpga_st_t g_st = ST_IDLE;
 static int64_t g_run_done_us = -1;
 static int g_rx_count = 0;
 static int g_dummy_reads = 0;
+static int g_null_spi_calls = 0;
 static uint8_t g_pkt_tx_log[4096][4];
 static int g_hdr_seen = 0;
 
@@ -111,7 +112,7 @@ esp_err_t spi_device_acquire_bus(spi_device_handle_t d, uint32_t wait) { (void)d
 
 esp_err_t spi_device_polling_transmit(spi_device_handle_t d, spi_transaction_t *t)
 {
-    (void)d;
+    if (d == NULL) { g_null_spi_calls++; return ESP_FAIL; }
     if (g_cs != 0) g_timing_violations++;
     if (g_now_us < g_gap_until_us) g_timing_violations++;
     if ((g_now_us - g_cs_last_edge_us) < 1) g_timing_violations++;
@@ -195,6 +196,12 @@ int main(void)
 {
     static uint8_t img[2048];
     for (int i = 0; i < 2048; i++) img[i] = (uint8_t)((i * 37) & 0xFF);
+
+    /* 0. Calling before fpga_spi_init() must return FPGA_RUN_SPI without dereferencing NULL */
+    g_rdy = 1;
+    g_null_spi_calls = 0;
+    CHECK(fpga_prepare_idle(false) == FPGA_RUN_SPI && g_null_spi_calls == 0, "null spi handle returns RUN_SPI");
+    g_rdy = 0;
 
     /* 1. Normal frame ok + 8. CRC/4096 raster order */
     reset_sim();

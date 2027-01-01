@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -153,20 +154,22 @@ static esp_err_t handle_mode(httpd_req_t *req)
 
     const cJSON *j_iv = cJSON_GetObjectItemCaseSensitive(root, "interval_ms");
     if (j_iv != NULL) {
-        if (!cJSON_IsNumber(j_iv) || j_iv->valuedouble < 0) {
+        double d = j_iv->valuedouble;
+        if (!cJSON_IsNumber(j_iv) || !isfinite(d) || d < 0.0 || d > 60000.0 || floor(d) != d) {
             cJSON_Delete(root);
             return send_json_error(req, "400 Bad Request", "invalid interval_ms");
         }
-        cfg.interval_ms = (uint32_t)j_iv->valuedouble;
+        cfg.interval_ms = (uint32_t)d;
     }
 
     const cJSON *j_jit = cJSON_GetObjectItemCaseSensitive(root, "jitter_ms");
     if (j_jit != NULL) {
-        if (!cJSON_IsNumber(j_jit) || j_jit->valuedouble < 0) {
+        double d = j_jit->valuedouble;
+        if (!cJSON_IsNumber(j_jit) || !isfinite(d) || d < 0.0 || d > 60000.0 || floor(d) != d) {
             cJSON_Delete(root);
             return send_json_error(req, "400 Bad Request", "invalid jitter_ms");
         }
-        cfg.jitter_ms = (uint32_t)j_jit->valuedouble;
+        cfg.jitter_ms = (uint32_t)d;
     }
 
     const cJSON *j_ord = cJSON_GetObjectItemCaseSensitive(root, "order");
@@ -313,28 +316,35 @@ static void reboot_timer_cb(void *arg)
     esp_restart();
 }
 
+static esp_err_t send_ota_error(httpd_req_t *req, const char *status, const char *msg)
+{
+    /* Close socket so unread raw firmware bytes are not parsed as a pipelined request. */
+    httpd_resp_set_hdr(req, "Connection", "close");
+    return send_json_error(req, status, msg);
+}
+
 static esp_err_t handle_ota(httpd_req_t *req)
 {
     const esp_partition_t *update = esp_ota_get_next_update_partition(NULL);
     if (!update) {
-        return send_json_error(req, "500 Internal Server Error", "no OTA partition");
+        return send_ota_error(req, "500 Internal Server Error", "no OTA partition");
     }
     if (req->content_len <= 0 || (size_t)req->content_len > update->size) {
-        return send_json_error(req, "400 Bad Request", "invalid firmware size");
+        return send_ota_error(req, "400 Bad Request", "invalid firmware size");
     }
 
     bench_runner_stop_and_quiesce();
 
     uint8_t *buf = malloc(4096);
     if (!buf) {
-        return send_json_error(req, "500 Internal Server Error", "oom");
+        return send_ota_error(req, "500 Internal Server Error", "oom");
     }
 
     esp_ota_handle_t ota = 0;
     esp_err_t err = esp_ota_begin(update, (size_t)req->content_len, &ota);
     if (err != ESP_OK) {
         free(buf);
-        return send_json_error(req, "500 Internal Server Error", "ota_begin failed");
+        return send_ota_error(req, "500 Internal Server Error", "ota_begin failed");
     }
 
     int total = 0;
@@ -345,17 +355,17 @@ static esp_err_t handle_ota(httpd_req_t *req)
             if (n == HTTPD_SOCK_ERR_TIMEOUT) {
                 esp_ota_abort(ota);
                 free(buf);
-                return send_json_error(req, "400 Bad Request", "ota recv timeout");
+                return send_ota_error(req, "400 Bad Request", "ota recv timeout");
             }
             esp_ota_abort(ota);
             free(buf);
-            return send_json_error(req, "400 Bad Request", "ota recv aborted");
+            return send_ota_error(req, "400 Bad Request", "ota recv aborted");
         }
         err = esp_ota_write(ota, buf, (size_t)n);
         if (err != ESP_OK) {
             esp_ota_abort(ota);
             free(buf);
-            return send_json_error(req, "500 Internal Server Error", "ota_write failed");
+            return send_ota_error(req, "500 Internal Server Error", "ota_write failed");
         }
         total += n;
     }
@@ -363,17 +373,17 @@ static esp_err_t handle_ota(httpd_req_t *req)
 
     if (total != req->content_len) {
         esp_ota_abort(ota);
-        return send_json_error(req, "400 Bad Request", "truncated firmware");
+        return send_ota_error(req, "400 Bad Request", "truncated firmware");
     }
 
     err = esp_ota_end(ota);
     if (err != ESP_OK) {
-        return send_json_error(req, "400 Bad Request", "ota_end validation failed");
+        return send_ota_error(req, "400 Bad Request", "ota_end validation failed");
     }
 
     err = esp_ota_set_boot_partition(update);
     if (err != ESP_OK) {
-        return send_json_error(req, "500 Internal Server Error", "set_boot_partition failed");
+        return send_ota_error(req, "500 Internal Server Error", "set_boot_partition failed");
     }
 
     ESP_LOGI(TAG, "OTA ok (%d bytes) -> %s, rebooting in 300 ms", total, update->label);

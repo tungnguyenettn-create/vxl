@@ -23,7 +23,11 @@
 #error "Copy src/local_config.example.h to src/local_config.h and fill Wi-Fi credentials"
 #endif
 
+#if __has_include("build_ver.h")
+#include "build_ver.h"
+#else
 #define BENCH_FW_VER     __DATE__ " " __TIME__
+#endif
 #define WIFI_GOT_IP_BIT  BIT0
 
 static const char *TAG = "bench_main";

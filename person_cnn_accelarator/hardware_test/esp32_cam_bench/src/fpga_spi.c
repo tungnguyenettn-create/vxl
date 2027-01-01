@@ -72,6 +72,7 @@ esp_err_t fpga_spi_init(void)
 
 static bool spi_xfer(spi_transaction_t *t)
 {
+    if (!s_spi) return false;
     gpio_set_level(FPGA_PIN_CS, 0);
     esp_rom_delay_us(FPGA_CS_GAP_US);
     esp_err_t err = spi_device_polling_transmit(s_spi, t);
@@ -125,6 +126,7 @@ static bool wait_rdy_high(int timeout_ms)
 
 fpga_run_code_t fpga_prepare_idle(bool boot_wait)
 {
+    if (!s_spi) return FPGA_RUN_SPI;
     if (boot_wait) {
         int64_t end = now_us() + (int64_t)FPGA_BOOT_WAIT_MS * 1000;
         while (now_us() < end) {

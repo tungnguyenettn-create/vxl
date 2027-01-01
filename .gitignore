@@ -48,6 +48,7 @@ v2/golden_vectors_mem/
 **/esp32_cam_bench/.pio/
 **/esp32_cam_bench/build/
 **/esp32_cam_bench/src/local_config.h
+**/esp32_cam_bench/src/build_ver.h
 **/esp32_cam_bench/managed_components/
 **/esp32_cam_bench/sdkconfig
 **/esp32_cam_bench/sdkconfig.*

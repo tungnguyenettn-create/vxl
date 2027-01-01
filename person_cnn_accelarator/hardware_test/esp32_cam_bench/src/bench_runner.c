@@ -101,7 +101,13 @@ bool bench_runner_set_mode(const bench_mode_cfg_t *cfg, char *err_buf, size_t er
     }
     s_cfg = *cfg;
     if (cfg->mode != BENCH_MODE_IDLE) {
+#ifndef BENCH_RUNNER_HOST_TEST
+        uint32_t next_id = esp_random();
+        while (next_id == 0 || next_id == s_run_id) next_id = esp_random();
+        s_run_id = next_id;
+#else
         s_run_id++;
+#endif
         s_seq_latest = 0;
         s_seq_cursor = 0;
         memset(&s_stats, 0, sizeof s_stats);
@@ -221,6 +227,13 @@ void bench_runner_step_once(uint32_t now_ms, uint32_t rand_u32)
     if (cfg.mode == BENCH_MODE_IDLE) return;
 
     lock_hw();
+    lock_state();
+    if (s_cfg.mode != cfg.mode || s_run_id != run_id) {
+        unlock_state();
+        unlock_hw();
+        return;
+    }
+    unlock_state();
     if (cfg.mode == BENCH_MODE_TEST1) {
         int32_t exp_d = GOLDEN_V2_EXPECTED_D[img_idx];
         bool exp_p = GOLDEN_V2_EXPECTED_PERSON[img_idx] != 0;
