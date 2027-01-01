@@ -28,4 +28,5 @@ bool cam_hw_capture_raw(uint8_t raw_out[CAM_RAW_LEN]);
 
 #ifndef CAM_PREPROC_HOST_TEST
 esp_err_t cam_hw_init(void);
+void cam_hw_deinit(void);
 #endif

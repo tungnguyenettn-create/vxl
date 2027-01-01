@@ -131,6 +131,11 @@ esp_err_t cam_hw_init(void)
     return esp_camera_init(&cfg);
 }
 
+void cam_hw_deinit(void)
+{
+    esp_camera_deinit();
+}
+
 bool cam_hw_capture_raw(uint8_t raw_out[CAM_RAW_LEN])
 {
     camera_fb_t *fb = esp_camera_fb_get();

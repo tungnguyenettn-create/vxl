@@ -334,6 +334,8 @@ static esp_err_t handle_ota(httpd_req_t *req)
     }
 
     bench_runner_stop_and_quiesce();
+    /* Stop camera DMA task before flash writes to avoid TG1WDT resets during OTA. */
+    cam_hw_deinit();
 
     uint8_t *buf = malloc(4096);
     if (!buf) {
@@ -341,7 +343,8 @@ static esp_err_t handle_ota(httpd_req_t *req)
     }
 
     esp_ota_handle_t ota = 0;
-    esp_err_t err = esp_ota_begin(update, (size_t)req->content_len, &ota);
+    /* Erase incrementally (4 KB sectors) instead of blocking cache for >3 s. */
+    esp_err_t err = esp_ota_begin(update, OTA_WITH_SEQUENTIAL_WRITES, &ota);
     if (err != ESP_OK) {
         free(buf);
         return send_ota_error(req, "500 Internal Server Error", "ota_begin failed");
