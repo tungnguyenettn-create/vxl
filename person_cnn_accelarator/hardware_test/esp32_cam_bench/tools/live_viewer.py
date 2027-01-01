@@ -158,7 +158,7 @@ async function poll() {
       document.getElementById('k_df').textContent = l.got_d;
       document.getElementById('k_dp').textContent = l.d_pc;
       const de = document.getElementById('k_delta');
-      de.textContent = l.code === 'RUN_OK' ? (l.delta === 0 ? '0 (MATCH)' : `${l.delta:+d}`) : 'N/A';
+      de.textContent = l.code === 'RUN_OK' ? (l.delta === 0 ? '0 (MATCH)' : `${l.delta >= 0 ? '+' : ''}${l.delta}`) : 'N/A';
       de.className = 'v ' + (l.code === 'RUN_OK' && l.delta === 0 ? 'ok' : 'bad');
       const ce = document.getElementById('k_code');
       ce.textContent = `${l.code} (x${l.tries})`;
